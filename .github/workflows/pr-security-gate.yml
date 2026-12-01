@@ -83,7 +83,7 @@ jobs:
       - name: Claude-Projektkonfiguration aus dem Checkout entfernen
         run: |
           rm -rf .claude .mcp.json CLAUDE.md CLAUDE.local.md
-          find . -path ./.git -prune -o \( -name 'CLAUDE.md' -o -name 'CLAUDE.local.md' \) -type f -print -delete
+          find . -type f \( -name 'CLAUDE.md' -o -name 'CLAUDE.local.md' \) -not -path './.git/*' -print -delete
 
       # Gesperrte Policy (höchste Priorität, nicht durch Projekt-Settings oder CLI überschreibbar).
       - name: Gesperrte Managed Settings für Claude Code setzen
