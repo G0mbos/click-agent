@@ -1,0 +1,37 @@
+# Secrets – niemals committen
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Laufdaten (Screenshots, Logs, Aufnahmen)
+runs/
+logs/
+recordings/
+*.mp4
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code lokale Einstellungen
+.claude/settings.local.json
