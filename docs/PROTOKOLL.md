@@ -15,6 +15,19 @@
 
 ---
 
+## 2026-12-01 – Erster Test des PR-Security-Gates (PR #1)
+**Ergebnisse:**
+- Ohne bzw. mit leerem Key: ❌ wie erwartet (fail closed funktioniert).
+- Bug im eigenen Workflow: `find -prune` mit `-delete` → Exit-Code 1. Behoben mit `-not -path './.git/*'`.
+- Mit Key: ✅ nach ca. 30 s. Laut Ergebnis-JSON sind 8 Dateien geprüft, `review_completed: true`, 0 Befunde. Claude CLI 2.1.197.
+- Warnung „Keine Prüfanweisungen auf main“: erwartet, die Datei kommt erst mit diesem PR auf `main`.
+**Entdeckt:** Der Fehlalarm-Filter der Action nutzt fest eingebaut `claude-3-5-haiku-20241022` (seit 19.02.2026 abgeschaltet → 404). Der Filter schaltet sich dann selbst ab, und es greifen nur die festen Ausschlussregeln. Das ist die **sichere Richtung** (eher mehr Befunde), aber es gibt keine Fehlalarm-Filterung. Beheben ließe sich das nur per Fork.
+**Offen:**
+- Positivtest mit absichtlich eingebauter Schwachstelle bzw. Injection, um zu prüfen, ob das Gate wirklich ❌ zeigt.
+- PR #1 mergen.
+- Kosten pro Lauf in der Console prüfen.
+- Node-20-Deprecation-Warnung der Action (nicht kritisch).
+
 ## 2026-12-01 – Kosten der CI und `claude-code-security-review` für PRs härten
 **Frage (Nutzer):** Was kostet die CI? Kann man `claude-code-security-review` für Pull Requests nutzen und zusätzlich gegen Prompt Injection härten?
 **Kosten:**
