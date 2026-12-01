@@ -1,0 +1,147 @@
+# Security-Gate für Pull Requests nach main.
+# Claude analysiert jeden PR und entscheidet über den Status-Check
+# "Security Gate (Claude)": grün = darf gemergt werden, rot = abgelehnt.
+#
+# Basis: anthropics/claude-code-security-review, zusätzlich gehärtet nach dem
+# "Enterprise guide to securing coding agents" (siehe docs/SECURITY-GUIDE-NOTIZEN.md):
+#   - nur PRs aus diesem Repo (keine Forks), kein pull_request_target
+#   - minimale Token-Rechte, alle Actions auf Commit-SHA gepinnt
+#   - Claude-Projektkonfiguration aus dem PR-Branch wird vor dem Lauf entfernt
+#   - gesperrte Managed Settings: kein Bash, kein Schreiben, kein Web, kein Bypass
+#   - Prüfanweisungen werden aus main geladen, nicht aus dem PR-Branch
+#   - fail closed: Fehler oder fehlende Ergebnisse gelten als "abgelehnt"
+#
+# Voraussetzung: Repo-Secret ANTHROPIC_API_KEY.
+
+name: PR Security Gate
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write   # nur für den Kommentar mit den Befunden
+
+concurrency:
+  group: pr-security-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true   # bei neuem Push nur den neuesten Stand prüfen (spart Kosten)
+
+jobs:
+  gitleaks:
+    name: Secret Scanning (gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  claude-gate:
+    name: Security Gate (Claude)
+    # Nur PRs aus diesem Repository: Fork-Code bekommt nie Zugriff auf Secrets.
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: API-Key vorhanden? (fail closed)
+        env:
+          HAS_API_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+        run: |
+          if [ "$HAS_API_KEY" != "true" ]; then
+            echo "::error::ANTHROPIC_API_KEY fehlt, der PR kann nicht geprüft werden (fail closed)."
+            echo "❌ **Abgelehnt:** Repo-Secret \`ANTHROPIC_API_KEY\` fehlt, kein Review möglich." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Prüfanweisungen aus dem Ziel-Branch laden: Ein PR kann sie nicht für sich selbst abschwächen.
+      - name: Vertrauenswürdige Prüfanweisungen aus main laden
+        id: instructions
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          TARGET="$RUNNER_TEMP/scan-instructions.txt"
+          if git show "origin/${BASE_REF}:.github/security-review/scan-instructions.txt" > "$TARGET" 2>/dev/null; then
+            echo "path=$TARGET" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Keine Prüfanweisungen auf ${BASE_REF} gefunden, Review läuft nur mit den Standard-Regeln."
+            echo "path=" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Ein PR darf sich über Projekt-Config keine Rechte geben (Settings, Hooks, MCP, CLAUDE.md).
+      # Der Diff kommt über die GitHub-API, Änderungen an diesen Dateien werden also trotzdem geprüft.
+      - name: Claude-Projektkonfiguration aus dem Checkout entfernen
+        run: |
+          rm -rf .claude .mcp.json CLAUDE.md CLAUDE.local.md
+          find . -path ./.git -prune -o \( -name 'CLAUDE.md' -o -name 'CLAUDE.local.md' \) -type f -print -delete
+
+      # Gesperrte Policy (höchste Priorität, nicht durch Projekt-Settings oder CLI überschreibbar).
+      - name: Gesperrte Managed Settings für Claude Code setzen
+        run: |
+          sudo mkdir -p /etc/claude-code
+          sudo tee /etc/claude-code/managed-settings.json > /dev/null <<'EOF'
+          {
+            "allowManagedPermissionRulesOnly": true,
+            "allowManagedHooksOnly": true,
+            "allowManagedMcpServersOnly": true,
+            "permissions": {
+              "deny": ["Bash", "Write", "Edit", "NotebookEdit", "WebFetch", "WebSearch"],
+              "disableBypassPermissionsMode": "disable",
+              "denyInsteadOfPrompting": true
+            }
+          }
+          EOF
+
+      - name: Claude Security-Review
+        id: review
+        uses: anthropics/claude-code-security-review@0c6a49f1fa56a1d472575da86a94dbc1edb78eda # main, 2026-02-11
+        with:
+          claude-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude-model: claude-sonnet-5-5
+          comment-pr: true
+          run-every-commit: true   # jeder neue Stand muss erneut geprüft werden, sonst wäre das Gate umgehbar
+          claudecode-timeout: 15
+          custom-security-scan-instructions: ${{ steps.instructions.outputs.path }}
+
+      # Die Action selbst ist "fail open" (Fehler = 0 Befunde). Hier wird daraus "fail closed".
+      - name: Entscheidung (Merge freigeben oder ablehnen)
+        run: |
+          RESULTS=claudecode-results.json
+          fail() {
+            echo "::error::$1"
+            { echo "## ❌ Abgelehnt"; echo; echo "$1"; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          }
+          [ -s "$RESULTS" ] || fail "Kein Review-Ergebnis vorhanden (fail closed)."
+          jq -e . "$RESULTS" > /dev/null 2>&1 || fail "Review-Ergebnis ist kein gültiges JSON (fail closed)."
+          if jq -e '.error' "$RESULTS" > /dev/null 2>&1; then
+            fail "Review fehlgeschlagen: $(jq -r '.error' "$RESULTS") (fail closed)."
+          fi
+          jq -e '.findings | type == "array"' "$RESULTS" > /dev/null 2>&1 || fail "Review-Ergebnis ohne Befundliste (fail closed)."
+
+          BLOCKING=$(jq '[.findings[] | select((.severity // "" | ascii_upcase) == "HIGH" or (.severity // "" | ascii_upcase) == "MEDIUM")] | length' "$RESULTS")
+          TOTAL=$(jq '.findings | length' "$RESULTS")
+
+          {
+            echo "## Security-Review"
+            echo
+            echo "| Schwere | Datei | Kategorie | Beschreibung |"
+            echo "|---|---|---|---|"
+            jq -r '.findings[] | "| \(.severity // "?") | \(.file // "?"):\(.line // "?") | \(.category // "?") | \((.description // "") | gsub("\n"; " ") | .[0:200]) |"' "$RESULTS"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$BLOCKING" -gt 0 ]; then
+            fail "$BLOCKING blockierende Befunde (HIGH/MEDIUM) von insgesamt $TOTAL. Merge abgelehnt."
+          fi
+          echo "## ✅ Freigegeben: keine blockierenden Befunde ($TOTAL Befunde insgesamt)." >> "$GITHUB_STEP_SUMMARY"
