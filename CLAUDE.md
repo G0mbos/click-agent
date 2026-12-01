@@ -5,6 +5,7 @@
 > Ausführlicher Lernplan: [docs/LERNPLAN.md](docs/LERNPLAN.md)
 > Recherche zu Computer-Use-Problemen und Lösungen: [docs/RECHERCHE-COMPUTER-USE.md](docs/RECHERCHE-COMPUTER-USE.md)
 > Leseliste (Harness, Agenten, Sicherheit, mit Aktualität und Kernaussagen): [docs/LESELISTE.md](docs/LESELISTE.md)
+> Notizen zum Enterprise Security Guide (vollständig) und Umsetzung in CI: [docs/SECURITY-GUIDE-NOTIZEN.md](docs/SECURITY-GUIDE-NOTIZEN.md)
 > **Protokoll aller Probleme, Ansätze und Entscheidungen:** [docs/PROTOKOLL.md](docs/PROTOKOLL.md). In jeder Session fortführen.
 
 **Stand:** 2026-12-01 · **Status:** Planung und Recherche, noch kein Code · **Deadline:** keine
@@ -164,11 +165,27 @@ D:\bsd421\
 ├── CLAUDE.md          ← diese Datei
 ├── README.md
 ├── .gitignore         ← Secrets (.env, Keys), Python, Laufdaten (runs/, logs/, recordings/)
-└── docs\              ← Lernplan, Leseliste, Recherchen, Protokoll
+├── .claude\agents\security-reviewer.md   ← Subagent: Security-Review lokal (vor dem PR)
+├── .github\
+│   ├── workflows\pr-security-gate.yml    ← PR nach main: gitleaks + Claude-Gate (gehärtet), entscheidet über den Merge
+│   ├── workflows\secret-scan.yml         ← Push auf main: nur gitleaks (keine API-Kosten)
+│   ├── security-review\scan-instructions.txt ← projektspezifische Prüfregeln (werden aus main geladen)
+│   └── dependabot.yml                    ← wöchentliche Updates der gepinnten Actions
+└── docs\              ← Lernplan, Leseliste, Recherchen, Protokoll, SECURITY-GUIDE-NOTIZEN
 ```
 
 ## 9. Befehle
-_Build, Start, Tests, Deployment. Noch offen._
+- **Git-Workflow:** Nicht direkt auf `main` arbeiten. Stattdessen Feature-Branch → `gh pr create` → der Check „Security Gate (Claude)“ entscheidet: ✅ mergen, ❌ Befunde beheben und erneut pushen.
+- **Security-Review lokal (vor dem PR, optional):** in Claude Code den Subagenten `security-reviewer` aufrufen.
+- **PR-Gate in CI:** `claude-code-security-review` (Sonnet 5.5), gehärtet:
+  - nur PRs aus dem eigenen Repo,
+  - Claude-Projekt-Config wird entfernt,
+  - gesperrte Managed Settings (kein Bash, Write, Edit oder Web),
+  - Prüfregeln kommen aus `main`.
+  Abgelehnt wird bei HIGH- oder MEDIUM-Befunden, bei Fehlern und bei fehlendem API-Key (fail closed). Die Befunde erscheinen als PR-Kommentar und in der Job-Zusammenfassung.
+- **Push auf `main`:** nur gitleaks.
+- **Achtung:** Branch Protection bzw. Rulesets sind im **privaten Repo mit GitHub Free nicht verfügbar**. Das Gate zeigt ❌, **blockiert den Merge-Button aber nicht technisch**. Durchsetzen geht nur mit GitHub Pro oder einem öffentlichen Repo.
+- Build, Start und Tests: noch offen.
 
 ## 10. Konventionen & Regeln
 - Kommunikation mit dem Nutzer: **Deutsch**
@@ -241,6 +258,7 @@ Das Briefing setzt den Server an Schritt 1. **Entschieden:** zuerst die Basis mi
 | 2026-11-27 | Zielprogramme für die Tests werden später festgelegt | Der Agent ist programmunabhängig |
 | 2026-11-27 | **Agent Harness verwenden.** Das Modell läuft nur innerhalb eines kontrollierenden Harness. | Sicherheit, Zuverlässigkeit und Messbarkeit liegen im Harness, nicht im Modell (siehe Abschnitt 4) |
 | 2026-11-27 | **Zuerst mit Claude bauen**, den SSH-Zugang zum GPU-Server erst danach | Die Basis (Harness, Ausführung, Logging) entsteht und wird getestet, ohne dass Serverkosten laufen. Fehler lassen sich so dem Harness statt dem Modell zuordnen. |
+| 2026-12-01 | **PR-Workflow mit Claude als Security-Gate**: Claude prüft jeden PR nach main und entscheidet per Status-Check über den Merge. Push auf main bekommt nur gitleaks. | Wunsch des Nutzers. Umsetzung des Enterprise Security Guide (automatisches Security-Review, Secret Scanning, least agency, Pinning, fail closed). Kein doppeltes Review, damit keine doppelten Kosten. Details in `docs/SECURITY-GUIDE-NOTIZEN.md`. |
 | 2026-12-01 | GitHub-Repo `G0mbos/click-agent`, **privat** | Zugriff nur für Eingeladene; BDS421 kann gezielt eingeladen werden. |
 | 2026-11-27 | Die Ausführungsschicht (Screenshot, Klick, Tippen) bekommt ein eigenes Interface | Damit lässt sich die Umgebung von Linux auf Windows wechseln, ohne die Schleife zu ändern |
 

@@ -15,6 +15,55 @@
 
 ---
 
+## 2026-12-01 – Kosten der CI und `claude-code-security-review` für PRs härten
+**Frage (Nutzer):** Was kostet die CI? Kann man `claude-code-security-review` für Pull Requests nutzen und zusätzlich gegen Prompt Injection härten?
+**Kosten:**
+- API-Tokens (Sonnet 5.5: 2 $ / 10 $ pro 1 Mio. Tokens), abgebucht als API-Kosten über die Claude Console.
+- Geschätzt ca. 0,10–0,50 $ pro Review. Die Security-Review-Action macht zusätzlich einen Filterlauf gegen False Positives.
+- Dazu GitHub-Actions-Minuten (für private Repos gilt ein monatliches Freikontingent).
+**Analyse der Action** (Stand: letzter Commit `0c6a49f` vom 11.02.2026):
+- Sie läuft nur bei `pull_request`.
+- Sie startet `claude` mit nur `--disallowed-tools Bash(ps:*)` im Repo-Ordner. `GITHUB_TOKEN` und `ANTHROPIC_API_KEY` liegen in der Prozess-Umgebung.
+- **Hauptrisiko:** Claude lädt die Projekt-Settings (`.claude/settings.json`, `.mcp.json`, `CLAUDE.md`) **aus dem PR-Branch**. Ein manipulierter PR könnte sich so selbst Bash bzw. Web freischalten und die Secrets abgreifen.
+- Das Standardmodell ist alt (`claude-opus-4-1`).
+**Vorgeschlagene Härtung (noch nicht entschieden):**
+- Nur PRs aus dem eigenen Repo, keine Forks, kein `pull_request_target`.
+- SHA-Pinning.
+- Minimale Rechte (`contents: read`, `pull-requests: write`).
+- **Projekt-Claude-Config vor dem Lauf entfernen.**
+- **Managed Settings im Runner** mit Deny für Bash, Write, Edit, WebFetch und WebSearch sowie gesperrtem Bypass. Die Managed-Policy ist laut Guide nicht überschreibbar. Pfad und Wirkung sind beim Bauen zu verifizieren.
+- Egress-Allowlist per `harden-runner` (optional).
+- Eigene Injection-Anweisungen über `custom-security-scan-instructions`, Modell `claude-sonnet-5-5`.
+**Entschieden (Nutzer):** **PR-Workflow.** Claude analysiert jeden PR und entscheidet, ob er gemergt werden darf.
+**Umgesetzt:**
+- `pr-security-gate.yml`: gitleaks plus das gehärtete `claude-code-security-review` (SHA `0c6a49f`, Sonnet 5.5, `run-every-commit`). Der eigene Entscheidungsschritt (fail closed) blockiert bei HIGH- oder MEDIUM-Befunden, bei Fehlern und bei fehlendem Key.
+- Prüfregeln in `.github/security-review/scan-instructions.txt`, sie werden aus `main` geladen.
+- Push auf `main`: nur noch `secret-scan.yml` mit gitleaks. Der alte Workflow `security-review.yml` ist entfernt.
+- Managed-Settings-Pfad und -Keys sind laut Claude-Code-Doku verifiziert (`/etc/claude-code/managed-settings.json`, Bare-Tool-Deny, `allowManagedPermissionRulesOnly` ignoriert auch `--allowedTools`).
+**Entdeckt:** Die Action ist **fail open** (Fehler werden zu 0 Befunden) und prüft ohne `run-every-commit` nur den ersten Stand eines PRs. Beides ist im Workflow abgefangen.
+**Problem:** Branch Protection und Rulesets sind im privaten Repo mit GitHub Free **nicht verfügbar** (API: „Upgrade to GitHub Pro or make this repository public“). Das Gate zeigt ❌, verhindert den Merge aber nicht technisch.
+**Offen:** GitHub Pro holen, das Repo später öffentlich machen oder das Gate per Disziplin einhalten? Den ersten Lauf nach dem Setzen des API-Keys beobachten (funktionieren die Managed Settings und die Action wie erwartet?).
+
+## 2026-12-01 – Security-Review-Agent als CI/CD bei Push auf main
+**Wunsch (Nutzer):** Den Enterprise Security Guide vollständig lesen, das Wichtige notieren und daraus einen Subagenten bauen, der bei jedem Commit bzw. Push auf `main` läuft, wie eine CI/CD-Pipeline.
+**Umgesetzt:**
+- Notizen in `docs/SECURITY-GUIDE-NOTIZEN.md`.
+- Subagent `.claude/agents/security-reviewer.md` (Prüfliste: Secrets, Abhängigkeiten inkl. CLAUDE.md, `.claude/` und Workflows, Datenabfluss, Injection-Abwehr im Harness, Sandbox, CI).
+- Workflow `.github/workflows/security-review.yml` mit zwei Schichten: **gitleaks** (deterministisch, kostenlos) und **Claude-Review** (Sonnet 5.5, max. 25 Turns, 15 Min. Timeout).
+- `dependabot.yml` für Action-Updates.
+**Sicherheitsentscheidungen nach dem Guide:**
+- Token nur mit `contents: read`. Der Agent hat kein Bash und kein Web, der Diff wird vorab berechnet.
+- Actions auf Commit-SHA gepinnt.
+- Fail closed: kein Report oder unbekanntes Urteil lässt den Job scheitern.
+- Repo-Inhalte gelten als Daten.
+**Verworfen:**
+- Die offizielle `claude-code-security-review`-Action: Sie unterstützt nur PRs (wir pushen direkt auf `main`), ist laut README nicht gegen Prompt Injection gehärtet und nur als `@main` verfügbar.
+- Ein lokaler Git-Hook: Er kostet bei jedem Commit API-Geld und lässt sich umgehen.
+**Offen:**
+- Repo-Secret `ANTHROPIC_API_KEY` setzen (bis dahin läuft nur gitleaks).
+- Ungeprüft ist, ob `claude-code-action` bei Push-Events ohne GitHub App bzw. `id-token: write` läuft. Das zeigt sich beim ersten Lauf.
+- Kosten pro Lauf beobachten.
+
 ## 2026-12-01 – GitHub-Repo angelegt
 **Gewählt (Nutzer):** Repo `click-agent` unter dem Account `G0mbos`, **privat**.
 **Grund:** Der Name beschreibt das Projekt unabhängig vom Firmennamen. BDS421 lässt sich gezielt einladen, und das Repo kann später öffentlich werden.
