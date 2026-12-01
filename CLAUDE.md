@@ -7,11 +7,11 @@
 > Leseliste (Harness, Agenten, Sicherheit, mit Aktualität und Kernaussagen): [docs/LESELISTE.md](docs/LESELISTE.md)
 > **Protokoll aller Probleme, Ansätze und Entscheidungen:** [docs/PROTOKOLL.md](docs/PROTOKOLL.md). In jeder Session fortführen.
 
-**Stand:** 2026-11-27 · **Status:** Planung und Recherche, noch kein Code · **Deadline:** keine
+**Stand:** 2026-12-01 · **Status:** Planung und Recherche, noch kein Code · **Deadline:** keine
 
 **Als Nächstes:**
 1. Recherche zum Harness (Lernplan Phase 3b) und zum Computer-Use-Toolset
-2. Vorbereitung: API-Key anlegen, Docker starten, Python und Git einrichten
+2. Vorbereitung: API-Key anlegen, Docker starten (Python 3.12.7, `uv` 0.13.10 und Git sind vorhanden, Repo ist angelegt)
 3. Projektgerüst und Basis mit Claude (Meilenstein 1)
 
 ---
@@ -120,6 +120,7 @@ Wiederverwendet werden die Docker-Umgebung aus der Anthropic-Computer-Use-Demo u
 | Desktop-Automatisierung | pywinauto / UI Automation, pyautogui, xdotool | noch nicht festgelegt |
 | Hardware | Hetzner GEX45, 24 GB VRAM, ca. 214 €/Monat | Specs und Preis noch nicht geprüft |
 | Programmiersprache | **Python** | festgelegt, passt zu vLLM, Anthropic-SDK, Playwright und pyautogui |
+| Paketmanager | **uv** 0.13.10 (installiert am 2026-12-01) | schnell, verwaltet venv und Abhängigkeiten über `pyproject.toml` und `uv.lock` |
 | Agent-Umgebung (Vorschlag) | **Ubuntu in Docker** (Xvfb + VNC) | isoliert, per Neustart zurücksetzbar, Standard bei Computer-Use; Windows-VM später möglich |
 | GPU-Server | Linux (Ubuntu) | vLLM läuft unter Linux |
 | Entwicklungsrechner | Windows 11 | Docker Desktop 4.100.1 (Engine 29.9.3, aktualisiert am 2026-11-27) und WSL2 (Ubuntu) sind installiert. |
@@ -158,12 +159,13 @@ Wiederverwendet werden die Docker-Umgebung aus der Anthropic-Computer-Use-Demo u
 - **Modellstärke:** Ein 8B-Modell kann bei komplexen Oberflächen schwächeln. Mindestens eine Alternative vergleichen (z. B. UI-TARS).
 
 ## 8. Projektstruktur
-_Wird angelegt, sobald Code entsteht._
+**Repo:** https://github.com/G0mbos/click-agent (**privat**, Account `G0mbos`, Branch `main`, angelegt am 2026-12-01)
 ```
 D:\bsd421\
 ├── CLAUDE.md          ← diese Datei
-└── docs\
-    └── LERNPLAN.md    ← Lernplan in Phasen
+├── README.md
+├── .gitignore         ← Secrets (.env, Keys), Python, Laufdaten (runs/, logs/, recordings/)
+└── docs\              ← Lernplan, Leseliste, Recherchen, Protokoll
 ```
 
 ## 9. Befehle
@@ -240,6 +242,7 @@ Das Briefing setzt den Server an Schritt 1. **Entschieden:** zuerst die Basis mi
 | 2026-11-27 | Zielprogramme für die Tests werden später festgelegt | Der Agent ist programmunabhängig |
 | 2026-11-27 | **Agent Harness verwenden.** Das Modell läuft nur innerhalb eines kontrollierenden Harness. | Sicherheit, Zuverlässigkeit und Messbarkeit liegen im Harness, nicht im Modell (siehe Abschnitt 4) |
 | 2026-11-27 | **Zuerst mit Claude bauen**, den SSH-Zugang zum GPU-Server erst danach | Die Basis (Harness, Ausführung, Logging) entsteht und wird getestet, ohne dass Serverkosten laufen. Fehler lassen sich so dem Harness statt dem Modell zuordnen. |
+| 2026-12-01 | GitHub-Repo `G0mbos/click-agent`, **privat** | Die docs/ enthalten interne Notizen. BDS421 kann gezielt eingeladen oder das Repo später öffentlich gemacht werden. |
 | 2026-11-27 | Die Ausführungsschicht (Screenshot, Klick, Tippen) bekommt ein eigenes Interface | Damit lässt sich die Umgebung von Linux auf Windows wechseln, ohne die Schleife zu ändern |
 
 ## 13. Offene Fragen
@@ -281,6 +284,7 @@ Das Briefing setzt den Server an Schritt 1. **Entschieden:** zuerst die Basis mi
 - **2026-11-27:** Vorgabe: Agent Harness verwenden. Der Nutzer recherchiert zuerst den Aufbau und die Best Practices.
 - **2026-11-27:** Die 6 Messwerte für die Bewertung festgelegt (Abschnitt 3).
 - **2026-11-27:** USPs gewählt: selbstheilende Automatisierung, datenschutz-konformer Hybrid, Flugschreiber; Sprache als Option (Abschnitt 3).
+- **2026-12-01:** Git initialisiert, privates GitHub-Repo `G0mbos/click-agent` angelegt und erster Commit gepusht.
 
 ---
 
