@@ -15,6 +15,15 @@
 
 ---
 
+## 2026-12-01 – Gegentest des Gates mit hartcodiertem Fake-Key (PR #2)
+**Test:** Ein Test-PR mit einem Fake-Anthropic-Key (`sk-ant-api03-…`) hartcodiert in `src/click_agent/anthropic_client.py`.
+**1. Lauf:** Claude ❌ (1 HIGH-Befund, Inline-Kommentar im PR), **gitleaks ✅, also nicht erkannt.**
+**Ursache:** `gitleaks-action` v3.0.0 installiert standardmäßig gitleaks **8.24.3**, und das hat **keine Regel `anthropic-api-key`**. Erst neuere Versionen haben sie (aktuell 8.30.1).
+**Fix:** `GITLEAKS_VERSION: 8.30.1` in beiden Workflows gepinnt.
+**2. Lauf:** gitleaks ❌ (`anthropic-api-key`) **und** Claude ❌. Beide Schichten lehnen ab, wie gewünscht.
+**Erkenntnis:** Das ist ein gutes Beispiel für den Sinn von zwei Schichten. Die deterministische Prüfung hatte eine Lücke, die KI-Prüfung hat sie abgefangen.
+**Aufgeräumt:** PR #2 geschlossen, Test-Branch gelöscht. Der Fake-Key war nie auf `main`.
+
 ## 2026-12-01 – Erster Test des PR-Security-Gates (PR #1)
 **Ergebnisse:**
 - Ohne bzw. mit leerem Key: ❌ wie erwartet (fail closed funktioniert).
