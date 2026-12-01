@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-12-01 – GitHub-Repo angelegt
+**Gewählt (Nutzer):** Repo `click-agent` unter dem Account `G0mbos`, **privat**.
+**Grund:** Der Name beschreibt das Projekt unabhängig vom Firmennamen. BDS421 lässt sich gezielt einladen, und das Repo kann später öffentlich werden.
+**Umgesetzt:** `git init` (Branch `main`), `.gitignore` (Secrets, Python, Laufdaten), Kurz-README, erster Commit, Push nach https://github.com/G0mbos/click-agent.
+**Entschieden (Nutzer):** Das Repo wird BDS421 **später** zugänglich gemacht. Bis dahin bleibt es privat.
+**Dazu:** `uv` 0.13.10 als Python-Paketmanager installiert (winget).
+
 ## 2026-11-27 – Leseliste: Aktualität geprüft
 **Anlass:** Der Nutzer will drei Artikel lesen und auf dem neuesten Stand sein.
 **Ergebnis:** Der Security-Guide ist aktuell (23.11.2026). Managed Agents (08.04.2026) ist die aktuelle Referenz. „Building effective agents“ (12/2024) hat einen Update-Hinweis mit Verweis auf Managed Agents, die Prinzipien gelten weiter. Sechs neuere bzw. ergänzende Artikel kamen dazu. Alles steht in `docs/LESELISTE.md`.
