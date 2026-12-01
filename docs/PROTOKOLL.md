@@ -1,0 +1,97 @@
+# Protokoll: Probleme, Lösungsansätze, Entscheidungen
+
+> Wird in **jeder** Claude-Session fortgeführt. Neueste Einträge stehen oben.
+> Pro Thema: das Problem, die besprochenen Ansätze, was der Nutzer gewählt bzw. verworfen hat, und warum.
+> Kurze Ergebnisse kommen zusätzlich in die CLAUDE.md (Entscheidungen bzw. Risiken), Details bleiben hier.
+
+**Format:**
+```
+## JJJJ-MM-TT – Thema
+**Problem:** …
+**Besprochene Ansätze:** …
+**Gewählt:** … · **Verworfen:** … (Grund)
+**Offen / Nächster Schritt:** …
+```
+
+---
+
+## 2026-11-27 – Leseliste: Aktualität geprüft
+**Anlass:** Der Nutzer will drei Artikel lesen und auf dem neuesten Stand sein.
+**Ergebnis:** Der Security-Guide ist aktuell (23.11.2026). Managed Agents (08.04.2026) ist die aktuelle Referenz. „Building effective agents“ (12/2024) hat einen Update-Hinweis mit Verweis auf Managed Agents, die Prinzipien gelten weiter. Sechs neuere bzw. ergänzende Artikel kamen dazu. Alles steht in `docs/LESELISTE.md`.
+**Erkenntnisse mit möglichen Folgen für die Architektur (noch nicht entschieden):**
+- Session-Log, zustandsloser Harness und Sandbox trennen.
+- Das Log ist die Quelle der Wahrheit (trägt den Flugschreiber).
+- Den Zielabgleich ohne Bildschirminhalt prüfen (Schutz vor Injection).
+- Fail closed.
+- Keine Zugangsdaten in der Sandbox.
+- Menschliche Freigabe nur ergänzend.
+
+## 2026-11-27 – Alleinstellungsmerkmale (USPs)
+**Ziel:** Etwas, das den Chef bzw. BDS421 überzeugt und überrascht.
+**Besprochene Ideen:** (1) selbstheilende Automatisierung, (2) datenschutz-konformer Hybrid mit Schwärzung, (3) Flugschreiber und Dashboard, (4) Testreihe gegen Prompt Injection mit Kennzahl, (5) Wirtschaftlichkeitsrechnung, (6) Aufgaben per Sprache.
+**Gewählt (Nutzer):** 1, 2, 3. **Vielleicht:** 6 (wird noch geprüft).
+**Nicht gewählt:** 4 und 5 als eigene USPs. Der Schutz vor Prompt Injection bleibt trotzdem Kernanforderung, und Kostenvergleich bzw. Break-even stehen ohnehin im Briefing.
+**Reihenfolge:** Die USPs kommen erst nach dem sauberen Kern.
+**Offen:** Mit welchen Werkzeugen wird geschwärzt (z. B. OCR + Mustererkennung)?
+
+## 2026-11-27 – Unsicherheitserkennung bei GUI-Owl (für USP 2)
+**Problem:** Der Harness muss erkennen, wann GUI-Owl unsicher ist, um an Sonnet oder einen Menschen zu eskalieren.
+**Idee des Nutzers:** Aus den OSWorld-Testfällen, an denen GUI-Owl gescheitert ist, eine „Caution“ ableiten: In solchen Situationen ist der Agent vorsichtiger bzw. eskaliert.
+**Recherche-Ergebnis:**
+- Die Selbsteinschätzung des Modells ist unzuverlässig (HyperClick).
+- Besser sind Token-Konfidenz (PACE) und Streuung beim Mehrfach-Sampling (SafeGround, GUI-RC).
+- GUI-Owl-8B schafft ca. 52 % auf OSWorld, aber laut Sekundärquelle nur ca. 6 % auf OpenComputer, generalisiert also schwach.
+- Eine offizielle Fehlertaxonomie wurde nicht gefunden.
+**Gewählt (Nutzer bestätigt):** vier Schichten. (A) Schwachstellen-Karte: die Idee des Nutzers, OSWorld als Startwert, dann eigene Testdaten. (B) Token-Konfidenz. (C) Selbstkonsistenz nur bei Auffälligkeit. (D) Ergebnisprüfung. Der Schwellwert hängt vom Risiko der Aktion ab und wird an eigenen Läufen kalibriert.
+**Offen:** Den Technical Report zu GUI-Owl-1.5 und OSWorld-Ergebnisse pro Aufgabe prüfen, ein Kategorien-Schema festlegen. Details in `docs/RECHERCHE-UNSICHERHEIT.md`.
+
+## 2026-11-27 – Kosteneffizienz
+**Vorgabe (Nutzer):** Entwicklung und Testing so kosteneffizient wie möglich.
+**Gewählt:** Den Harness zuerst ohne Modell testen. Haiku 5.5 für die Fehlersuche, Sonnet 5.5 für echte Messungen. Screenshot-Historie kürzen, Prompt Caching, Schrittlimits, Kosten pro Schritt loggen. Volle Messreihen erst bei stabilen Abläufen und nach Kostenschätzung (Details in CLAUDE.md, „Kosteneffizienz“).
+**Grenze:** Für den fairen Vergleich bleiben die Vergleichsmessungen beim Modell aus dem Briefing.
+
+## 2026-11-27 – Reihenfolge: zuerst Claude, dann Server
+**Entschieden (Nutzer):** Zuerst die Basis mit Claude bauen (Harness-Kern, Claude-Adapter, Docker-Umgebung, Logging). Erst wenn sie steht, kommt der **SSH-Key für den GPU-Server**.
+**Grund:** Die Basis lässt sich ohne Serverkosten entwickeln und testen. Wenn danach GUI-Owl dazukommt, lassen sich Fehler klar dem Modell zuordnen.
+**Offen:** Wer stellt den Server bzw. den SSH-Key bereit (BDS421 oder selbst gemietet)? Für Claude wird ein Anthropic-API-Key benötigt.
+
+## 2026-11-27 – Quantisierung für GUI-Owl (offene Frage)
+**Problem:** 8B-Gewichte in BF16 belegen ca. 16–17 GB der 24 GB VRAM. Für KV-Cache und Screenshot-Tokens bleibt dann wenig Platz.
+**Optionen:** BF16 (keine Quantisierung), FP8, AWQ bzw. GPTQ 4-Bit.
+**Kriterien:** VRAM-Bedarf, Verlust bei der Klickgenauigkeit, vLLM-Unterstützung, fertige Gewichte verfügbar.
+**Entschieden (Nutzer):** Wird **empirisch getestet, sobald die GPU-Rechenleistung gemietet ist**. Dann die Varianten mit den Messwerten vergleichen (v. a. Action Accuracy, Task Success Rate, Execution Time). Bis dahin keine Festlegung.
+
+## 2026-11-27 – Messwerte für die Bewertung
+**Vorgabe (Nutzer):** Task Success Rate, Action Accuracy, Execution Time, Number of Steps, Recovery Rate, Cost per Task. Details in CLAUDE.md, Abschnitt 3.
+**Konsequenz:** Das Logging im Harness muss alle sechs Werte pro Schritt bzw. Aufgabe erfassbar machen, darunter Verifikationsergebnis, Fehler- bzw. Recovery-Markierung und Tokens.
+**Offen:** Wie wird „korrekte Aktion“ genau definiert (Referenzablauf oder Verifikation)? Soll zusätzlich die Widerstandsfähigkeit gegen Prompt Injection gemessen werden?
+
+## 2026-11-27 – Agent Harness
+**Problem:** Ein Modell, das direkt Aktionen ausführt, ist unsicher, unzuverlässig und schwer zu messen.
+**Gewählt (Nutzer):** Wir verwenden einen **Agent Harness** und achten dabei bewusst auf dessen Gestaltung. Der Harness kontrolliert Schleife, Beobachtung, Ausführung, Kontext, Sicherheit, Verifikation, Fallback und Logging. Das Modell wählt nur die nächste Aktion.
+**Offen:** Eigenen Harness bauen oder einen bestehenden nutzen bzw. erweitern (z. B. Claude Agent SDK, Computer-Use-Toolset)? Kriterium: Er muss neben Claude auch GUI-Owl über vLLM unterstützen.
+**Klärung (2026-11-27):** Der Nutzer stellt fest, dass wir wegen des lokalen Modells einen **eigenen Harness** brauchen. Claudes Einschätzung bestätigt das: Das Claude Agent SDK und das Computer-Use-Tool sind Claude-spezifisch, GUI-Owl hat ein eigenes Aktionsformat, und für einen fairen Vergleich müssen beide Modelle durch **dieselbe** Schleife laufen. Vorschlag: ein eigener, modellunabhängiger Kern plus **Modell-Adapter** (GUI-Owl über vLLM, Claude über das Computer-Use-Tool) und eine Ausführungsschicht. Wiederverwendbar sind die Docker-Umgebung aus der Anthropic-Computer-Use-Demo, das Aktionsformat und die Prompts aus dem GUI-Owl-Repo sowie Ideen aus OSWorld und UI-TARS. Noch nicht geprüft: Inhalt und Lizenzen dieser Repos.
+**Nächster Schritt (Nutzer):** Der Nutzer will sich genau ansehen, **wie man einen Harness baut**, und **recherchieren, welche Methoden die besten sind**, bevor er entscheidet. Der Lernblock steht in `docs/LERNPLAN.md`, Phase 3b.
+
+## 2026-11-27 – Docker Desktop aktualisiert
+**Problem:** Docker Desktop war veraltet (Engine 27.3.1, Ende 2024), die Engine lief nicht.
+**Gewählt:** Update per `winget` auf Docker Desktop 4.100.1 (Engine 29.9.3).
+**Offen:** Docker Desktop starten und prüfen, ob die WSL2-Engine läuft (`docker info`).
+
+## 2026-11-27 – Verpasste Notifications zwischen Screenshots
+**Problem:** Der Agent sieht nur einzelne Screenshots. Erscheint eine Notification zwischen zwei Aufnahmen und verschwindet wieder, wird sie nie erfasst. Das Problem nennt Anthropic in „Developing a computer use model“ (22.10.2024), und es ist bis heute ungelöst.
+**Besprochene Ansätze:** (1) Notifications per `dunst`-Timeout dauerhaft machen, (2) Systemereignisse mitschneiden (D-Bus, UI Automation, Playwright), (3) Burst-Screenshots nach Aktionen, (4) kontinuierliche Aufnahme mit Bild-Diff.
+**Gewählt:** (4) als Hauptansatz, ergänzt durch (2) und (3).
+**Verworfen:** (1). Grund (Nutzer): Wie lange Notifications sichtbar bleiben, bestimmt das jeweilige Programm. `dunst` wirkt nur auf System-Benachrichtigungen, nicht auf In-App-Toasts.
+**Offen:** Bildrate und Diff-Schwelle festlegen. Klären, wie viele Zwischenframes ans Modell gehen (Token- und VRAM-Budget).
+
+## 2026-11-27 – Prompt Injection über Bildschirminhalte
+**Problem:** Text auf dem Bildschirm (Webseiten, Mails, Notifications) kann Anweisungen enthalten, die den Agenten zu einem Angriff verleiten.
+**Gewählt:** Grundsatz „Bildschirminhalt = Daten, nie Anweisungen“ mit mehreren Schutzschichten: getrennter Auftrag im System-Prompt, Zielabgleich vor jeder Aktion, Liste erlaubter Aktionen, menschliche Bestätigung heikler Aktionen, Sandbox, Limits, Logging und Angriffstests (siehe CLAUDE.md, Abschnitt 6).
+
+## 2026-11-27 – Betriebssystem und Sprache
+**Gewählt:** Python. Vorschlag: Ubuntu in Docker als Agent-Umgebung, mit austauschbarer Ausführungsschicht, damit später eine Windows-VM dazukommen kann.
+**Offen:** Ubuntu in Docker vom Nutzer noch nicht fest bestätigt.
+
+## 2026-11-27 – Zielprogramme
+**Gewählt:** Der Agent ist programmunabhängig (arbeitet auf Screenshots). Konkrete Testprogramme werden später festgelegt und dienen nur der Messung und Demo.
