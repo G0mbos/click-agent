@@ -15,6 +15,12 @@
 
 ---
 
+## 2026-12-01 – PR #1 gemergt, Kostenregel für Branches
+**Gemergt:** PR #1 (Security-Gate, gitleaks 8.30.1, Doku) als Merge-Commit `aff8c0a`, Branch gelöscht. Das Gate war im letzten Lauf grün.
+**Vorgabe (Nutzer):** Damit die Kosten nicht steigen, so viel wie möglich in **einem Branch** erledigen.
+**Regel:** ein Branch pro Meilenstein bzw. Arbeitspaket. Lokal committen, erst pushen bzw. den PR öffnen, wenn das Paket fertig ist. Fixes nach dem Review gesammelt in einem Push. Keine Einzel-Pushes nur für Doku. Steht in CLAUDE.md, Abschnitt 9.
+**Nächster Branch:** `feat/m1-basis` für Meilenstein 1 (Projektgerüst und Basis mit Claude).
+
 ## 2026-12-01 – Gegentest des Gates mit hartcodiertem Fake-Key (PR #2)
 **Test:** Ein Test-PR mit einem Fake-Anthropic-Key (`sk-ant-api03-…`) hartcodiert in `src/click_agent/anthropic_client.py`.
 **1. Lauf:** Claude ❌ (1 HIGH-Befund, Inline-Kommentar im PR), **gitleaks ✅, also nicht erkannt.**

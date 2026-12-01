@@ -176,6 +176,11 @@ D:\bsd421\
 
 ## 9. Befehle
 - **Git-Workflow:** Nicht direkt auf `main` arbeiten. Stattdessen Feature-Branch → `gh pr create` → der Check „Security Gate (Claude)“ entscheidet: ✅ mergen, ❌ Befunde beheben und erneut pushen.
+- **Kostenregel für PRs (Vorgabe des Nutzers):** Jeder Push auf einen Branch mit offenem PR startet ein bezahltes Claude-Review. Deshalb:
+  - **Möglichst viel in einem Branch bündeln**, z. B. einen Branch pro Meilenstein bzw. größerem Arbeitspaket.
+  - Lokal beliebig oft committen, aber **erst pushen und den PR öffnen, wenn das Paket fertig ist**.
+  - Nach dem Öffnen des PRs Fixes **sammeln und in einem Push** hochladen. Keine kleinen Einzel-Pushes, nur für Doku oder Protokoll.
+  - Aktueller Arbeits-Branch: `feat/m1-basis` (Meilenstein 1).
 - **Security-Review lokal (vor dem PR, optional):** in Claude Code den Subagenten `security-reviewer` aufrufen.
 - **PR-Gate in CI:** `claude-code-security-review` (Sonnet 5.5), gehärtet:
   - nur PRs aus dem eigenen Repo,
