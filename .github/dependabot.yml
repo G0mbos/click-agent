@@ -1,0 +1,11 @@
+# Gepinnte Versionen plus automatische Upgrade-PRs, damit Sicherheitspatches schnell ankommen
+# (Empfehlung aus dem Enterprise Security Guide, Kapitel 2).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
