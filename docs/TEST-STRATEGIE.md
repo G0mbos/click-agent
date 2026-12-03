@@ -35,7 +35,16 @@ Python prüft Type Hints zur Laufzeit nicht. Deshalb zwei Ebenen:
 
 Ausnahmen (`# type: ignore`, `Any`, `cast`) nur mit konkretem Fehlercode und Begründung, z. B. `# type: ignore[import-untyped]  # pyautogui hat keine Stubs`.
 
-**Umsetzung in Meilenstein 1:** `mypy` (strict) in `pyproject.toml` konfigurieren, pre-commit-Hook, CI-Job „Typecheck“ im PR-Workflow (kostenlos, kein API-Aufruf).
+**Umsetzung in Meilenstein 1** (Recherche vom 2026-12-03):
+- `uv add --dev mypy types-PyAutoGUI` (weitere Stubs nach Bedarf).
+- `pyproject.toml`:
+  - `[tool.mypy]` mit `strict = true`, `plugins = ["pydantic.mypy"]` und `python_version = "3.12"`,
+  - `[tool.pydantic-mypy]` mit `init_typed`, `init_forbid_extra` und `warn_required_dynamic_aliases` (alle `true`).
+- pre-commit als **lokaler Hook** (`entry: uv run mypy`, `pass_filenames: false`) statt `mirrors-mypy`. Grund: `mirrors-mypy` läuft ohne die Projekt-Abhängigkeiten und setzt still `--ignore-missing-imports`.
+- CI-Job „Typecheck“: `uv sync --locked`, danach `uv run mypy src tests`. Er ist kostenlos, weil er kein API aufruft.
+- mypy und pydantic sind in `uv.lock` gepinnt und werden **gemeinsam** aktualisiert, weil das Plugin an internen mypy-APIs hängt.
+- Fehlende Typinfos nur pro Modul über `[[tool.mypy.overrides]]` mit Begründung freigeben, nie global.
+- Zusätzlich ruff-Regel `ANN` (fehlende Annotationen).
 
 ## Regeln
 - Tests prüfen beobachtbares Verhalten über öffentliche Schnittstellen, keine Interna.

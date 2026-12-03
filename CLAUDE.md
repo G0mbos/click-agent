@@ -102,6 +102,7 @@ Das Modell wählt nur die nächste Aktion. Alles andere kontrolliert der Harness
 Wiederverwendet werden die Docker-Umgebung aus der Anthropic-Computer-Use-Demo und das Aktionsformat bzw. die Prompts aus dem GUI-Owl-Repo.
 
 **Leitlinien:**
+- **Vorhersagbar und begrenzt (Vorgabe des Nutzers, 2026-12-03):** Der Agent macht nur die gestellte Aufgabe, verbrennt keine unbegrenzten Tokens und fällt bei Unsicherheit zurück, bis hin zur Rückfrage an den Menschen. Umsetzung: ein deterministischer Harness um das nicht-deterministische Modell. Jeder Lauf endet garantiert in genau einem Endzustand (`ERFOLG` mit geprüftem Endzustand, `BRAUCHT_INPUT`, `FEHLGESCHLAGEN`, `ABGEBROCHEN` wegen Budget). Harte Budgets für Schritte, Tokens, Kosten und Zeit. Policy-Prüfung jeder Aktion gegen die Aufgabe. Eskalation: Replay → GUI-Owl → Sonnet → Mensch. Details: [docs/PROTOKOLL.md](docs/PROTOKOLL.md), Eintrag „Determinismus“.
 - **Deterministisch zuerst.** Login, bekannte Menüpfade und Felder mit stabilen Selektoren werden fest skriptet. Das Modell kommt nur bei unvorhersehbaren Stellen zum Einsatz (wechselnde Dialoge, Suche in Listen, Fehlermeldungen).
 - **Struktur vor Pixeln.** Vorrang haben API/CLI/Import des Programms, dann der Accessibility Tree (Web) bzw. Windows UI Automation (Desktop), erst danach Screenshots mit Koordinaten.
 - **Das Modell muss austauschbar sein.** Ein Interface für GUI-Owl (über vLLM, OpenAI-kompatibel) und für Claude (Anthropic-SDK).

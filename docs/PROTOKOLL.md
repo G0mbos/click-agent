@@ -15,11 +15,57 @@
 
 ---
 
+## 2026-12-03 – Determinismus: Was heißt „deterministischer Click Agent“?
+**Problem:** Der Nutzer will einen deterministischen Agenten. Er soll keine fremde Aufgabe ausführen, keine Tokens endlos verbrennen und bei Unsicherheit zurückfallen, z. B. auf eine Rückfrage beim Menschen.
+**Einordnung:**
+- Streng deterministisch heißt: gleiche Eingabe, gleiche Ausgabe. Das schafft ein LLM nicht garantiert, auch nicht mit Temperatur 0.
+- Gemeint ist deshalb **vorhersagbar und begrenzt**. Der Harness drumherum ist deterministisch, das Modell nur ein Baustein darin.
+- Die Rückfrage beim Menschen gehört dazu. Für „ich weiß nicht weiter“ ist eine feste Reaktion definiert, statt dass das Modell improvisiert.
+
+**Gewählt (Nutzer):**
+- **Endliche Zustandsmaschine:** Jeder Lauf endet in genau einem von vier Endzuständen: `ERFOLG` (Endzustand geprüft), `BRAUCHT_INPUT` (Rückfrage), `FEHLGESCHLAGEN`, `ABGEBROCHEN` (Budget).
+- **Harte Budgets** für Schritte, Tokens, Kosten und Zeit, dazu eine Schleifenerkennung.
+- **Aufgabenbindung:** Eine Policy prüft jede Aktion gegen Aufgabe und Allowlist, bevor sie ausgeführt wird (siehe Sicherheit).
+- **Eskalation:** Replay (voll deterministisch) → GUI-Owl → Sonnet → Mensch.
+- **Varianz senken:** Temperatur 0, feste Modellversion und Seed (vLLM).
+
+**Tests:** Property-based bzw. zustandsbasiert (Hypothesis): Jeder Lauf terminiert in einem der vier Endzustände, Budgets werden nie überschritten, und keine Aktion außerhalb der Policy wird ausgeführt.
+
+## 2026-12-03 – Harness-Pflege (Reddit-Thread „57 papers“, ausgewertet vom `researcher`)
+**Material:** Reddit-Thread aus r/ClaudeAI und die ausführliche Fassung von Marmelab („The State Of AI Harness Engineering 2026“, 24.09.2026).
+**Kernaussagen, belegt:**
+- Die Instruktionsdatei bleibt kurz und dient als Inhaltsverzeichnis (OpenAI, 11.02.2026).
+- Regeln werden durch Hooks, Linter und CI erzwungen statt nur als Prosa.
+- Wenige, breite Tools statt vieler kleiner.
+- Regeln regelmäßig pflegen und überflüssige streichen.
+
+**Zahlen aus dem Thread, korrigiert:**
+- „6x“ heißt 12 % gegen 2 % bei 50 Aufgaben, also 6 gelöste Aufgaben gegen 1.
+- Vercel: n = 5 Aufgaben, Tokens −37 %. „Mehr als halbiert“ stimmt nicht, 724 → 141 s war nur der schlechteste Einzelfall.
+- „4–16 %“ misst, wie viele Regeln eine technische Kontrolle *haben könnten*, nicht wie viele wirken.
+
+**Gefunden im eigenen Setup:**
+- Fast alle Regeln sind nur Prosa.
+- Die CLAUDE.md hat 322 Zeilen.
+- Regeln stehen mehrfach an verschiedenen Stellen.
+
+**Entscheidung des Nutzers:** offen. Tipps zur Umsetzung siehe Antwort vom 2026-12-03, Entscheidung folgt.
+
+## 2026-12-03 – Recherche über den `researcher` statt aus dem Gedächtnis
+**Problem:** Claude hat die Frage „mypy, pyright oder ty?“ aus dem Trainingswissen beantwortet, das bis Mitte 2026 reicht. Der aktuelle Stand (z. B. die Reife von ty) war damit unsicher.
+**Gewählt (Nutzer):** Bei Fragen, die Claude nicht sicher beantworten kann, wird der `researcher` gestartet. Material des Nutzers (z. B. Reddit-Diskussionen) geht ebenfalls an den `researcher`, der daraus ein Fazit und Tipps für das Agentic Coding und das Projekt ableitet. Die Regel steht global in `~/.claude/CLAUDE.md`.
+**Erster Einsatz:** Vergleich der Type Checker mypy, pyright und ty (Ergebnis folgt im Eintrag „Keine Typfehler“).
+
 ## 2026-12-03 – Keine Typfehler
 **Problem:** Python prüft Type Hints zur Laufzeit nicht. Typfehler fallen sonst erst beim Ausführen auf.
 **Gewählt (Nutzer):** Es darf keine Typfehler geben.
 **Umsetzung:** `mypy --strict` über das ganze Paket als Pflicht in pre-commit, CI und beim `verifier`. Pydantic validiert alle Daten von außen. `# type: ignore`, `Any` und `cast` nur mit Fehlercode und Begründung. Regeln in den Agenten `developer`, `test-writer` und `verifier` sowie in `docs/TEST-STRATEGIE.md`. Konfiguration und CI-Job kommen in Meilenstein 1, weil es noch kein Python-Paket gibt.
-**Besprochene Alternativen:** pyright bzw. ty statt mypy. mypy bleibt, weil es der verbreitetste Standard ist. Ein Wechsel ist später leicht möglich.
+**Recherche (`researcher`, 2026-12-03):** mypy 2.4.1, basedpyright 1.40.2 und ty 1.1.0 verglichen.
+- **ty** ist erst seit dem 01.12.2026 stabil. Es hat keinen Strict-Schalter, erzwingt keine Annotationen, und Minor-Releases dürfen neue Fehler bringen.
+- **basedpyright** ist am strengsten, meldet aber viele Fehlalarme bei Bibliotheken ohne Typen und bei Pydantic.
+- **mypy** hat ein klares `--strict`, ein offizielles Pydantic-Plugin und ist am weitesten verbreitet.
+
+**Ergebnis:** mypy bleibt, Claude empfiehlt das nach der Recherche. ty wird später als zusätzlicher, unverbindlicher CI-Check erwogen. Details zur Umsetzung stehen in `docs/TEST-STRATEGIE.md`.
 
 ## 2026-12-03 – Test-first, alle Testarten
 **Problem:** Wenn KI Tests nach dem Code schreibt, sind sie oft auf die Implementierung zugeschnitten und prüfen nichts Wesentliches.
@@ -32,7 +78,8 @@
 **Gewählt (Nutzer):** Drei globale Subagents in `~/.claude/agents/`: `researcher` (Recherche vor dem Programmieren, nur lesen), `developer` (Code nach TDD bzw. systematischem Debugging, kein Commit oder Push) und `verifier` (Sonnet, Prüfung mit Belegen vor jeder Fertig-Meldung, führt Commit, Push oder PR nur auf ausdrücklichen Auftrag aus). Triviales macht der Hauptagent direkt, aber Commit, Push und PR laufen immer über den `verifier`. Modelle (zunächst gemischt, noch am selben Tag präzisiert): **Opus für Planung** (Hauptagent, `Plan`, `researcher`), **Sonnet für Coding** (`developer`) und Verifikation (`verifier`). Die Regel steht in `~/.claude/CLAUDE.md` und gilt für alle Projekte.
 **Verworfen:** „Immer delegieren“ (auch Trivialfälle), weil jeder Subagent den Kontext neu aufbaut und Tokens kostet. Nur dieses Projekt: Der Nutzer will es global.
 **Ersetzt:** die bisherige Regel „Subagents nur, wenn es sich lohnt“ in CLAUDE.md, Abschnitt 10.
-**Dazu:** Skills von skills.sh global installiert (`test-driven-development`, `systematic-debugging`, `verification-before-completion`, `finishing-a-development-branch`, `grill-me`/`grilling`, `teach`, `playwright-cli`, `playwright-best-practices`, `remotion-best-practices`). Nicht übernommen: `setup-pre-commit` (Husky/JS statt Python) und `writing-plans` (braucht weitere Subagent-Skills).
+**Verwendete Skills:** `developer` nutzt `test-driven-development`, bei Fehlern `systematic-debugging` und bei Playwright-Code `playwright-best-practices`. `verifier` nutzt `verification-before-completion` und beim Branch-Abschluss `finishing-a-development-branch`. Nicht verwendet: `setup-pre-commit` (Husky/JS statt Python, für Python nehmen wir `pre-commit`).
+**Nachtrag (Nutzer, 2026-12-03):** Der `test-writer` läuft auf **Opus** statt Sonnet, weil gute Tests gründliches Durchdenken der Randfälle brauchen und sie die Qualität des ganzen Codes absichern.
 
 ## 2026-12-03 – MCP-Server für die Entwicklung
 **Problem:** Würde Claude Code ein MCP-Server bei der Arbeit an diesem Projekt helfen?

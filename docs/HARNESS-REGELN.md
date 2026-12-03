@@ -1,0 +1,80 @@
+# Harness-Regeln: was technisch erzwungen wird
+
+> Stand: 2026-12-03 · Vorgabe des Nutzers: **erzwingen statt beschreiben**.
+> Jede Regel hat eine ID, einen Anlass und einen Mechanismus. Blockaden landen in `.claude/hook-log.jsonl` (nicht im Repo) und sind der Beleg, ob eine Regel greift (siehe [HARNESS-PFLEGE.md](HARNESS-PFLEGE.md)).
+> Grundlage: Claude-Code-Doku zu Hooks, Subagents und Memory (abgerufen 2026-12-03), Recherche im Protokoll.
+
+## Übersicht
+
+| ID | Regel | Mechanismus | Anlass |
+|---|---|---|---|
+| G1 | Kein Commit bzw. Push, während `main` ausgecheckt ist; kein Push nach `main` | Claude-Hook `guard.py` + pre-commit `no-commit-to-branch` | Vorgabe Nutzer; GitHub Free hat keinen Branch-Schutz |
+| G2 | Hooks nicht umgehen (`--no-verify`, `commit -n`, `SKIP=`, `core.hooksPath`) | Claude-Hook `guard.py` | Vorgabe Nutzer (verifier-Regel) |
+| G3 | Kein Force-Push, kein `reset --hard`, kein `clean -f` | Claude-Hook `guard.py` | Vorgabe Nutzer; Datenverlust |
+| T1 | Der `developer` ändert keine Dateien in `tests/` | Claude-Hook `guard.py` (Edit/Write) + `scripts/check_tests_unchanged.py` beim `verifier` | Test-first-Vorgabe vom 2026-12-03 |
+| D1 | Der Hauptagent schreibt keinen Code (`src/`, `tests/`, `scripts/`, `.claude/hooks/`) | Claude-Hook `guard.py` | Delegations-Vorgabe vom 2026-12-03 |
+| D2 | Code nur durch die zuständigen Subagents | Claude-Hook `guard.py` | wie D1 |
+| C1 | Änderungen an Guard- und CI-Konfiguration nur mit Bestätigung des Nutzers | Claude-Hook `guard.py` (`ask`) | Schutz vor dem Aushebeln der eigenen Regeln |
+| Q1 | Keine Typfehler, Lint sauber, Tests grün | pre-commit + CI-Job „Checks“ | Vorgabe vom 2026-12-03 |
+| Q2 | Keine Secrets | gitleaks in pre-commit und CI | Security-Guide |
+| R1 | Verweise in `CLAUDE.md`, `docs/` und `.claude/rules/` zeigen auf existierende Dateien; `CLAUDE.md` ≤ 200 Zeilen | `scripts/check_doc_refs.py` in pre-commit | Vorgabe Nutzer (falsche oder fehlende Dateien kosten Tokens); Claude-Doku: „target under 200 lines“ |
+
+Nicht erzwingbar und deshalb weiter als Text: Protokoll-Pflicht, Lernmodus, Kostenregel für Pushes (teilweise: Push nur über den `verifier`).
+
+## Spezifikation `.claude/hooks/guard.py`
+
+Ein Skript für alle Claude-Code-Hooks vom Typ `PreToolUse`, registriert in `.claude/settings.json` mit dem Matcher `Bash|PowerShell|Edit|Write|NotebookEdit`, `onFailure: "block"`. Nur Python-Standardbibliothek.
+
+### Schnittstelle
+- `decide(payload: Mapping[str, object], *, project_dir: Path, current_branch: str | None) -> Decision`: reine Funktion ohne Seiteneffekte.
+- `Decision`: unveränderlicher Datentyp mit `action: Literal["allow", "deny", "ask"]`, `rule: str | None` (Regel-ID, z. B. `"G1"`), `reason: str` (deutsch, für Claude verständlich, nennt die Regel und was stattdessen zu tun ist).
+- `main() -> int`:
+  1. liest JSON von stdin,
+  2. bestimmt das Projektverzeichnis (`CLAUDE_PROJECT_DIR`, sonst `cwd` aus dem Payload) und den aktuellen Branch (`git rev-parse --abbrev-ref HEAD`, nur bei Shell-Befehlen mit `git`),
+  3. ruft `decide` auf,
+  4. gibt bei `deny`/`ask` aus: `{"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": ..., "permissionDecisionReason": ...}}`, Exit 0; bei `allow` keine Ausgabe, Exit 0,
+  5. schreibt jedes `deny`/`ask` als eine JSON-Zeile nach `<project>/.claude/hook-log.jsonl` (Zeitstempel, Regel, `agent_type`, `tool_name`, gekürzter Befehl bzw. Pfad),
+  6. **fail closed:** ungültiges JSON, fehlende Pflichtfelder oder jede Exception → Meldung auf stderr, Exit 2.
+
+### Eingabe (laut Claude-Code-Doku)
+- `tool_name`: `Bash`, `PowerShell`, `Edit`, `Write`, `NotebookEdit`.
+- `tool_input.command` bei Shell-Tools; `tool_input.file_path` (absolut, unter Windows mit Backslashes) bei Edit/Write; bei NotebookEdit `file_path` oder `notebook_path`.
+- `agent_type`: Name des Subagents (z. B. `"developer"`). **Fehlt oder ist leer beim Hauptagenten.**
+
+### Regeln für Shell-Befehle (Bash und PowerShell, gelten für alle Agenten)
+Ein Befehl kann aus mehreren Teilen bestehen (`&&`, `||`, `;`, `|`, Zeilenumbruch). Jeder Teil, der `git` aufruft (auch `git -C <pfad> …`), wird geprüft. Optionen zählen nur als **ganze Tokens**; Text in Anführungszeichen (z. B. eine Commit-Nachricht, die `--no-verify` erwähnt) löst keine Regel aus.
+- **G1:** `git commit` oder `git push`, während `current_branch` `main` oder `master` ist → deny. `git push` mit Ziel `main`/`master` (z. B. `origin main`, `HEAD:main`, `feat:main`, `refs/heads/main`) → deny, egal auf welchem Branch.
+- **G2:** `--no-verify` bei `commit` oder `push`; `-n` bzw. eine Optionsgruppe mit `n` (z. B. `-nm`) bei `git commit` → deny. `git commit`, wenn im selben Befehl eine Umgebungsvariable `SKIP` gesetzt wird (`SKIP=… git commit`, `$env:SKIP=…`) → deny. `git config … core.hooksPath` und `git -c core.hooksPath=…` → deny.
+- **G3:** `git push` mit `--force`, `-f`, `--force-with-lease` oder einem Refspec mit führendem `+` → deny. `git reset --hard` → deny. `git clean` mit `-f` (auch in Gruppen wie `-fd`, `-xdf`) → deny.
+- Alles andere → allow. Insbesondere erlaubt: `git status`, `git log -n 5`, `git diff`, `git commit -m "…"` auf einem Feature-Branch, `git push origin feat/m1-basis`, `git push -u origin feat/x`, Befehle ohne `git`.
+
+### Regeln für Dateizugriffe (Edit, Write, NotebookEdit)
+Pfade werden normalisiert (Backslash → Slash, unter Windows ohne Beachtung der Groß-/Kleinschreibung) und relativ zu `project_dir` bewertet. Pfade außerhalb des Projekts → allow.
+
+| Bereich (relativ zum Projekt) | erlaubt für `agent_type` | sonst |
+|---|---|---|
+| `tests/**` | `test-writer` | `developer` → deny **T1**; Hauptagent → deny **D1**; andere → deny **D2** |
+| `src/**`, `scripts/**`, `.claude/hooks/**` | `developer`, `test-writer` | Hauptagent → deny **D1**; andere → deny **D2** |
+| `.claude/settings.json`, `.claude/settings.local.json`, `.pre-commit-config.yaml`, `.github/workflows/**` | – | alle → **ask** (**C1**), der Nutzer bestätigt |
+| alles andere (z. B. `docs/`, `CLAUDE.md`, `README.md`, `pyproject.toml`) | alle | – |
+
+Begründungstexte nennen das Ziel, z. B. D1: „Code schreibt der `developer` (Tests: `test-writer`). Bitte delegieren.“
+
+### Bekannte Grenzen
+- Shell-Befehle, die Dateien in `tests/` schreiben (z. B. `sed -i`, Umleitung `>`), erkennt der Hook nicht zuverlässig. Dafür prüft `scripts/check_tests_unchanged.py` beim `verifier` das Ergebnis.
+- Der Hook schützt vor Versehen, nicht vor einem absichtlichen Angreifer mit Shell-Zugriff.
+
+## Spezifikation `scripts/check_tests_unchanged.py`
+- Aufruf: `uv run python scripts/check_tests_unchanged.py --base <commit>` (der Commit mit den Tests vom `test-writer`).
+- Vergleicht Arbeitsverzeichnis und Index mit `<commit>` für alles unter `tests/`.
+- **Fehler (Exit 1)**, wenn eine Datei, die es in `<commit>` gab, geändert, gelöscht oder umbenannt wurde. Ausgabe: Liste der betroffenen Dateien mit Art der Änderung.
+- **Erlaubt (Exit 0):** neue Dateien (eigene Hilfstests des `developer`), keine Änderungen.
+- Ungültiger Commit oder kein Git-Repo → Exit 2 mit Meldung.
+
+## Spezifikation `scripts/check_doc_refs.py`
+- Aufruf ohne Argumente aus dem Projektwurzelverzeichnis (pre-commit, `pass_filenames: false`).
+- Prüft `CLAUDE.md`, alle `docs/**/*.md` und `.claude/rules/**/*.md`:
+  - Jeder lokale Markdown-Link `[text](ziel)` (ohne `http(s):`, `mailto:` und reine `#anker`; ein `#anker` am Ende wird abgeschnitten) zeigt, relativ zur Datei, auf eine existierende Datei oder einen Ordner.
+  - Jeder `@pfad`-Import außerhalb von Code-Spans und Code-Blöcken zeigt, relativ zur Datei, auf eine existierende Datei. `@` in E-Mail-Adressen oder `@name` ohne Pfad (ohne `/` und ohne Dateiendung) zählt nicht als Import.
+  - `CLAUDE.md` hat höchstens 200 Zeilen.
+- Exit 1 mit Liste aller Fehler (`datei:zeile: meldung`), sonst Exit 0.
