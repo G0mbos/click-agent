@@ -49,7 +49,15 @@
 - Die CLAUDE.md hat 322 Zeilen.
 - Regeln stehen mehrfach an verschiedenen Stellen.
 
-**Entscheidung des Nutzers:** offen. Tipps zur Umsetzung siehe Antwort vom 2026-12-03, Entscheidung folgt.
+**Entscheidung des Nutzers (2026-12-03):** alle sechs Vorschläge umsetzen, dazu der Grundsatz **„erzwingen statt beschreiben“**: Regeln werden technisch durchgesetzt, Dateien sollen eindeutig referenziert sein, damit nicht gesucht oder die falsche Datei geöffnet wird.
+**Umgesetzt:**
+2. bis 3. Git-, Test- und Rollenregeln als Claude-Code-Hook `.claude/hooks/guard.py` (Spezifikation in `docs/HARNESS-REGELN.md`, Tests vom `test-writer`) und als Prüfskript für unveränderte Tests.
+4. pre-commit (ruff, mypy, pytest, gitleaks, kein Commit auf main) und CI-Job „Checks“ vor dem bezahlten Gate.
+5. `CLAUDE.md` von 322 auf ca. 80 Zeilen gekürzt (Inhaltsverzeichnis plus harte Regeln). Die Details stehen in `docs/PROJEKT.md`, die Code-Regeln in `.claude/rules/code.md` (lädt nur bei Code-Dateien). Ein Prüfskript erzwingt ≤ 200 Zeilen und gültige Verweise.
+6. Pflege-Checkliste `docs/HARNESS-PFLEGE.md`.
+
+**Zum Vorschlag `@`-Import:** Laut Claude-Doku sparen `@`-Importe keine Tokens, die Datei wird bei jedem Start komplett geladen. Deshalb kommt nur in die CLAUDE.md, was immer gebraucht wird. Alles andere ist verlinkt oder liegt in `.claude/rules/` mit Pfadfilter. Das Prüfskript stellt sicher, dass jeder Verweis auf eine existierende Datei zeigt.
+**Kontext (Nutzer, 2026-12-03):** Ab 100.000 bis 200.000 Tokens sinkt die Qualität der Antworten. Deshalb steht `autoCompactWindow` jetzt auf 200.000 (global), das maximale Kontextfenster bleibt bei 1 Mio.
 
 ## 2026-12-03 – Recherche über den `researcher` statt aus dem Gedächtnis
 **Problem:** Claude hat die Frage „mypy, pyright oder ty?“ aus dem Trainingswissen beantwortet, das bis Mitte 2026 reicht. Der aktuelle Stand (z. B. die Reife von ty) war damit unsicher.

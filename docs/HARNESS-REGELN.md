@@ -15,7 +15,7 @@
 | D1 | Der Hauptagent schreibt keinen Code (`src/`, `tests/`, `scripts/`, `.claude/hooks/`) | Claude-Hook `guard.py` | Delegations-Vorgabe vom 2026-12-03 |
 | D2 | Code nur durch die zuständigen Subagents | Claude-Hook `guard.py` | wie D1 |
 | C1 | Änderungen an Guard- und CI-Konfiguration nur mit Bestätigung des Nutzers | Claude-Hook `guard.py` (`ask`) | Schutz vor dem Aushebeln der eigenen Regeln |
-| Q1 | Keine Typfehler, Lint sauber, Tests grün | pre-commit + CI-Job „Checks“ | Vorgabe vom 2026-12-03 |
+| Q1 | Keine Typfehler, Lint sauber, Tests grün | pre-commit (ruff, mypy beim Commit; pytest beim Push) + CI-Job „Checks“ | Vorgabe vom 2026-12-03 |
 | Q2 | Keine Secrets | gitleaks in pre-commit und CI | Security-Guide |
 | R1 | Verweise in `CLAUDE.md`, `docs/` und `.claude/rules/` zeigen auf existierende Dateien; `CLAUDE.md` ≤ 200 Zeilen | `scripts/check_doc_refs.py` in pre-commit | Vorgabe Nutzer (falsche oder fehlende Dateien kosten Tokens); Claude-Doku: „target under 200 lines“ |
 
@@ -54,13 +54,24 @@ Pfade werden normalisiert (Backslash → Slash, unter Windows ohne Beachtung der
 | Bereich (relativ zum Projekt) | erlaubt für `agent_type` | sonst |
 |---|---|---|
 | `tests/**` | `test-writer` | `developer` → deny **T1**; Hauptagent → deny **D1**; andere → deny **D2** |
-| `src/**`, `scripts/**`, `.claude/hooks/**` | `developer`, `test-writer` | Hauptagent → deny **D1**; andere → deny **D2** |
-| `.claude/settings.json`, `.claude/settings.local.json`, `.pre-commit-config.yaml`, `.github/workflows/**` | – | alle → **ask** (**C1**), der Nutzer bestätigt |
+| `src/**` | `developer`, `test-writer` | Hauptagent → deny **D1**; andere → deny **D2** |
+| `scripts/**`, `.claude/hooks/**` (die Guards selbst) | `developer`, `test-writer` → **ask** (**C1**) | Hauptagent → deny **D1**; andere → deny **D2** |
+| `.claude/settings.json`, `.claude/settings.local.json`, `.claude/agents/**`, `.claude/rules/**`, `.pre-commit-config.yaml`, `.github/workflows/**` | – | alle → **ask** (**C1**), der Nutzer bestätigt |
 | alles andere (z. B. `docs/`, `CLAUDE.md`, `README.md`, `pyproject.toml`) | alle | – |
 
 Begründungstexte nennen das Ziel, z. B. D1: „Code schreibt der `developer` (Tests: `test-writer`). Bitte delegieren.“
 
+### Festlegungen (2026-12-03, nach den Rückfragen des `test-writer`)
+- Pfade: `..` wird aufgelöst (`docs\..\tests\x.py` zählt als `tests/`). Relative `file_path`-Werte werden relativ zu `cwd` aus dem Payload aufgelöst (fehlt es: `project_dir`).
+- `git commit` bzw. `git push`, wenn `current_branch` unbekannt ist (`None`, z. B. weil `git` fehlschlägt) → deny **G1** (fail closed).
+- `export SKIP=… && git commit` zählt als „SKIP im selben Befehl“ → **G2**. Git-Konfigurationsschlüssel ohne Beachtung der Groß-/Kleinschreibung (`core.hookspath`) → **G2**.
+- `--force-with-lease=<ref>` → **G3** wie `--force-with-lease`.
+- Unbekannter `tool_name` (z. B. `Read`) → allow (der Matcher liefert ihn nicht; lesende Tools sind nicht Gegenstand der Regeln).
+- Fail closed heißt: eigene Meldung auf stderr, kein Python-Traceback, Exit 2.
+- Der Log-Eintrag enthält mindestens die Schlüssel `time`, `rule`, `action`, `agent_type`, `tool_name`, `target`.
+
 ### Bekannte Grenzen
+- Git-Aliase (`git ci`, `git -c alias.x=…`) werden nicht aufgelöst.
 - Shell-Befehle, die Dateien in `tests/` schreiben (z. B. `sed -i`, Umleitung `>`), erkennt der Hook nicht zuverlässig. Dafür prüft `scripts/check_tests_unchanged.py` beim `verifier` das Ergebnis.
 - Der Hook schützt vor Versehen, nicht vor einem absichtlichen Angreifer mit Shell-Zugriff.
 
@@ -70,6 +81,7 @@ Begründungstexte nennen das Ziel, z. B. D1: „Code schreibt der `developer` (T
 - **Fehler (Exit 1)**, wenn eine Datei, die es in `<commit>` gab, geändert, gelöscht oder umbenannt wurde. Ausgabe: Liste der betroffenen Dateien mit Art der Änderung.
 - **Erlaubt (Exit 0):** neue Dateien (eigene Hilfstests des `developer`), keine Änderungen.
 - Ungültiger Commit oder kein Git-Repo → Exit 2 mit Meldung.
+- Ausgabe je Datei: Art der Änderung als Git-Buchstabe (`M`, `D`, `R`) und Pfad relativ zur Wurzel mit `/`. Was Git als Änderung meldet (auch eine Modus-Änderung), zählt; Zeilenenden normalisiert `.gitattributes`.
 
 ## Spezifikation `scripts/check_doc_refs.py`
 - Aufruf ohne Argumente aus dem Projektwurzelverzeichnis (pre-commit, `pass_filenames: false`).
@@ -77,4 +89,7 @@ Begründungstexte nennen das Ziel, z. B. D1: „Code schreibt der `developer` (T
   - Jeder lokale Markdown-Link `[text](ziel)` (ohne `http(s):`, `mailto:` und reine `#anker`; ein `#anker` am Ende wird abgeschnitten) zeigt, relativ zur Datei, auf eine existierende Datei oder einen Ordner.
   - Jeder `@pfad`-Import außerhalb von Code-Spans und Code-Blöcken zeigt, relativ zur Datei, auf eine existierende Datei. `@` in E-Mail-Adressen oder `@name` ohne Pfad (ohne `/` und ohne Dateiendung) zählt nicht als Import.
   - `CLAUDE.md` hat höchstens 200 Zeilen.
-- Exit 1 mit Liste aller Fehler (`datei:zeile: meldung`), sonst Exit 0.
+  - Fehlt `CLAUDE.md`, ist das ein Fehler.
+  - Links und `@` in Code-Spans und Code-Blöcken werden ignoriert. Bilder `![alt](ziel)` werden wie Links geprüft. Ein Titel (`[a](ziel "Titel")`) wird abgetrennt, `%20` usw. werden dekodiert.
+- Aufruf: `--root <pfad>`, ohne Argument das aktuelle Verzeichnis.
+- Exit 1 mit Liste aller Fehler (`datei:zeile: meldung`, Datei relativ zur Wurzel, mit `/`), sonst Exit 0.

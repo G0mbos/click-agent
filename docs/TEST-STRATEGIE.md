@@ -6,7 +6,7 @@
 Tests, die nach dem Code entstehen, prüfen oft nur, was der Code ohnehin tut. Deshalb:
 1. Spezifikation und öffentliche Schnittstelle festlegen (Hauptagent bzw. Nutzer).
 2. Der `test-writer` schreibt die Tests **ohne die Implementierung zu kennen** und belegt, dass sie aus dem richtigen Grund rot sind.
-3. Die Tests werden als eigener Commit festgehalten.
+3. Die Tests werden als eigener Commit festgehalten (Nachricht beginnt mit `Tests:`), noch rot. Deshalb läuft pytest in pre-commit erst beim **Push** (`pre-push`), ruff und mypy schon beim Commit. Gepusht wird nur grün.
 4. Der `developer` macht sie grün und darf sie **nicht ändern**.
 5. Der `verifier` prüft, dass die Testdateien unverändert sind, alle Tests grün sind und die Tests stark genug sind (Coverage, Mutation Testing).
 
