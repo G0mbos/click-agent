@@ -8,7 +8,7 @@
 > Notizen zum Enterprise Security Guide (vollständig) und Umsetzung in CI: [docs/SECURITY-GUIDE-NOTIZEN.md](docs/SECURITY-GUIDE-NOTIZEN.md)
 > **Protokoll aller Probleme, Ansätze und Entscheidungen:** [docs/PROTOKOLL.md](docs/PROTOKOLL.md). In jeder Session fortführen.
 
-**Stand:** 2026-12-01 · **Status:** Planung und Recherche, noch kein Code · **Deadline:** keine
+**Stand:** 2026-12-03 · **Status:** Planung und Recherche, noch kein Code · **Deadline:** keine
 
 **Als Nächstes:**
 1. Recherche zum Harness (Lernplan Phase 3b) und zum Computer-Use-Toolset
@@ -124,6 +124,7 @@ Wiederverwendet werden die Docker-Umgebung aus der Anthropic-Computer-Use-Demo u
 | Agent-Umgebung (Vorschlag) | **Ubuntu in Docker** (Xvfb + VNC) | isoliert, per Neustart zurücksetzbar, Standard bei Computer-Use; Windows-VM später möglich |
 | GPU-Server | Linux (Ubuntu) | vLLM läuft unter Linux |
 | Entwicklungsrechner | Windows 11 | Docker Desktop 4.100.1 (Engine 29.9.3, aktualisiert am 2026-11-27) und WSL2 (Ubuntu) sind installiert. |
+| MCP-Server (vorgemerkt) | Doku-Server (z. B. Context7), Playwright-MCP | noch nicht installiert. Doku-Server ab M1, falls veraltete Doku stört; Playwright-MCP ab M2 zum Erkunden der Testprogramme |
 | Claude-Tool | Computer-Use-Tool der Claude API | Doku: platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool; Version und Modelle vor Nutzung prüfen |
 
 **Entwicklungsumgebung des Nutzers:**
@@ -197,7 +198,9 @@ D:\bsd421\
 
 ### Qualitätsstandard (Code wird von BDS421 begutachtet)
 - Klare Struktur, sprechende Namen, kleine Funktionen, keine toten oder auskommentierten Codereste.
-- Tests für die Kernlogik und eine aussagekräftige README (Setup, Start, Architektur, Designentscheidungen).
+- **Test-first (Vorgabe des Nutzers, 2026-12-03):** Der `test-writer` schreibt alle sinnvollen Testarten aus der Spezifikation, bevor Code entsteht. Der `developer` darf sie nicht ändern, der `verifier` prüft das. Details: [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md).
+- **Keine Typfehler (Vorgabe des Nutzers, 2026-12-03):** vollständige Type Hints, `mypy --strict` muss fehlerfrei sein (pre-commit, CI, `verifier`). Externe Daten (Modell-Antworten, Konfiguration) werden mit Pydantic validiert.
+- Eine aussagekräftige README (Setup, Start, Architektur, Designentscheidungen).
 - Fehler sauber behandeln, keine Secrets im Code, Konfiguration über `.env` mit `.env.example`.
 - **API-Keys und SSH-Keys niemals ins Repo**: `.env` und Key-Dateien stehen in `.gitignore`.
 - Git: kleine, sinnvolle Commits mit klaren Nachrichten, denn die History zeigt die Arbeitsweise.
@@ -232,8 +235,8 @@ API-Kosten so niedrig wie möglich halten, ohne die Aussagekraft der Messungen z
 - Der Nutzer soll den Code selbst erklären können. Im Zweifel die verständlichere Lösung wählen.
 
 ### KI- und Agent-Einsatz (effizient)
-- **Kleine, klare Aufgaben** direkt in der Hauptsitzung erledigen, ohne Subagents.
-- **Subagents nur, wenn es sich lohnt:** breite Codesuche (`Explore`), Architekturplanung (`Plan`), Recherche (z. B. vLLM- oder GUI-Owl-Doku) oder unabhängige Teilaufgaben, die parallel laufen können.
+- **Delegation an Subagents (seit 2026-12-03, globale Regel in `~/.claude/CLAUDE.md`):** `researcher` für Recherche vor dem Programmieren, `test-writer` für Tests vor dem Code, `developer` für Code-Änderungen (Tests grün machen, nie ändern), `verifier` vor jeder Fertig-Meldung, jedem Commit, Push oder PR. Nur Triviales (Tippfehler, einzelne Doku-Zeilen) macht der Hauptagent direkt.
+- Zusätzlich bei Bedarf: `Explore` für breite Codesuche, `Plan` für Architekturplanung, `security-reviewer` vor dem PR.
 - **Plan vor Code** bei größeren Features: erst Plan-Modus, dann umsetzen.
 - **Review vor Abgabe:** `/code-review` für Bugs und `/simplify` für Aufräumarbeiten.
 - Wissen gehört in diese CLAUDE.md, damit jede Sitzung ohne Neuerklärung starten kann.

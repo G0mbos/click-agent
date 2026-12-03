@@ -15,6 +15,32 @@
 
 ---
 
+## 2026-12-03 – Keine Typfehler
+**Problem:** Python prüft Type Hints zur Laufzeit nicht. Typfehler fallen sonst erst beim Ausführen auf.
+**Gewählt (Nutzer):** Es darf keine Typfehler geben.
+**Umsetzung:** `mypy --strict` über das ganze Paket als Pflicht in pre-commit, CI und beim `verifier`. Pydantic validiert alle Daten von außen. `# type: ignore`, `Any` und `cast` nur mit Fehlercode und Begründung. Regeln in den Agenten `developer`, `test-writer` und `verifier` sowie in `docs/TEST-STRATEGIE.md`. Konfiguration und CI-Job kommen in Meilenstein 1, weil es noch kein Python-Paket gibt.
+**Besprochene Alternativen:** pyright bzw. ty statt mypy. mypy bleibt, weil es der verbreitetste Standard ist. Ein Wechsel ist später leicht möglich.
+
+## 2026-12-03 – Test-first, alle Testarten
+**Problem:** Wenn KI Tests nach dem Code schreibt, sind sie oft auf die Implementierung zugeschnitten und prüfen nichts Wesentliches.
+**Gewählt (Nutzer):** Alle sinnvollen Testarten. Tests entstehen **vor** dem Code.
+**Umsetzung (Vorschlag Claude):** Test-first allein reicht nicht, wenn derselbe Agent danach den Code schreibt und die Tests anpassen darf. Deshalb getrennte Rollen: neuer Subagent `test-writer` (Sonnet, kennt die Implementierung nicht), Tests als eigener Commit, `developer` darf Tests nicht ändern, `verifier` prüft per Diff, dass die Tests unverändert sind, und misst die Teststärke mit Mutation Testing (`mutmut`). Testarten und Werkzeuge in `docs/TEST-STRATEGIE.md`.
+**Bewusst weggelassen:** visuelle Regressionstests der eigenen Oberfläche und Lasttests (nicht relevant).
+
+## 2026-12-03 – Arbeit über Subagents statt im Hauptagenten
+**Problem:** Der Nutzer will nicht, dass der Hauptagent selbst entwickelt, recherchiert und verifiziert. Spezialisierte Subagents sollen das mit passenden Skills übernehmen.
+**Gewählt (Nutzer):** Drei globale Subagents in `~/.claude/agents/`: `researcher` (Recherche vor dem Programmieren, nur lesen), `developer` (Code nach TDD bzw. systematischem Debugging, kein Commit oder Push) und `verifier` (Sonnet, Prüfung mit Belegen vor jeder Fertig-Meldung, führt Commit, Push oder PR nur auf ausdrücklichen Auftrag aus). Triviales macht der Hauptagent direkt, aber Commit, Push und PR laufen immer über den `verifier`. Modelle (zunächst gemischt, noch am selben Tag präzisiert): **Opus für Planung** (Hauptagent, `Plan`, `researcher`), **Sonnet für Coding** (`developer`) und Verifikation (`verifier`). Die Regel steht in `~/.claude/CLAUDE.md` und gilt für alle Projekte.
+**Verworfen:** „Immer delegieren“ (auch Trivialfälle), weil jeder Subagent den Kontext neu aufbaut und Tokens kostet. Nur dieses Projekt: Der Nutzer will es global.
+**Ersetzt:** die bisherige Regel „Subagents nur, wenn es sich lohnt“ in CLAUDE.md, Abschnitt 10.
+**Dazu:** Skills von skills.sh global installiert (`test-driven-development`, `systematic-debugging`, `verification-before-completion`, `finishing-a-development-branch`, `grill-me`/`grilling`, `teach`, `playwright-cli`, `playwright-best-practices`, `remotion-best-practices`). Nicht übernommen: `setup-pre-commit` (Husky/JS statt Python) und `writing-plans` (braucht weitere Subagent-Skills).
+
+## 2026-12-03 – MCP-Server für die Entwicklung
+**Problem:** Würde Claude Code ein MCP-Server bei der Arbeit an diesem Projekt helfen?
+**Besprochene Ansätze:** GitHub-MCP, Doku-Server (z. B. Context7), Playwright-MCP, Docker-MCP, Datenbank- bzw. Filesystem-MCP.
+**Gewählt (Nutzer):** Zwei Kandidaten merken: **Doku-Server** (aktuelle Doku zu vLLM, Playwright und Anthropic-SDK) und **Playwright-MCP** (Web-Test-Apps erkunden). Vorerst nichts installieren.
+**Verworfen:** GitHub-, Docker- und Filesystem-MCP. Grund: `gh`, `docker` und die eingebauten Tools decken das ab. Jeder Server kostet Kontext-Tokens und vergrößert die Angriffsfläche für Prompt Injection.
+**Offen / Nächster Schritt:** Doku-Server ab Meilenstein 1, falls veraltete Doku stört. Playwright-MCP ab Meilenstein 2 beim Erkunden der Testprogramme. Idee für den Bericht: den Click Agent selbst als MCP-Server anbieten.
+
 ## 2026-12-01 – PR #1 gemergt, Kostenregel für Branches
 **Gemergt:** PR #1 (Security-Gate, gitleaks 8.30.1, Doku) als Merge-Commit `aff8c0a`, Branch gelöscht. Das Gate war im letzten Lauf grün.
 **Vorgabe (Nutzer):** Damit die Kosten nicht steigen, so viel wie möglich in **einem Branch** erledigen.
