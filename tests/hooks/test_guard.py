@@ -9,14 +9,16 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
 import pytest
 from guard import Decision, decide
-from hypothesis import given
+from hypothesis import assume, given
 from hypothesis import strategies as st
 
 GUARD_SCRIPT = Path(__file__).resolve().parents[2] / ".claude" / "hooks" / "guard.py"
@@ -580,15 +582,35 @@ PATH_SEGMENT = st.text(
 )
 
 
+# Runde 2: Shell-Hüllen, Pipes in Shells, Kodierung und unbalancierte Anführungszeichen können
+# auch ohne sichtbares `git` zu G4 führen. Die Property gilt deshalb nur für schlichte Befehle.
+SHELL_AND_EXPRESSION_WORDS = frozenset(
+    {"bash", "sh", "zsh", "dash", "pwsh", "powershell", "cmd", "eval", "exec", "command"}
+    | {"iex", "invoke-expression", "xargs"}
+)
+QUOTE_PIPE_AND_HEREDOC_CHARS = frozenset("'\"`|<@")
+
+
+def is_plain_command(text: str) -> bool:
+    """Keine Shell-Hülle, keine Pipe, kein Heredoc/Here-String, keine Anführungszeichen."""
+    if any(char in QUOTE_PIPE_AND_HEREDOC_CHARS for char in text):
+        return False
+    if any(unicodedata.category(char) in ("Pi", "Pf") for char in text):
+        return False
+    words = (word.removesuffix(".exe") for word in re.split(r"[^\w.-]+", text.lower()))
+    return not any(word in SHELL_AND_EXPRESSION_WORDS for word in words)
+
+
 @given(
     command=st.text(min_size=0, max_size=80).filter(lambda text: "git" not in text.lower()),
     tool=st.sampled_from(SHELL_TOOLS),
     branch=st.sampled_from(["main", "master", FEATURE]),
     agent=st.sampled_from(AGENTS),
 )
-def test_property_commands_without_git_are_always_allowed(
+def test_property_plain_commands_without_git_are_always_allowed(
     command: str, tool: str, branch: str, agent: str | None
 ) -> None:
+    assume(is_plain_command(command))
     decision = decide(
         shell_payload(command, tool=tool, agent=agent), project_dir=PROJECT, current_branch=branch
     )
