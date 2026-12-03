@@ -38,6 +38,11 @@ repos:
         entry: uv run mypy
         language: system
         pass_filenames: false
+      - id: check-doc-refs
+        name: Doku-Verweise und CLAUDE.md-Länge (R1)
+        entry: uv run python scripts/check_doc_refs.py
+        language: system
+        pass_filenames: false
       - id: pytest
         name: pytest
         entry: uv run pytest -q

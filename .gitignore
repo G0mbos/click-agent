@@ -38,3 +38,6 @@ Thumbs.db
 
 # Mutation Testing
 mutants/
+
+# Guard-Hook-Log (lokal)
+.claude/hook-log.jsonl
