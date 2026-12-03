@@ -40,7 +40,8 @@ quote-style = "double"
 strict = true
 plugins = ["pydantic.mypy"]
 python_version = "3.12"
-files = ["src", "tests"]
+files = ["src", "tests", ".claude/hooks", "scripts"]
+mypy_path = [".claude/hooks", "scripts"]
 
 [tool.pydantic-mypy]
 init_typed = true
@@ -49,6 +50,7 @@ warn_required_dynamic_aliases = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = [".claude/hooks", "scripts"]
 addopts = [
     "--strict-markers",
     "-m", "not e2e",
