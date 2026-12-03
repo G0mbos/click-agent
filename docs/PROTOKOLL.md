@@ -15,6 +15,22 @@
 
 ---
 
+## 2026-12-03 – Guard-Hook live (erster vollständiger Test-first-Durchlauf)
+**Ablauf:**
+1. Spezifikation `docs/HARNESS-REGELN.md` (Hauptagent).
+2. `test-writer` (Opus) schreibt 564 Tests, rot.
+3. `verifier` committet die Tests (`2a1ad20`).
+4. `developer` implementiert, alle Tests grün, Tests unverändert.
+5. `verifier` prüft und committet (`0b5df32`).
+
+**Live geprüft:**
+- Ein Write des Hauptagenten nach `src/` wird mit D1 blockiert.
+- `git commit --no-verify` wird in Bash und PowerShell mit G2 blockiert.
+- Beim Hauptagenten fehlt `agent_type`. Damit ist die Annahme aus der Recherche bestätigt.
+
+**Problem unterwegs:** Der pre-commit-Hook verlangte grüne Tests schon beim Commit, Test-first braucht aber einen Commit mit roten Tests. **Lösung:** pytest läuft jetzt beim Push (`pre-push`), ruff und mypy weiter beim Commit.
+**Befunde des `verifier`:** Verschachtelte Shells (`bash -c`, `eval` usw.), die Abkürzungen `--ha` und `--for` und ein Fehlalarm bei Heredocs sind noch nicht abgedeckt (siehe Bekannte Grenzen in `docs/HARNESS-REGELN.md`). Entscheidung des Nutzers offen.
+
 ## 2026-12-03 – Determinismus: Was heißt „deterministischer Click Agent“?
 **Problem:** Der Nutzer will einen deterministischen Agenten. Er soll keine fremde Aufgabe ausführen, keine Tokens endlos verbrennen und bei Unsicherheit zurückfallen, z. B. auf eine Rückfrage beim Menschen.
 **Einordnung:**

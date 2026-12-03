@@ -11,6 +11,7 @@
 | G1 | Kein Commit bzw. Push, während `main` ausgecheckt ist; kein Push nach `main` | Claude-Hook `guard.py` + pre-commit `no-commit-to-branch` | Vorgabe Nutzer; GitHub Free hat keinen Branch-Schutz |
 | G2 | Hooks nicht umgehen (`--no-verify`, `commit -n`, `SKIP=`, `core.hooksPath`) | Claude-Hook `guard.py` | Vorgabe Nutzer (verifier-Regel) |
 | G3 | Kein Force-Push, kein `reset --hard`, kein `clean -f` | Claude-Hook `guard.py` | Vorgabe Nutzer; Datenverlust |
+| G4 | Unprüfbare Shell-Befehle (zu tief verschachtelt, kodiert) | Claude-Hook `guard.py` | Befund des `verifier`, 2026-12-03 |
 | T1 | Der `developer` ändert keine Dateien in `tests/` | Claude-Hook `guard.py` (Edit/Write) + `scripts/check_tests_unchanged.py` beim `verifier` | Test-first-Vorgabe vom 2026-12-03 |
 | D1 | Der Hauptagent schreibt keinen Code (`src/`, `tests/`, `scripts/`, `.claude/hooks/`) | Claude-Hook `guard.py` | Delegations-Vorgabe vom 2026-12-03 |
 | D2 | Code nur durch die zuständigen Subagents | Claude-Hook `guard.py` | wie D1 |
@@ -72,6 +73,31 @@ Begründungstexte nennen das Ziel, z. B. D1: „Code schreibt der `developer` (T
 
 ### Bekannte Grenzen
 - Git-Aliase (`git ci`, `git -c alias.x=…`) werden nicht aufgelöst.
+- Absichtliche Verschleierung (`g""it`, `git\ commit`, Variablen wie `$g commit`) wird nicht erkannt. Dagegen stehen pre-commit und CI.
+
+### Runde 2 (2026-12-03, Befunde des `verifier` zu Commit 0b5df32)
+- **Verschachtelte Shells werden rekursiv geprüft**, mit allen Regeln:
+  - `bash`, `sh`, `zsh`, `dash`, `pwsh`, `powershell` (auch mit `.exe` und Pfad) mit `-c`, `-Command` bzw. `-command`: Das folgende Argument wird als eigener Befehl geprüft.
+  - `cmd` bzw. `cmd.exe` mit `/c` oder `/k`: Der Rest der Zeile wird als Befehl geprüft.
+  - `eval`, `Invoke-Expression` und `iex`: Die Argumente werden als Befehl geprüft.
+  - `xargs [Optionen] git …`, `exec git …`, `command git …`: Der Rest wird als Befehl geprüft (Argumente von stdin sind unbekannt, das Sichtbare zählt).
+  - Bash-Heredoc oder PowerShell-Here-String, das in eine Shell geht (z. B. `bash <<EOF … EOF`): Der Inhalt wird als Befehl geprüft.
+- **G4 (neu), unprüfbarer Befehl → deny:**
+  - Verschachtelung tiefer als 3 Ebenen,
+  - `powershell`/`pwsh` mit `-EncodedCommand` bzw. `-enc`/`-e`.
+- **Abkürzungen:** Git akzeptiert eindeutige Präfixe langer Optionen. Eine lange Option, die ein Präfix (mindestens ein Zeichen nach `--`) einer verbotenen Option ist, zählt wie diese:
+  - `--ha` → `--hard` (G3), `--f`/`--for` → `--force` (G3), `--force-w` → `--force-with-lease` (G3), `--no-v` → `--no-verify` (G2).
+  - Erlaubt bleiben z. B. `--follow-tags` und `--no-edit` (kein Präfix einer verbotenen Option).
+- **Angehängte Werte:** `-ccore.hooksPath=…` (ohne Leerzeichen) → G2.
+- **cmd-Syntax:** `set SKIP=…` bzw. `set "SKIP=…"` vor bzw. mit `git commit` im selben Befehl → G2.
+- **Festlegungen zu Runde 2** (nach den Rückfragen des `test-writer`):
+  - G4 gilt **auch ohne** sichtbares `git`, denn ein kodierter Befehl verbirgt es. Die Abkürzung „ohne `git` immer erlaubt“ gilt deshalb nur, wenn keine Shell-Hülle und keine Kodierung vorkommt.
+  - Tiefe: 1 Hülle = 1 Ebene. Bis 3 Ebenen wird geprüft, ab der 4. Ebene → G4.
+  - Kodiert: PowerShell-Parameter ohne Beachtung der Groß-/Kleinschreibung. `-e`, `-ec`, `-en`, `-enc` … bis `-encodedcommand` (also `-ec` und jedes Präfix von `-encodedcommand`) → G4. `-ExecutionPolicy`, `-File`, `-NoProfile` bleiben erlaubt.
+  - `eval`, `exec`, `command`, `iex`, `Invoke-Expression` gelten in beiden Shell-Tools.
+  - Ein Here-String oder Heredoc, der per Pipe in eine Shell geht (`@'…'@ | pwsh -Command -`, `… | bash`, `… | iex`), wird als Befehl geprüft. Andere Eingaben, die per Pipe in eine Shell gehen (z. B. `curl … | bash`, `Get-Content x | iex`), sind unprüfbar → G4.
+  - Unbalancierte Anführungszeichen außerhalb eines Heredocs bzw. Here-Strings → deny G4 (statt Exception).
+- **Kein Fehlalarm bei Daten:** Der Inhalt eines Heredocs (`<<EOF`, `<<'EOF'`, `<<-EOF`) oder Here-Strings (`@' … '@`, `@" … "@`), der **nicht** in eine Shell geht (z. B. `cat > datei <<'EOF'`, `python - <<'EOF'`), wird nicht als Befehl geprüft. Auch unbalancierte Anführungszeichen darin führen nicht zur Blockade.
 - Shell-Befehle, die Dateien in `tests/` schreiben (z. B. `sed -i`, Umleitung `>`), erkennt der Hook nicht zuverlässig. Dafür prüft `scripts/check_tests_unchanged.py` beim `verifier` das Ergebnis.
 - Der Hook schützt vor Versehen, nicht vor einem absichtlichen Angreifer mit Shell-Zugriff.
 
