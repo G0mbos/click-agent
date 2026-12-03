@@ -1,4 +1,4 @@
-"""PreToolUse-Hook für Claude Code: erzwingt die Regeln G1-G3, T1, D1, D2 und C1.
+"""PreToolUse-Hook für Claude Code: erzwingt die Regeln G1-G4, T1, D1, D2 und C1.
 
 Spezifikation: docs/HARNESS-REGELN.md, Abschnitt "Spezifikation .claude/hooks/guard.py".
 Nur Python-Standardbibliothek, weil der Hook ohne virtuelle Umgebung läuft.
@@ -6,6 +6,8 @@ Nur Python-Standardbibliothek, weil der Hook ohne virtuelle Umgebung läuft.
 Aufbau:
     decide()  reine Entscheidung (Shell-Befehle und Dateizugriffe), gut testbar
     main()    Ein- und Ausgabe: JSON von stdin, Entscheidung auf stdout, Log, Exit-Code
+    shell_parser.py, shell_analysis.py (daneben): zerlegen Shell-Befehle und finden git-Aufrufe,
+    auch in verschachtelten Shells
 """
 
 from __future__ import annotations
@@ -22,15 +24,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
+from shell_analysis import GitCall, scan_command
+from shell_parser import POSIX, POWERSHELL, Dialect, UnverifiableCommandError
+
 RULE_G1 = "G1"  # kein Commit/Push auf main, kein Push nach main
 RULE_G2 = "G2"  # Hooks nicht umgehen
 RULE_G3 = "G3"  # kein Force-Push, reset --hard, clean -f
+RULE_G4 = "G4"  # Befehl nicht prüfbar (kodiert, zu tief verschachtelt, Pipe in Shell, Quotes)
 RULE_T1 = "T1"  # developer ändert keine Tests
 RULE_D1 = "D1"  # Hauptagent schreibt keinen Code
 RULE_D2 = "D2"  # Code nur durch die zuständigen Subagents
 RULE_C1 = "C1"  # Guard- und CI-Konfiguration nur mit Bestätigung
 
-SHELL_TOOLS = frozenset({"Bash", "PowerShell"})
+SHELL_DIALECTS: Mapping[str, Dialect] = {"Bash": POSIX, "PowerShell": POWERSHELL}
+SHELL_TOOLS = frozenset(SHELL_DIALECTS)
 FILE_TOOLS = frozenset({"Edit", "Write", "NotebookEdit"})
 PROTECTED_BRANCHES = ("main", "master")
 CODING_AGENTS = ("developer", "test-writer")
@@ -98,131 +105,10 @@ def _file_path(payload: Mapping[str, object]) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Shell-Befehle: zerlegen
+# Shell-Befehle: Optionen eines git-Unterbefehls
 # ---------------------------------------------------------------------------
 
-_SEPARATORS = frozenset(";&|()\n")  # beendet einen Befehlsteil (&&, ||, ;, |, Zeilenumbruch)
-_BLANKS = frozenset(" \t\r")
-# Der Backslash schützt nur diese Zeichen; sonst bleibt er stehen (Windows-Pfade).
-_ESCAPABLE = frozenset(" \t\"'\\;&|()")
-_ESCAPABLE_IN_DOUBLE_QUOTES = frozenset('"\\')
-
-
-def split_command(command: str) -> list[list[str]]:
-    """Zerlegt einen Shell-Befehl in Befehlsteile aus Tokens.
-
-    Text in Anführungszeichen bleibt ein Token und kann keinen Befehlsteil beenden. Das leistet
-    `shlex` nicht, weil es Trennzeichen in Anführungszeichen nicht von echten unterscheidet.
-    Unbalancierte Anführungszeichen lösen `ValueError` aus (fail closed).
-    """
-    segments: list[list[str]] = [[]]
-    word: list[str] = []
-    in_word = False
-    quote: str | None = None
-    index = 0
-
-    def end_word() -> None:
-        nonlocal in_word
-        if in_word:
-            segments[-1].append("".join(word))
-            word.clear()
-            in_word = False
-
-    while index < len(command):
-        char = command[index]
-        following = command[index + 1] if index + 1 < len(command) else ""
-        if quote is not None:
-            if char == quote:
-                quote = None
-            elif quote == '"' and char == "\\" and following in _ESCAPABLE_IN_DOUBLE_QUOTES:
-                word.append(following)
-                index += 1
-            else:
-                word.append(char)
-        elif char in "'\"":
-            quote = char
-            in_word = True
-        elif char == "\\" and following in _ESCAPABLE:
-            word.append(following)
-            in_word = True
-            index += 1
-        elif char in _BLANKS:
-            end_word()
-        elif char in _SEPARATORS:
-            end_word()
-            segments.append([])
-        else:
-            word.append(char)
-            in_word = True
-        index += 1
-
-    if quote is not None:
-        raise ValueError("Anführungszeichen im Befehl nicht geschlossen")
-    end_word()
-    return [segment for segment in segments if segment]
-
-
-# ---------------------------------------------------------------------------
-# Shell-Befehle: git-Aufrufe erkennen
-# ---------------------------------------------------------------------------
-
-_WRAPPERS = frozenset(
-    {"export", "env", "command", "sudo", "nohup", "time", "exec", "if", "while", "until", "then"}
-    | {"do", "else", "!"}
-)
-_ASSIGNMENT = re.compile(r"^\$?(env:)?[A-Za-z_]\w*=")
-_SKIP_VARIABLE = re.compile(r"^(\$env:)?SKIP(=|$)", re.IGNORECASE)
-_GLOBAL_OPTIONS_WITH_VALUE = frozenset(
-    {"-C", "--git-dir", "--work-tree", "--namespace", "--super-prefix"}
-)
 HOOKS_PATH_KEY = "core.hookspath"
-
-
-@dataclass(frozen=True)
-class GitCall:
-    """Ein `git`-Aufruf: Unterbefehl, seine Argumente und per `-c` gesetzte Konfiguration."""
-
-    subcommand: str
-    args: tuple[str, ...]
-    config_keys: tuple[str, ...]
-
-
-def _is_git_executable(token: str) -> bool:
-    name = re.split(r"[/\\]", token)[-1].lower()
-    return name in ("git", "git.exe")
-
-
-def _parse_git_call(tokens: Sequence[str]) -> tuple[GitCall | None, bool]:
-    """Liefert den git-Aufruf des Befehlsteils (falls es einer ist) und ob er SKIP setzt."""
-    index = 0
-    skip_is_set = False
-    while index < len(tokens):
-        token = tokens[index]
-        is_skip = bool(_SKIP_VARIABLE.match(token))
-        if token not in _WRAPPERS and not is_skip and not _ASSIGNMENT.match(token):
-            break
-        skip_is_set = skip_is_set or is_skip
-        index += 1
-    if index >= len(tokens) or not _is_git_executable(tokens[index]):
-        return None, skip_is_set
-
-    config_keys: list[str] = []
-    index += 1
-    while index < len(tokens) and tokens[index].startswith("-"):
-        option = tokens[index]
-        value = tokens[index + 1] if index + 1 < len(tokens) else ""
-        if option in ("-c", "--config-env"):
-            config_keys.append(value.split("=")[0].lower())
-            index += 2
-        elif option.startswith("--config-env="):
-            config_keys.append(option.split("=")[1].lower())
-            index += 1
-        elif option in _GLOBAL_OPTIONS_WITH_VALUE:
-            index += 2
-        else:
-            index += 1
-    subcommand = tokens[index] if index < len(tokens) else ""
-    return GitCall(subcommand, tuple(tokens[index + 1 :]), tuple(config_keys)), skip_is_set
 
 
 @dataclass(frozen=True)
@@ -263,20 +149,17 @@ def _parse_options(args: Sequence[str], *, value_long: frozenset[str], value_sho
     return Options(tuple(long), frozenset(letters), tuple(positionals))
 
 
-def _has_long(options: Options, name: str, *, min_length: int | None = None) -> bool:
-    """Prüft eine lange Option; mit `min_length` auch Abkürzungen (`--no-v`), die git erlaubt."""
-    full = f"--{name}"
+def _has_long(options: Options, *names: str) -> bool:
+    """Prüft lange Optionen samt Abkürzungen: git akzeptiert jedes Präfix (`--ha` für `--hard`)."""
     for token in options.long:
         option = token.split("=")[0]
-        if option == full:
-            return True
-        if min_length is not None and len(option) >= min_length and full.startswith(option):
+        if len(option) > len("--") and any(name.startswith(option) for name in names):
             return True
     return False
 
 
 # ---------------------------------------------------------------------------
-# Shell-Befehle: Regeln G1-G3
+# Shell-Befehle: Regeln G1-G4
 # ---------------------------------------------------------------------------
 
 _COMMIT_VALUE_LONG = frozenset(
@@ -330,7 +213,7 @@ def _pushes_to_protected_branch(refspecs: Sequence[str]) -> bool:
 
 def _check_commit(call: GitCall, *, skip_is_set: bool, branch: str | None) -> Decision | None:
     options = _parse_options(call.args, value_long=_COMMIT_VALUE_LONG, value_short="mFCct")
-    if _has_long(options, "no-verify", min_length=len("--no-v")):
+    if _has_long(options, "--no-verify"):
         return _hooks_denied("--no-verify")
     if "n" in options.short_letters:
         return _hooks_denied("-n")
@@ -341,11 +224,10 @@ def _check_commit(call: GitCall, *, skip_is_set: bool, branch: str | None) -> De
 
 def _check_push(call: GitCall, *, branch: str | None) -> Decision | None:
     options = _parse_options(call.args, value_long=_PUSH_VALUE_LONG, value_short="o")
-    if _has_long(options, "no-verify", min_length=len("--no-v")):
+    if _has_long(options, "--no-verify"):
         return _hooks_denied("--no-verify")
     forced = (
-        _has_long(options, "force")
-        or any(token.startswith("--force-with-lease") for token in options.long)
+        _has_long(options, "--force", "--force-with-lease")
         or "f" in options.short_letters
         or any(positional.startswith("+") for positional in options.positionals)
     )
@@ -374,27 +256,30 @@ def _check_git_call(call: GitCall, *, skip_is_set: bool, branch: str | None) -> 
     elif call.subcommand == "push":
         return _check_push(call, branch=branch)
     elif call.subcommand == "reset":
-        if _has_long(_parse_options(call.args, value_long=frozenset(), value_short=""), "hard"):
+        if _has_long(_parse_options(call.args, value_long=frozenset(), value_short=""), "--hard"):
             return _destructive_denied("reset --hard")
     elif call.subcommand == "clean":
         options = _parse_options(call.args, value_long=_CLEAN_VALUE_LONG, value_short="e")
-        if "f" in options.short_letters or _has_long(options, "force"):
+        if "f" in options.short_letters or _has_long(options, "--force"):
             return _destructive_denied("clean -f")
     return None
 
 
-def _decide_shell(command: str, *, current_branch: str | None) -> Decision:
-    if "git" not in command.lower():
-        return ALLOW
-    calls: list[GitCall] = []
-    skip_is_set = False
-    for tokens in split_command(command):
-        call, sets_skip = _parse_git_call(tokens)
-        skip_is_set = skip_is_set or sets_skip
-        if call is not None:
-            calls.append(call)
-    for call in calls:
-        decision = _check_git_call(call, skip_is_set=skip_is_set, branch=current_branch)
+def _unverifiable(reason: str) -> Decision:
+    return _deny(
+        RULE_G4,
+        f"Der Befehl lässt sich nicht prüfen ({reason}). Führe die Schritte einzeln und im "
+        "Klartext aus (kein kodierter Befehl, höchstens drei verschachtelte Shells).",
+    )
+
+
+def _decide_shell(command: str, dialect: Dialect, *, current_branch: str | None) -> Decision:
+    try:
+        scan = scan_command(command, dialect)
+    except UnverifiableCommandError as error:
+        return _unverifiable(str(error))
+    for call in scan.calls:
+        decision = _check_git_call(call, skip_is_set=scan.skip_is_set, branch=current_branch)
         if decision is not None:
             return decision
     return ALLOW
@@ -516,7 +401,9 @@ def decide(
     if not isinstance(tool_name, str):
         raise ValueError("tool_name fehlt oder ist kein Text")
     if tool_name in SHELL_TOOLS:
-        return _decide_shell(_command(payload), current_branch=current_branch)
+        return _decide_shell(
+            _command(payload), SHELL_DIALECTS[tool_name], current_branch=current_branch
+        )
     if tool_name in FILE_TOOLS:
         cwd = payload.get("cwd")
         base_dir = cwd if isinstance(cwd, str) and cwd else str(project_dir)
