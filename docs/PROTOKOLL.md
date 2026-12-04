@@ -15,6 +15,20 @@
 
 ---
 
+## 2026-12-04 – Harness-Recherche (Lernplan Phase 3b)
+**Ergebnis:** [docs/RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md), recherchiert vom `researcher`, Schwerpunkt Click-Agent-Harness.
+**Wichtigste neue Punkte:** Bei Sonnet 5.5 keine Screenshots clientseitig kürzen (überholt LESELISTE); neues `computer_toolset_20260801` lehnt zu große Bilder ab und kostet etwa 4,5k Tokens pro Request; UI-TARS-desktop archiviert; GUI-Owl-Referenzcode fehlerhaft, nur Prompt und Schema übernehmen; Papers 2026 stützen Erwartungsprüfung, harten Schleifenfilter und „DONE nur nach Endzustandsprüfung“.
+**Empfehlung des `researcher`:** eigener Kern, übernommene Teile (Hybrid). Erster Baustein: Laufkern (Zustandsmaschine, Budgets, Loop-Detector, Policy, Runner) mit Fakes.
+**Gewählt (Nutzer):** Eigener Kern mit übernommenen Teilen (Hybrid). Rückfragen und Bestätigungen in Meilenstein 1 nur über die CLI, Web-UI später.
+**Kostenschätzung (Preise Stand 2026-11-03, laut claude-api-Referenz):** Sonnet 5.5 kostet 2 $ Input, 10 $ Output, 0,10 $ Cache-Read pro 1 Mio. Tokens; Haiku 5.5 kostet 0,10 $ / 0,50 $. Ein Lauf mit 20 Schritten kostet mit Caching etwa 0,20–0,35 $, ohne Caching etwa 1 $. Messreihe nur mit Sonnet (5 Abläufe × 20 Läufe): etwa 20–35 $. Siehe Antwort im Chat vom 2026-12-04.
+**Frage des Nutzers:** Was braucht jemand anderes, um den Agenten auszuführen? Antwort: kein Claude Code. Lokal reicht Docker, Python/uv und ein GUI-Owl-Endpoint (GPU). Für Sonnet oder hybrid kommt ein Anthropic-API-Key dazu. Ziel: Schnellstart mit `docker compose` und `.env.example` in der README.
+**Budgets (Nutzer bestätigt):** 30 Schritte, 0,50 $, 5 Minuten pro Lauf, Schleifenerkennung nach 3 gleichen Aktionen.
+**Neue Regel (Nutzer):** Bei Unklarheit immer zuerst den Nutzer fragen, statt selbst zu entscheiden. Steht in der CLAUDE.md unter „Kommunikation und Pflege“. Technisch nicht erzwingbar (Verhalten im Gespräch), deshalb nur als Text.
+**Laufkern geklärt (Nutzer):** erster Baustein ohne Eskalation; irreversible Aktionen werden pro Aufgabe festgelegt (Bestätigungsregeln); Schleife → `BRAUCHT_INPUT`; Code-Regel zum Screenshot-Verlauf auf „pro Modell im Adapter“ geändert.
+**Gegenlesen durch den `Plan`-Agenten** (auf Wunsch des Nutzers): 8 kritische, 11 wichtige, 8 kleine Befunde, u. a. Schrittgrenze doppeldeutig, Strg+Enter umgeht eine Enter-Regel, Ausgänge der History fehlen. Klarstellungen eingearbeitet (Version 2).
+**Entscheidungen des Nutzers dazu:** strenge Tastenregeln (Teilmenge, feste Liste) ja; `Finish(success)` darf trotz Budget-Überschreitung noch geprüft werden (Abweichung von der Empfehlung); Fehler im Bestätigungsdialog = Ablehnung; Token-Limit optional (code.md angepasst), fehlerhafte Antworten zählen ins Kostenbudget. **Nicht angekreuzt:** Steuerzeichen sperren, Scrollen in Zonen bestätigen, Bildschirmgröße prüfen. Nach Rückfrage: „alle drei rein“, also aufgenommen.
+**Freigabe:** Spezifikation Version 2 vom Nutzer freigegeben. Nächster Schritt: Doku-Commit über den `verifier`, dann `test-writer` in frischem Kontext.
+
 ## 2026-12-04 – Keine dritte Guard-Runde, weiter mit Harness-Recherche
 **Problem:** Nach Runde 2 sind noch Umgehungen des Guards offen (`timeout`, Backticks, `{ }`, Funktionen, `source`, `Start-Process`).
 **Besprochene Ansätze:** dritte Runde jetzt oder später.

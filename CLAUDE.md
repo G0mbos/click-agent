@@ -17,14 +17,15 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | **Protokoll** aller Probleme, Ansätze und Entscheidungen (neueste oben) | [docs/PROTOKOLL.md](docs/PROTOKOLL.md) |
 | Erzwungene Regeln (Hooks, Prüfskripte) mit Spezifikation; Pflege-Checkliste pro Meilenstein | [docs/HARNESS-REGELN.md](docs/HARNESS-REGELN.md), [docs/HARNESS-PFLEGE.md](docs/HARNESS-PFLEGE.md) |
 | Arbeitsweise mit Diagramm (zum Erklären für BDS421) | [docs/ARBEITSWEISE.html](docs/ARBEITSWEISE.html) |
+| Spezifikation Laufkern (M1, Baustein 1) | [docs/SPEC-LAUFKERN.md](docs/SPEC-LAUFKERN.md) |
 | Teststrategie (Test-first, Testarten, keine Typfehler) | [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md) |
 | Code-Regeln (laden automatisch bei Code-Dateien) | [.claude/rules/code.md](.claude/rules/code.md) |
-| Recherche Computer Use, Unsicherheitserkennung | [docs/RECHERCHE-COMPUTER-USE.md](docs/RECHERCHE-COMPUTER-USE.md), [docs/RECHERCHE-UNSICHERHEIT.md](docs/RECHERCHE-UNSICHERHEIT.md) |
+| Recherche Computer Use, Unsicherheitserkennung, Harness (Architekturvorschlag) | [docs/RECHERCHE-COMPUTER-USE.md](docs/RECHERCHE-COMPUTER-USE.md), [docs/RECHERCHE-UNSICHERHEIT.md](docs/RECHERCHE-UNSICHERHEIT.md), [docs/RECHERCHE-HARNESS.md](docs/RECHERCHE-HARNESS.md) |
 | Lernplan, Leseliste, Security-Guide | [docs/LERNPLAN.md](docs/LERNPLAN.md), [docs/LESELISTE.md](docs/LESELISTE.md), [docs/SECURITY-GUIDE-NOTIZEN.md](docs/SECURITY-GUIDE-NOTIZEN.md) |
 
 ## Als Nächstes
-1. Harness-Recherche (Lernplan Phase 3b, Schwerpunkt Click-Agent-Harness) → `docs/RECHERCHE-HARNESS.md`, Entscheidung eigener vs. bestehender Harness.
-2. Erster Baustein von Meilenstein 1 im Test-first-Ablauf (Kandidat: Zustandsmaschine mit Budgets, ohne Modell testbar).
+1. Laufkern im Test-first-Ablauf: Annahmen in `docs/SPEC-LAUFKERN.md` (Abschnitt 9) bestätigen → `test-writer` → `developer` → `verifier`.
+2. Danach: Koordinaten (`domain/geometry.py`), dann Eskalation und Adapter (siehe `docs/RECHERCHE-HARNESS.md`, Abschnitt D).
 3. Vorbereitung: API-Key als `ANTHROPIC_API_KEY` verfügbar machen (am 2026-12-04 weder `.env` noch Umgebungsvariable gefunden), Docker starten.
 
 ## Harte Regeln
@@ -70,6 +71,7 @@ docs/                     ← Projekt, Protokoll, Regeln, Strategie, Recherchen
 
 ## Kommunikation und Pflege
 - Mit dem Nutzer **Deutsch**. Eingabe per Spracherkennung (Wispr Flow): Transkriptionsfehler aus dem Kontext deuten, z. B. „Cloud“ = Claude.
+- **Fragen vor Annahmen (Vorgabe des Nutzers, 2026-12-04):** Ist nicht eindeutig, was genau gemacht werden soll (Ziel, Umfang, Variante, Werte), zuerst den Nutzer fragen, statt selbst zu entscheiden und loszulegen. Lieber eine Frage zu viel. Fragen gebündelt stellen, jeweils mit Empfehlung. Erst arbeiten, wenn der Auftrag klar ist.
 - **Lernmodus:** Bei nicht-trivialen Änderungen kurz erklären, was und warum (Alternativen in einem Satz); neue Begriffe beim ersten Auftreten erklären; im Zweifel die verständlichere Lösung.
 - **Protokoll-Pflicht:** Jedes besprochene Problem, die Ansätze und die Wahl des Nutzers (mit Grund) sofort in [docs/PROTOKOLL.md](docs/PROTOKOLL.md). Nicht eintragen, wenn der Nutzer „tracke das nicht“ sagt.
 - Neue Infos in die passende Datei in `docs/`, Datum aktualisieren, bei Widersprüchen nachfragen, relative Zeitangaben als Datum.

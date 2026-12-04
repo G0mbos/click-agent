@@ -20,9 +20,9 @@ Code wird von BDS421 begutachtet. Was ein Werkzeug erzwingt, steht nur als Verwe
 - Lieber einfach und solide als überladen; keine Features ohne Bedarf.
 
 ## Harness-Code: Kosten und Grenzen (immer)
-- Jeder Lauf endet in genau einem Endzustand (`ERFOLG`, `BRAUCHT_INPUT`, `FEHLGESCHLAGEN`, `ABGEBROCHEN`); harte Budgets für Schritte, Tokens, Kosten und Zeit.
+- Jeder Lauf endet in genau einem Endzustand (`ERFOLG`, `BRAUCHT_INPUT`, `FEHLGESCHLAGEN`, `ABGEBROCHEN`); harte Budgets für Schritte, Kosten und Zeit; Token-Limit optional, weil das Kostenlimit die Tokens schon begrenzt (Entscheidung des Nutzers 2026-12-04).
 - Sicherheit als ausführbare Policy zwischen Modell und Ausführung, nicht nur im Prompt.
-- Screenshot-Historie kürzen (letzte 2–3), ältere als Text zusammenfassen.
+- Kontext-Management liegt im Modell-Adapter, nicht im Kern (Recherche 2026-12-04, [docs/RECHERCHE-HARNESS.md](../../docs/RECHERCHE-HARNESS.md) A1): Claude (Sonnet 5.5) bekommt den Verlauf nur ergänzt, nie gekürzt, dazu Compaction; GUI-Owl bekommt die letzten 4 Bilder, ältere Schritte als Text.
 - Prompt Caching für System-Prompt und Tool-Definitionen.
 - Screenshots nicht größer als nötig.
 - Deterministische Schritte und Action-Caching vor Modell-Aufrufen.
