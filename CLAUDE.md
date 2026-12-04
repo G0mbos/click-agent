@@ -3,7 +3,7 @@
 > Einstieg für jede Sitzung: Inhaltsverzeichnis, harte Regeln, Befehle. Details stehen in `docs/`.
 > Diese Datei bleibt unter 200 Zeilen (erzwungen durch `scripts/check_doc_refs.py`). Neues Wissen kommt in die passende Datei in `docs/`, hier nur ein Verweis.
 
-**Stand:** 2026-12-03 · **Status:** Meilenstein 1, Projektgerüst steht, Guard-Hooks in Arbeit · **Deadline:** keine · **Branch:** `feat/m1-basis`
+**Stand:** 2026-12-04 · **Status:** Meilenstein 1, Projektgerüst und Guard-Hook live, Harness-Recherche läuft · **Deadline:** keine · **Branch:** `feat/m1-basis`
 
 ## Worum es geht
 Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) über Screenshots bedient, innerhalb eines eigenen **Agent Harness** (Schleife beobachten → entscheiden → ausführen → prüfen). Lokal mit GUI-Owl-1.5-8B (vLLM), Referenz und Fallback Claude Sonnet 5.5. Proof of Concept an 1–2 Programmen, gemessen mit 6 Messwerten (lokal, Sonnet, hybrid). Gleichzeitig Code-Probe für BDS421: professioneller Code, effizienter KI-Einsatz, der Nutzer muss jede Entscheidung erklären können.
@@ -16,15 +16,16 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Ziel, Scope, Messwerte, USPs, Architektur, Technik, Sicherheit, Risiken, Meilensteine, Entscheidungen, offene Fragen, Kosten | [docs/PROJEKT.md](docs/PROJEKT.md) |
 | **Protokoll** aller Probleme, Ansätze und Entscheidungen (neueste oben) | [docs/PROTOKOLL.md](docs/PROTOKOLL.md) |
 | Erzwungene Regeln (Hooks, Prüfskripte) mit Spezifikation; Pflege-Checkliste pro Meilenstein | [docs/HARNESS-REGELN.md](docs/HARNESS-REGELN.md), [docs/HARNESS-PFLEGE.md](docs/HARNESS-PFLEGE.md) |
+| Arbeitsweise mit Diagramm (zum Erklären für BDS421) | [docs/ARBEITSWEISE.html](docs/ARBEITSWEISE.html) |
 | Teststrategie (Test-first, Testarten, keine Typfehler) | [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md) |
 | Code-Regeln (laden automatisch bei Code-Dateien) | [.claude/rules/code.md](.claude/rules/code.md) |
 | Recherche Computer Use, Unsicherheitserkennung | [docs/RECHERCHE-COMPUTER-USE.md](docs/RECHERCHE-COMPUTER-USE.md), [docs/RECHERCHE-UNSICHERHEIT.md](docs/RECHERCHE-UNSICHERHEIT.md) |
 | Lernplan, Leseliste, Security-Guide | [docs/LERNPLAN.md](docs/LERNPLAN.md), [docs/LESELISTE.md](docs/LESELISTE.md), [docs/SECURITY-GUIDE-NOTIZEN.md](docs/SECURITY-GUIDE-NOTIZEN.md) |
 
 ## Als Nächstes
-1. Guard-Hooks und Prüfskripte fertigstellen (Tests liegen beim `test-writer`), in `.claude/settings.json` registrieren, live prüfen.
-2. Harness-Recherche (Lernplan Phase 3b), dann erster Baustein von Meilenstein 1 im Test-first-Ablauf.
-3. Vorbereitung: API-Key anlegen, Docker starten.
+1. Harness-Recherche (Lernplan Phase 3b, Schwerpunkt Click-Agent-Harness) → `docs/RECHERCHE-HARNESS.md`, Entscheidung eigener vs. bestehender Harness.
+2. Erster Baustein von Meilenstein 1 im Test-first-Ablauf (Kandidat: Zustandsmaschine mit Budgets, ohne Modell testbar).
+3. Vorbereitung: API-Key als `ANTHROPIC_API_KEY` verfügbar machen (am 2026-12-04 weder `.env` noch Umgebungsvariable gefunden), Docker starten.
 
 ## Harte Regeln
 **Sicherheit**

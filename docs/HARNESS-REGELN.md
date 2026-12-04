@@ -74,6 +74,10 @@ Begründungstexte nennen das Ziel, z. B. D1: „Code schreibt der `developer` (T
 ### Bekannte Grenzen
 - Git-Aliase (`git ci`, `git -c alias.x=…`) werden nicht aufgelöst.
 - Absichtliche Verschleierung (`g""it`, `git\ commit`, Variablen wie `$g commit`) wird nicht erkannt. Dagegen stehen pre-commit und CI.
+- Nach Runde 2 (Commit 8357696, Gegenprobe des `verifier`) noch offen, Kandidaten für eine spätere Runde:
+  - `timeout 5 git …`, Backticks, Gruppen `{ …; }`, Funktionsdefinitionen,
+  - `bash -c "$(…)"`, `source`/`.` mit Skriptdatei, PowerShell `Start-Process git -ArgumentList …`,
+  - einige ungedeckte Zweige in `shell_parser.py` und `shell_analysis.py`.
 
 ### Runde 2 (2026-12-03, Befunde des `verifier` zu Commit 0b5df32)
 - **Verschachtelte Shells werden rekursiv geprüft**, mit allen Regeln:
