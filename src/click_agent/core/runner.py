@@ -138,6 +138,9 @@ class _Runner:
                 handlers[self._state]()
         except _RecorderFailed:
             self._crash(record_event=False, reason="Die Aufzeichnung ist ausgefallen.")
+        # Bewusst breit (Spez. 8.7, 11.1/11.10): Jede nicht vorgesehene Ausnahme (auch
+        # ValidationError, auch aus observe) wird nie nach außen gereicht, sondern führt
+        # zu CRASH -> FEHLGESCHLAGEN.
         except Exception as error:
             self._crash(record_event=True, reason=f"Unerwarteter Fehler: {error!r}")
         return RunResult(
@@ -182,6 +185,8 @@ class _Runner:
         )
         try:
             self._deps.recorder.append(recorded)
+        # Bewusst breit (Spez. 8.7, 11.10/11.14): Jeder Recorder-Ausfall wird zu _RecorderFailed;
+        # der Lauf endet in CRASH/FEHLGESCHLAGEN (Ursache crash), ohne weiteren Recorder-Aufruf.
         except Exception as error:
             raise _RecorderFailed from error
         self._seq += 1
@@ -325,6 +330,8 @@ class _Runner:
         action = self._decided_action()
         try:
             verdict = self._deps.policy(self._task, action, self._config.policy)
+        # Bewusst breit (Spez. 8.7): Jede Ausnahme in der Policy gilt als Deny, die Aktion
+        # wird nicht ausgeführt (fail closed); der Lauf stürzt dadurch nicht ab.
         except Exception as error:
             verdict = Deny(reason=f"Die Policy ist ausgefallen: {error!r}")
         if isinstance(verdict, Allow):
@@ -341,6 +348,8 @@ class _Runner:
         before = self._deps.clock.now()
         try:
             approved = self._deps.human.confirm(action, reason)
+        # Bewusst breit (Spez. 8.4): Jede Ausnahme in human.confirm gilt als abgelehnt,
+        # die Aktion wird nicht ausgeführt (fail closed, Entscheidung des Nutzers) -> REJECTED.
         except Exception:
             approved = False
         finally:
@@ -400,6 +409,8 @@ class _Runner:
     def _on_goal_check(self) -> None:
         try:
             reached = self._deps.goal_check.check(self._task)
+        # Bewusst breit (Spez. 8.6/8.7): Jede Ausnahme in goal_check gilt als "Ziel nicht erreicht",
+        # damit nie fälschlich ERFOLG gemeldet wird (fail closed).
         except Exception:
             reached = False
         if reached:
