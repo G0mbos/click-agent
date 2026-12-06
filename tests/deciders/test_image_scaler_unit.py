@@ -230,6 +230,26 @@ def test_same_size_is_reencoded_without_text_chunk() -> None:
     assert decode(out).tobytes() == decode(png).convert("RGB").tobytes()
 
 
+def _reference_encoding(png: bytes, size: tuple[int, int], **save_options: object) -> bytes:
+    """Abschnitte 3.4 bis 3.7 von Hand im selben Prozess: öffnen, RGB, LANCZOS, `info` leeren."""
+    image = decode(png).convert("RGB").resize(size, Image.Resampling.LANCZOS)
+    image.info.clear()
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG", **save_options)
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize("target", [(80, 60), (64, 64)])
+def test_output_bytes_use_compress_level_6_without_optimize(target: tuple[int, int]) -> None:
+    """Abschnitt 3.7: `compress_level=6`, `optimize=False` (Bytes im selben Prozess gleich)."""
+    png = encode(noise_image(64, 64, seed=21), pnginfo=_text_info())
+    expected = _reference_encoding(png, target, compress_level=6, optimize=False)
+    # Das Testbild muss die Einstellungen unterscheiden, sonst prüft der Vergleich nichts.
+    assert expected != _reference_encoding(png, target, compress_level=7, optimize=False)
+    assert expected != _reference_encoding(png, target, compress_level=6, optimize=True)
+    assert _scale(png, *target) == expected
+
+
 def test_same_size_with_other_compression_is_not_passed_through() -> None:
     png = encode(noise_image(32, 24), compress_level=0)
     out = _scale(png, 32, 24)

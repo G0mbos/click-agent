@@ -161,6 +161,78 @@ def _no_idat() -> bytes:
     return header_only_png(64, 48)
 
 
+# --- Andere Formate, die die Chunk-Prüfung bestehen (Abschnitt 3.1) ---------------------------
+# Unter 16 Byte gibt es ab Offset 8 keinen vollständigen Chunk-Kopf: Die Längenprüfung (7.7)
+# findet nichts. Abgelehnt werden diese Bilder also nur, weil allein PNG geöffnet wird.
+
+
+def _tiny_ppm() -> bytes:
+    return b"P6 1 1 255\n\x10\x20\x30"
+
+
+def _tiny_pgm() -> bytes:
+    return b"P5 1 1 255\n\x80"
+
+
+_OTHER_FORMATS: dict[str, Callable[[], bytes]] = {
+    "ppm-winzig": _tiny_ppm,
+    "pgm-winzig": _tiny_pgm,
+}
+
+
+# --- Chunk-Längen an den Grenzen (Abschnitt 7.7) ----------------------------------------------
+# Angehängt nach IEND: Pillow liest dort nichts mehr und lädt das Bild allein ohne Fehler.
+
+
+def _solid_reference() -> bytes:
+    return solid_png(64, 48, (70, 140, 210))
+
+
+def _trailing_head_without_data() -> bytes:
+    """Genau 8 Byte Chunk-Kopf am Dateiende, Länge 5, keine Daten."""
+    return _solid_reference() + struct.pack(">I", 5) + b"teSt"
+
+
+def _trailing_length_over_end_by(overrun: int) -> bytes:
+    data_length = 10
+    head = struct.pack(">I", data_length + overrun) + b"teSt"
+    return _solid_reference() + head + b"\x00" * data_length
+
+
+def _trailing_length_over_end_by_one() -> bytes:
+    return _trailing_length_over_end_by(1)
+
+
+def _trailing_length_over_end_by_five() -> bytes:
+    return _trailing_length_over_end_by(5)
+
+
+def _trailing_length_over_end_by_sixteen() -> bytes:
+    return _trailing_length_over_end_by(16)
+
+
+def _trailing_length_at_least_2_pow_31() -> bytes:
+    """Länge 0xFFFFFFF0 (>= 2^31) am Ende.
+
+    Davor ein leerer Zusatz-Chunk mit CRC-Feld 0. Wer die Länge mit Vorzeichen liest (-16),
+    springt 4 Byte zurück, liest dort eine Länge 0 und endet sauber am Dateiende, statt
+    zufällig an anderer Stelle zu scheitern. Die Datei ist trotzdem kaputt: Die Länge reicht
+    weit über das Ende hinaus.
+    """
+    empty_extra = struct.pack(">I", 0) + b"zzZz" + b"\x00\x00\x00\x00"
+    huge_head = struct.pack(">I", 0xFFFF_FFF0) + b"teSt"
+    return _solid_reference() + empty_extra + huge_head
+
+
+_CHUNK_LENGTH_EDGES: dict[str, Callable[[], bytes]] = {
+    "kopf-ohne-daten-am-ende": _trailing_head_without_data,
+    "laenge-1-byte-ueber-ende": _trailing_length_over_end_by_one,
+    "laenge-5-byte-ueber-ende": _trailing_length_over_end_by_five,
+    "laenge-16-byte-ueber-ende": _trailing_length_over_end_by_sixteen,
+    "laenge-ab-2-hoch-31": _trailing_length_at_least_2_pow_31,
+}
+
+
 _BAD_INPUTS: dict[str, Callable[[], bytes]] = {
     "leer": _empty,
     "zufallsbytes": _random_bytes,
@@ -179,6 +251,8 @@ _BAD_INPUTS: dict[str, Callable[[], bytes]] = {
     "idat-kaputte-komprimierte-daten": _idat_broken_compressed_data,
     "idat-kaputter-zlib-kopf": _idat_broken_zlib_header,
     "ohne-idat": _no_idat,
+    **_OTHER_FORMATS,
+    **_CHUNK_LENGTH_EDGES,
 }
 
 
@@ -218,6 +292,37 @@ def test_valid_reference_png_is_accepted() -> None:
     assert Image.open(io.BytesIO(out), formats=["PNG"]).size == (16, 10)
 
 
+@pytest.mark.parametrize("name", sorted(_OTHER_FORMATS))
+def test_other_format_is_readable_by_pillow_without_format_restriction(name: str) -> None:
+    """Vorbedingung: Pillow würde das Bild ohne `formats` öffnen und laden."""
+    data = _OTHER_FORMATS[name]()
+    assert len(data) < 16, "ab Offset 8 darf kein vollständiger Chunk-Kopf stehen"
+    image = Image.open(io.BytesIO(data))
+    image.load()
+    assert image.format != "PNG"
+    assert image.size == (1, 1)
+
+
+@pytest.mark.parametrize("name", sorted(_OTHER_FORMATS))
+def test_other_format_readable_by_pillow_is_rejected(name: str) -> None:
+    """Abschnitt 3.1: nur PNG öffnen, auch wenn Pillow das Format sonst lesen könnte."""
+    _scale_error(_OTHER_FORMATS[name]())
+
+
+@pytest.mark.parametrize("name", sorted(_CHUNK_LENGTH_EDGES))
+def test_chunk_length_edge_case_is_loadable_by_pillow_alone(name: str) -> None:
+    """Vorbedingung: Pillow selbst lädt diese Bilder; nur die eigene Längenprüfung lehnt ab."""
+    image = decode(_CHUNK_LENGTH_EDGES[name]())
+    assert image.size == (64, 48)
+
+
+@pytest.mark.parametrize("name", sorted(_CHUNK_LENGTH_EDGES))
+def test_chunk_length_beyond_file_end_is_rejected(name: str) -> None:
+    """Abschnitt 7.7: Eine Chunk-Länge über das Dateiende hinaus ist ein kaputter Chunk."""
+    error = _scale_error(_CHUNK_LENGTH_EDGES[name]())
+    assert isinstance(error.__cause__, Exception)
+
+
 # --- Tolerierte Abweichungen (Klarstellungen 1.1, Abschnitte 7.1 und 7.2) -------------------
 
 _SOLID = (70, 140, 210)
@@ -248,6 +353,23 @@ def test_png_with_wrong_idat_crc_but_readable_data_is_scaled_normally() -> None:
     data = bytearray(png)
     data[offset + 8 + length] ^= 0xFF  # erstes Byte der IDAT-CRC
     _assert_scaled_normally(bytes(data))
+
+
+def test_chunk_data_ending_exactly_at_file_end_without_crc_is_scaled_normally() -> None:
+    """Abschnitte 7.2 und 7.7: IEND ohne CRC, Daten (Länge 0) enden genau am Dateiende."""
+    png = solid_png(64, 48, _SOLID)
+    assert parse_chunks(png)[-1].kind == b"IEND"
+    without_crc = png[:-4]
+    assert without_crc.endswith(struct.pack(">I", 0) + b"IEND")
+    assert decode(without_crc).size == (64, 48), "Vorbedingung: Pillow lädt es"
+    _assert_scaled_normally(without_crc)
+
+
+def test_last_chunk_with_data_ending_exactly_at_file_end_is_scaled_normally() -> None:
+    """Abschnitt 7.7: Zusatz-Chunk nach IEND mit Daten bis genau ans Ende, ohne CRC."""
+    png = solid_png(64, 48, _SOLID) + struct.pack(">I", 6) + b"teSt" + b"\x00" * 6
+    assert decode(png).size == (64, 48), "Vorbedingung: Pillow lädt es"
+    _assert_scaled_normally(png)
 
 
 def test_truncated_png_does_not_enable_load_truncated_images() -> None:
