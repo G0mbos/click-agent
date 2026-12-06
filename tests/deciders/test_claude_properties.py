@@ -214,10 +214,16 @@ def test_any_answer_yields_valid_action_or_expected_error(
     dims: tuple[int, int], content: list[dict[str, object]], stop_reason: str | None
 ) -> None:
     screen = ScreenSize(width=dims[0], height=dims[1])
-    decider, _, _ = make_decider([message(content, stop_reason=stop_reason)])
+    # Verlangt Claude einen screenshot, fragt der Adapter genau einmal erneut (Spezifikation,
+    # Abschnitt 5, Punkt 5); dafür eine Füll-Antwort bereithalten.
+    padding = message([tool_use("wait", {"duration": 1}, block_id="toolu_pad")])
+    decider, client, _ = make_decider([message(content, stop_reason=stop_reason), padding])
     try:
         decision = decider.decide(context(task=make_task(screen), obs=observation(screen)))
     except (DecisionError, ClaudeFatalError):
+        decision = None
+    assert len(client.requests) <= 2, "höchstens ein interner screenshot pro decide"
+    if decision is None:
         return
     for point in _points(decision.action):
         assert 0 <= point.x < screen.width
