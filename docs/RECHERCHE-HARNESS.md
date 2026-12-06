@@ -15,6 +15,7 @@ Das widerspricht der LESELISTE („rollender Puffer mit den letzten 3 Screenshot
   - Für Fable/Mythos 5.1 und 5.2, Opus 5.5, Sonnet 5.5 und Haiku 5.5 gilt „Avoid client-side pruning“. Wird ein früherer Screenshot entfernt, werden alle späteren Thinking-Blöcke ungültig.
   - Stattdessen: Screenshots klein genug skalieren, *Tool result clearing* (die Bilder zählen trotzdem zum Request-Limit), *On-demand compaction* vor dem Limit.
   - Wenn doch gekürzt werden muss: `prefix_mismatch_behavior: "drop_block"`, bei Sonnet 5.5 und Haiku 5.5 nur mit `thinking: {"type": "adaptive"}`.
+  - Korrektur vom 2026-12-06: Der vollständige Feldpfad ist `thinking.block_binding.prefix_mismatch_behavior`. Er braucht den Beta-Header `thinking-binding-controls-2026-08-01`.
   - Ab mehr als 20 Bildern pro Request gilt für jedes Bild ein strengeres Limit pro Bildseite.
 - **Einschätzung:** Kontext-Management ist Sache des Modell-Adapters, nicht des Kerns. Claude-Adapter: append-only plus Compaction. GUI-Owl-Adapter: kürzt selbst (A4).
 
@@ -170,6 +171,66 @@ Das widerspricht der LESELISTE („rollender Puffer mit den letzten 3 Screenshot
 7. Kostenschätzung mit Toolset-Aufwand und aktuellen Preisen neu rechnen lassen?
 8. vLLM Batch Invariance in Meilenstein 3 testen?
 9. Testseiten für Prompt Injection an VPI-Bench und RedTeamCUA anlehnen?
+
+---
+
+## F) Modellwahl und API-Stand (Nachtrag 2026-12-06, `researcher`)
+**Belegt** (alle Quellen abgerufen am 2026-12-06):
+- [choosing-a-model](https://platform.claude.com/docs/en/about-claude/models/choosing-a-model): Computer Use steht bei Opus 5.5. Fable 5.2 erst, wenn Opus bei hohem Effort nicht reicht. Haiku 5.5 ist „especially well-suited“ für Computer Use.
+- [pricing](https://platform.claude.com/docs/en/about-claude/pricing).
+- Produktseiten zu Sonnet 5.5, Haiku 5.5 sowie Fable und Mythos 5.2 auf anthropic.com.
+
+| Modell | OSWorld 2.1 offline, partial | Ein-/Ausgabe $/MTok | Cache-Lesen | Thinking |
+|---|---|---|---|---|
+| Fable 5.2 | 89,3 % | 8 / 40 | 0,20 | adaptiv, nicht abschaltbar |
+| Opus 5.5 | 87,2 % | 4 / 20 | 0,20 | adaptiv, nicht abschaltbar |
+| Sonnet 5.5 | 83,9 % | 2 / 10 | 0,10 | adaptiv, auch `between_tools` |
+| Haiku 5.5 | 72,4 % | 0,10 / 0,50 bis 100k Prompt, darüber 0,50 / 2,50 | 0,01 | adaptiv, abschaltbar |
+
+**Bildlimits:**
+- Für alle Modelle gleich: 2.576 px lange Kante und 4.784 Visual Tokens. Ein Bild mit 1280×720 kostet etwa 1.196 Tokens.
+- Bei mehr als 20 Bildern pro Request gilt ein strengeres Limit pro Bildseite. Die Zahl dazu nennt die Doku nicht.
+
+**Toolset:** `computer_toolset_20260801` ist für alle 5.5er und für Fable 5.2 Pflicht.
+
+**Fable 5.2 hat zusätzliche Einschränkungen:**
+- Ein strenger Prefix-Check: Jede Änderung am Verlauf führt zu Fehler 400.
+- Die Thinking-Blöcke sind an das Modell gebunden.
+- Die Daten werden 30 Tage aufbewahrt.
+
+**Thinking und Effort:**
+- Thinking: `thinking: {"type": "adaptive", "display": "summarized"}`. Der Default ist `omitted`, dann gibt es keinen lesbaren Text.
+- Effort: `output_config: {"effort": ...}`. Bei Sonnet und Haiku ist der Effort pro Nachricht änderbar, ohne dass der Cache verfällt.
+
+**Compaction und Context Editing:**
+- Compaction auf Abruf: `compaction: {"type": "summarize"}`, Beta-Header `compact-2026-09-04`. Dabei gehen Bilder verloren.
+- Compaction nach Schwelle: `compact_20260112` in `context_management`.
+- Die beiden lassen sich nicht im selben Request kombinieren.
+
+**SDK:** `anthropic` 2.17.0 (2026-12-03).
+
+**Einschätzung (grobe Kosten pro Aufgabe):**
+- Annahmen: 20 Schritte, Cache aktiv, 400–1.000 Ausgabe-Tokens pro Schritt.
+
+  | Modell | Kosten pro Aufgabe |
+  |---|---|
+  | Haiku | ~0,01–0,02 $ |
+  | Sonnet | ~0,22–0,38 $ (ohne Cache ~0,98 $) |
+  | Opus | ~0,43–0,75 $ |
+  | Fable 5.2 | ~0,78–1,40 $ |
+
+- Die Thinking-Menge ist die größte Unbekannte. Sie wird aus `usage` der ersten Läufe nachgemessen.
+
+**Unsicher:**
+- Strenge OSWorld-Werte (Opus 53,2 %, Sonnet 48,8 %) stehen nur in einem Snippet.
+- Zur Klickgenauigkeit der 5.5er gibt es keine Primärquelle.
+- Ob Opus die Thinking-Blöcke von Sonnet lesen kann, ist ungeprüft.
+
+**Entscheidung des Nutzers (2026-12-06):**
+- Sonnet 5.5 ist die Referenz.
+- Haiku 5.5 dient der Fehlersuche.
+- Der Effort steht auf `medium`.
+- Siehe [PROTOKOLL.md](PROTOKOLL.md).
 
 ---
 

@@ -15,6 +15,50 @@
 
 ---
 
+## 2026-12-06 – Nächster Baustein: Claude-Adapter (Grundentscheidungen)
+**Problem:** Der nächste Baustein sollte laut Plan „Eskalation und Adapter“ sein. Die Eskalation (GUI-Owl → Sonnet → Mensch) braucht aber zwei Modelle, und GUI-Owl kommt erst in Meilenstein 3.
+**Entscheidungen des Nutzers:**
+- Als Nächstes kommt der **Claude-Adapter**, getestet mit aufgezeichneten Antworten, also ohne API-Kosten. Die Eskalation folgt in Meilenstein 3.
+  Verworfen: Docker-Umgebung, Eskalation nur Claude → Mensch, Recorder als Datei.
+- **Rohe Messages API** mit eigener Schleife. Die SDK-Typen werden höchstens zum Auslesen der Antworten genutzt.
+  Verworfen: SDK-Treiberklasse mit Tool Runner (Beta), weil sie am Laufkern vorbeiliefe.
+- **Thinking an.** Der Verlauf wird nur ergänzt, nie gekürzt (Doku-Empfehlung A1).
+- **Zoom vorerst aus.** Grund: fairer Vergleich mit GUI-Owl, das kein Zoom hat, und etwa 410 Tokens weniger pro Request.
+**Modellwahl:** Der Nutzer wollte wissen, welches Claude-Modell für Computer Use das beste ist. Dazu gab es eine `researcher`-Recherche, Details in `docs/RECHERCHE-HARNESS.md`, Abschnitt F.
+- Kurzfassung: Anthropic nennt Opus 5.5 für Computer Use. Die Werte bei OSWorld 2.1 (Teilpunkte) und die Kosten pro Aufgabe mit 20 Schritten:
+
+  | Modell | OSWorld 2.1 | Kosten pro Aufgabe |
+  |---|---|---|
+  | Fable 5.2 | 89 % | ~0,78 $ |
+  | Opus 5.5 | 87 % | ~0,43 $ |
+  | Sonnet 5.5 | 84 % | ~0,22 $ |
+  | Haiku 5.5 | 72 % | ~0,01 $ |
+
+- **Gewählt:**
+  - **Sonnet 5.5** als Referenz und für die Messung. Grund: nur gut 3 Punkte hinter Opus bei halbem Preis, schneller, so im Briefing. Verworfen: Opus 5.5 und Sonnet mit Opus-Kontrolle.
+  - **Haiku 5.5** für die Fehlersuche, etwa 1–2 Cent pro Aufgabe.
+  - **Effort `medium`**, fest pro Lauf. Grund: Doku-Empfehlung für mehrschrittige Tool-Nutzung, weniger Thinking-Tokens. Verworfen: `high` und konfigurierbar.
+- **Später (Meilenstein 3):** Als Fallback in der Eskalation ist Opus 5.5 vorgeschlagen. Ein Modellwechsel braucht dann einen neuen Gesprächsabschnitt mit Zusammenfassung, weil der Cache und die Thinking-Blöcke an das Modell gebunden sind.
+- **Bildlimit über 20 Bilder:** kein Problem. Die zweite Recherche (`docs/RECHERCHE-CLAUDE-ADAPTER.md`) zeigt: Bis 3.000 px pro Seite ist man sicher, und unsere Bilder haben höchstens 1280×800.
+**Weitere Entscheidungen des Nutzers zum Adapter** (nach der zweiten Recherche, jeweils die Empfehlung):
+- **Ende und Rückfrage:** über eigene Tools `finish` und `ask_human`. Reiner Text wird zu `RequestInput`, nie zu Erfolg. Verworfen: Text per Schlüsselwort deuten.
+- **API-Fehler nach Art trennen:**
+  - Vorübergehende Fehler (429, 5xx, 529, Timeout) werden zu `DecisionError`.
+  - Dauerhafte Fehler (400, 401, 403, 413) führen zu Absturz und damit `FEHLGESCHLAGEN`.
+  - SDK-Retries aus, Timeout 90 s.
+  - Verworfen: alles als `DecisionError`, SDK-Retries an.
+- **`screenshot`-Aufruf** intern beantworten und höchstens einmal neu fragen. Verworfen: als Fehler werten.
+- **Übrige Punkte nach Empfehlung:**
+  - genau eine Aktion pro Antwort
+  - Eingaben, die sich nicht abbilden lassen, als Fehler an Claude
+  - 6 Member-Tools aus
+  - Tests über einen Fake-Client und einen Integrationstest mit gemocktem HTTP-Transport
+- **Ergebnis:** Entwurf `docs/SPEC-CLAUDE-ADAPTER.md` 1.0. Darin sind Hauptagent-Entscheidungen enthalten, die der Nutzer noch freigeben muss:
+  - `ImageScaler` als eingesteckte Schnittstelle, Pillow-Umsetzung später
+  - `refusal` → `RequestInput`
+  - `model_context_window_exceeded` → Absturz
+- **Freigabe:** Der Nutzer hat die Spezifikation 1.0 am 2026-12-06 freigegeben („Ja mach weiter“).
+
 ## 2026-12-06 – Koordinaten umgesetzt
 **Ergebnis:** Tests + typisierter Platzhalter `bab3764` (93 Tests, 75 rot) → Umsetzung `28b0db9` (2269 grün, Tests unverändert, `geometry.py` 100 % Coverage). mutmut nur für `geometry`: 107 Mutanten, 103 getötet, 4 überlebt (96,3 %). Überlebende: 2 äquivalent (`<=` → `<` in `fit_image`, bei Gleichheit gleiches Ergebnis), 2 Meldetext des Validators (Spezifikation verlangt dort keinen Inhalt). Kein echter Fehler.
 **Problem unterwegs:** Der Tests-Commit scheiterte am mypy-Hook, weil das neue Modul fehlte. **Gewählt:** typisierter Platzhalter wie beim Laufkern (`cdad7a5`), Regel jetzt in `docs/TEST-STRATEGIE.md`; den Hook zu umgehen kam nicht in Frage. Dabei fielen 3 mypy-Fehler in den Tests auf (Zuweisung auf frozen-Modelle), vom test-writer mit `# type: ignore[misc]` samt Begründung markiert.

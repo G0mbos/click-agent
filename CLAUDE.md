@@ -19,6 +19,8 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Arbeitsweise mit Diagramm (zum Erklären für BDS421) | [docs/ARBEITSWEISE.html](docs/ARBEITSWEISE.html) |
 | Spezifikation Laufkern (M1, Baustein 1) | [docs/SPEC-LAUFKERN.md](docs/SPEC-LAUFKERN.md) |
 | Spezifikation Koordinaten (M1, Baustein 2) | [docs/SPEC-GEOMETRIE.md](docs/SPEC-GEOMETRIE.md) |
+| Fakten für den Claude-Adapter (Request, Member-Tools, Kosten, Fehler, Tests) | [docs/RECHERCHE-CLAUDE-ADAPTER.md](docs/RECHERCHE-CLAUDE-ADAPTER.md) |
+| Spezifikation Claude-Adapter (M1, Baustein 3) | [docs/SPEC-CLAUDE-ADAPTER.md](docs/SPEC-CLAUDE-ADAPTER.md) |
 | Kontextgröße, Subagent-Limits, Übergaben (`.claude/handoffs/`) | [docs/RECHERCHE-KONTEXT.md](docs/RECHERCHE-KONTEXT.md) |
 | Teststrategie (Test-first, Testarten, keine Typfehler) | [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md) |
 | Code-Regeln (laden automatisch bei Code-Dateien) | [.claude/rules/code.md](.claude/rules/code.md) |
@@ -28,7 +30,7 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 ## Als Nächstes
 1. Laufkern fertig inkl. Spezifikation 3.3 und Mutation Testing (2026-12-06, Score 91,9 %, Rest bewertet in `docs/PROTOKOLL.md`).
 1a. Später: Live-Test Subagents (Kompaktier-Hooks, Vererbung der 200k-Grenze, `maxTurns`), siehe `docs/RECHERCHE-KONTEXT.md`; danach `SubagentStop`-Hook zur Berichtsprüfung (Test-first).
-2. Koordinaten (`domain/geometry.py`) fertig (2026-12-06, mutmut 96,3 %). Danach: Eskalation und Adapter (siehe `docs/RECHERCHE-HARNESS.md`, Abschnitt D).
+2. Koordinaten (`domain/geometry.py`) fertig (2026-12-06, mutmut 96,3 %). Jetzt: Claude-Adapter nach `docs/SPEC-CLAUDE-ADAPTER.md` 1.0 (freigegeben 2026-12-06), Test-first; Übergabe in `.claude/handoffs/2026-12-06-hauptagent-claude-adapter.md`. Eskalation erst in M3.
 3. Vorbereitung: API-Key als `ANTHROPIC_API_KEY` verfügbar machen (am 2026-12-04 weder `.env` noch Umgebungsvariable gefunden), Docker starten.
 
 ## Harte Regeln
