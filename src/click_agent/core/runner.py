@@ -119,6 +119,8 @@ class _Runner:
         self._cause = EndCause.CRASH
         self._reason = ""
         self._question: str | None = None
+        self._pending_usage: Usage | None = None  # verbucht, noch nicht aufgezeichnet
+        self._confirm_reason = ""  # Grund der Policy für die Bestätigung
 
     # --- Hauptschleife ---------------------------------------------------------------------
 
@@ -167,9 +169,13 @@ class _Runner:
 
     # --- Hilfen ----------------------------------------------------------------------------
 
-    def _record(self, event: RunEvent, *, detail: str = "", usage: Usage | None = None) -> None:
-        """Übergang berechnen, aufzeichnen und erst dann den Zustand wechseln."""
+    def _record(self, event: RunEvent, *, detail: str = "") -> None:
+        """Übergang berechnen, aufzeichnen und erst dann den Zustand wechseln.
+
+        Die verbuchte Usage der Entscheidung steht genau auf dem Übergang aus DECIDE.
+        """
         target = transition(self._state, event)
+        usage = self._pending_usage if self._state is RunState.DECIDE else None
         observation = self._observation
         recorded = RecordedEvent(
             seq=self._seq,
@@ -191,6 +197,8 @@ class _Runner:
             raise _RecorderFailed from error
         self._seq += 1
         self._state = target
+        if usage is not None:
+            self._pending_usage = None
 
     def _close_step(self, outcome: StepOutcome, detail: str) -> None:
         """Hält den Ausgang des laufenden Schritts fest (genau ein StepRecord pro Schritt)."""
@@ -265,6 +273,7 @@ class _Runner:
     def _on_decide(self) -> None:
         self._action = None
         self._over_budget = None
+        self._pending_usage = None
         self._step_open = True
         self._budget.count_step()
         context = DecisionContext(
@@ -278,13 +287,15 @@ class _Runner:
             self._on_decision_error(error)
             return
         self._budget.add_usage(decision.usage)
+        self._pending_usage = decision.usage
         self._action = decision.action
         self._over_budget = self._budget.check_after_decision(self._deps.clock.now())
-        self._dispatch_decision(decision.action, decision.usage)
+        self._dispatch_decision(decision.action)
 
     def _on_decision_error(self, error: DecisionError) -> None:
         if error.usage is not None:
             self._budget.add_usage(error.usage)
+            self._pending_usage = error.usage
         limit = self._budget.check_after_decision(self._deps.clock.now())
         if limit is not None:
             self._close_step(StepOutcome.BUDGET_EXHAUSTED, str(error))
@@ -293,7 +304,7 @@ class _Runner:
         self._close_step(StepOutcome.DECISION_ERROR, str(error))
         self._fault(RunEvent.FAULT, str(error))
 
-    def _dispatch_decision(self, action: Action, usage: Usage) -> None:
+    def _dispatch_decision(self, action: Action) -> None:
         """Verzweigt nach der Aktion; Budget hat Vorrang, außer vor `Finish(success)`."""
         over = self._over_budget
         is_claim_success = isinstance(action, Finish) and action.claimed == "success"
@@ -315,9 +326,9 @@ class _Runner:
                 self._close_step(StepOutcome.CLAIM_FAILURE, action.reason)
                 self._finish(RunEvent.CLAIM_FAILURE, EndCause.CLAIM_FAILURE, action.reason)
             else:
-                self._record(RunEvent.CLAIM_SUCCESS, usage=usage)
+                self._record(RunEvent.CLAIM_SUCCESS)
         else:
-            self._record(RunEvent.DECIDED, usage=usage)
+            self._record(RunEvent.DECIDED)
 
     def _decided_action(self) -> ExecutableAction:
         action = self._action
@@ -337,6 +348,7 @@ class _Runner:
         if isinstance(verdict, Allow):
             self._record(RunEvent.ALLOW)
         elif isinstance(verdict, Confirm):
+            self._confirm_reason = verdict.reason
             self._record(RunEvent.NEEDS_CONFIRM, detail=verdict.reason)
         else:
             self._close_step(StepOutcome.DENIED, verdict.reason)
@@ -344,10 +356,9 @@ class _Runner:
 
     def _on_confirm(self) -> None:
         action = self._decided_action()
-        reason = self._confirm_reason()
         before = self._deps.clock.now()
         try:
-            approved = self._deps.human.confirm(action, reason)
+            approved = self._deps.human.confirm(action, self._confirm_reason)
         # Bewusst breit (Spez. 8.4): Jede Ausnahme in human.confirm gilt als abgelehnt,
         # die Aktion wird nicht ausgeführt (fail closed, Entscheidung des Nutzers) -> REJECTED.
         except Exception:
@@ -365,9 +376,6 @@ class _Runner:
                 question="Die Aktion wurde nicht bestätigt. Wie soll der Agent weitermachen?",
             )
 
-    def _confirm_reason(self) -> str:
-        return "Die Aufgabe verlangt für diese Aktion eine Bestätigung."
-
     def _on_execute(self) -> None:
         action = self._decided_action()
         try:
@@ -383,6 +391,7 @@ class _Runner:
     def _on_verify(self) -> None:
         action = self._decided_action()
         before = self._current_observation().fingerprint
+        self._observation = None  # stürzt observe ab, trägt das CRASH keinen Fingerabdruck
         after = self._observe()
         if after is None:
             return  # Bildschirmgröße weicht ab, der Lauf ist beendet
