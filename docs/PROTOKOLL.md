@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-12-06 – Koordinaten (Baustein 2): Grundentscheidungen
+**Problem:** Das Modell nennt Punkte im verkleinerten Bild, ausgeführt wird in Bildschirmpixeln. Sonnet 5.5 lehnt zu große Bilder ab.
+**Besprochene Ansätze:** Umfang nur Umrechnung oder auch Bildgröße; Punkte außerhalb ablehnen oder an den Rand klemmen; feste Bildgröße (1024×768, 1280×720) oder „passt in“ mit erhaltenem Seitenverhältnis; GUI-Owl-Raum 0–1000 jetzt mit Parameter oder später.
+**Gewählt (Nutzer):** Umrechnung + Bildgröße; ablehnen (Anthropic-Doku: nicht klemmen); passt in 1280×800, nie vergrößern, Höchstmaß als Parameter; GUI-Owl-Raum erst in Meilenstein 3 (Skala noch unklar). Vom Hauptagenten vorgeschlagen: Umrechnung Mitte auf Mitte mit ganzzahliger Rechnung (Hin und zurück exakt). Entwurf in `docs/SPEC-GEOMETRIE.md`.
+**Nachfrage Nutzer (GUI-Owl):** erklärt, dass die Bedeutung von 0–1000 unklar ist (README, Prompt und Referenzcode widersprechen sich) und erst mit dem echten Modell messbar. Später nötig: normierter Raum mit Skala-Parameter, ggf. `smart_resize` nachrechnen, Adapter. **Gewählt:** bleibt in Meilenstein 3. Entwurf freigegeben am 2026-12-06. Rückfragen des test-writer (Nutzer: alle Empfehlungen, Version 1.1): Meldung von `to_image` nennt die Bildschirmgröße; Vorbehalt „bis auf max(1, …)“ gestrichen (begrenzende Seite trifft das Höchstmaß exakt); `max_size` ist `ImageSize`.
+**Offen / Nächster Schritt:** Test-first: test-writer → Tests-Commit → developer → verifier.
+
 ## 2026-12-06 – Spezifikation 3.3 umgesetzt, mutmut abgeschlossen
 **Ergebnis:** Tests `31a6495` (16 rot) → Runner `8e8596c` (2176 grün, Tests unverändert, Coverage 99 %, runner.py 98 %). Neuer voller mutmut-Lauf (leeres `mutants/`, 18 min): 679 Mutanten, 622 getötet, 2 Timeout, 55 überlebt, 0 „no tests“, 0 „suspicious“, Score 91,9 %.
 **Bewertung der Überlebenden:** Die 50 aus dem letzten Lauf sind unverändert eingeordnet (Meldetexte, `None` statt `False`, Startwerte, unerreichbare Schutzprüfungen wie `_decided_action` `or`→`and`). Die 5 neuen sind äquivalent: Startwerte von `_pending_usage`/`_confirm_reason` (werden vor dem Lesen gesetzt) und drei Mutanten in `_record` rund um das Zurücksetzen von `_pending_usage` (`_on_decide` setzt es zu Beginn jedes Schritts zurück, gelesen wird es nur im Zustand DECIDE). Score sinkt leicht, weil getötete Mutanten des entfernten festen Bestätigungstexts wegfallen. Kein echter Fehler.
