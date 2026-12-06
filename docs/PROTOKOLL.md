@@ -15,6 +15,11 @@
 
 ---
 
+## 2026-12-06 – Koordinaten umgesetzt
+**Ergebnis:** Tests + typisierter Platzhalter `bab3764` (93 Tests, 75 rot) → Umsetzung `28b0db9` (2269 grün, Tests unverändert, `geometry.py` 100 % Coverage). mutmut nur für `geometry`: 107 Mutanten, 103 getötet, 4 überlebt (96,3 %). Überlebende: 2 äquivalent (`<=` → `<` in `fit_image`, bei Gleichheit gleiches Ergebnis), 2 Meldetext des Validators (Spezifikation verlangt dort keinen Inhalt). Kein echter Fehler.
+**Problem unterwegs:** Der Tests-Commit scheiterte am mypy-Hook, weil das neue Modul fehlte. **Gewählt:** typisierter Platzhalter wie beim Laufkern (`cdad7a5`), Regel jetzt in `docs/TEST-STRATEGIE.md`; den Hook zu umgehen kam nicht in Frage. Dabei fielen 3 mypy-Fehler in den Tests auf (Zuweisung auf frozen-Modelle), vom test-writer mit `# type: ignore[misc]` samt Begründung markiert.
+**Offen / Nächster Schritt:** nächster Baustein laut `docs/RECHERCHE-HARNESS.md`, Abschnitt D: Eskalation und Adapter.
+
 ## 2026-12-06 – Koordinaten (Baustein 2): Grundentscheidungen
 **Problem:** Das Modell nennt Punkte im verkleinerten Bild, ausgeführt wird in Bildschirmpixeln. Sonnet 5.5 lehnt zu große Bilder ab.
 **Besprochene Ansätze:** Umfang nur Umrechnung oder auch Bildgröße; Punkte außerhalb ablehnen oder an den Rand klemmen; feste Bildgröße (1024×768, 1280×720) oder „passt in“ mit erhaltenem Seitenverhältnis; GUI-Owl-Raum 0–1000 jetzt mit Parameter oder später.
