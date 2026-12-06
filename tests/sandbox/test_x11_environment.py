@@ -1,7 +1,8 @@
 """`X11Environment` mit Fake-`CommandRunner` (Spezifikation: docs/SPEC-SANDBOX.md, Abschnitt 4).
 
 Fingerabdruck nur über die Pixel, Fehlerumwandlung in `ExecutionError`, `Wait` ohne Befehl.
-Es wird kein echter Befehl gestartet.
+Es wird kein echter Befehl gestartet. Das Warten nach Aktionen (SPEC-ROBUSTHEIT.md, Abschnitt 2)
+prüft `test_x11_settle.py`.
 """
 
 from __future__ import annotations
@@ -135,8 +136,8 @@ def test_execute_runs_exactly_the_xdotool_commands_with_timeout(action: Executab
     runner = FakeCommandRunner()
     env_with(runner, timeout=3.0).execute(action)
     assert runner.commands == list(xdotool_commands(action))
+    # Seit SPEC-ROBUSTHEIT 1.0 folgen Screenshots zum Warten; auch sie nutzen den Timeout.
     assert all(c.timeout == 3.0 for c in runner.calls)
-    assert runner.screenshot_calls == []
 
 
 def test_execute_wait_only_sleeps_without_command() -> None:
@@ -145,12 +146,6 @@ def test_execute_wait_only_sleeps_without_command() -> None:
     env_with(runner, sleep=sleep).execute(Wait(seconds=1.5))
     assert sleep.calls == [1.5]
     assert runner.calls == []
-
-
-def test_execute_does_not_sleep_for_other_actions() -> None:
-    sleep = RecordingSleep()
-    env_with(FakeCommandRunner(), sleep=sleep).execute(Click(point=Point(x=1, y=1)))
-    assert sleep.calls == []
 
 
 def test_execute_turns_command_error_into_chained_execution_error() -> None:

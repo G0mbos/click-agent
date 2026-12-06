@@ -15,6 +15,71 @@
 
 ---
 
+## 2026-12-07 – Robustheit nach Anthropics Best Practices (Baustein 8)
+**Problem:** Gegenüber Anthropics Quickstart fehlten drei Dinge:
+- Nach Aktionen gab es keine Wartezeit. Der Screenshot für VERIFY konnte deshalb noch den alten Zustand zeigen.
+- Bei 429 und 5xx gab es kein Backoff. Nach 3 Fehlern in Folge brach der Lauf ab.
+- Dem Prompt fehlten Hinweise, z. B. dass sich Koordinaten auf den letzten Screenshot beziehen und dass fremde Dialoge ignoriert werden sollen.
+
+**Besprochene Ansätze:**
+- Backoff selbst bauen oder die eingebaute Retry-Logik des SDK nutzen.
+- Nach Aktionen fest warten oder warten, bis der Bildschirm ruhig ist.
+
+**Gewählt:**
+- **Retries:** `max_retries=3` im SDK. Das ist wie bei Anthropic und braucht keinen eigenen Code. Das SDK beachtet `retry-after`.
+- **Wartezeit:** zuerst eine feste Pause von 0,3 s. Danach Screenshots alle 0,25 s, bis zwei gleich sind, höchstens 2 s.
+- **Prompt:** vier Sätze.
+- **Prozess:** schlank, ohne mutmut (Vorgabe des Nutzers). Ergebnis: 3348 Tests grün, Coverage 97 %.
+
+**Verworfen:**
+- Datum im Prompt: Die Aufgaben brauchen es nicht, und es würde den Cache täglich ungültig machen.
+- Eigener Riegel gegen ein langes `retry-after`: Er würde private Methoden des SDK berühren.
+
+**Restrisiko:** Solange das SDK wartet, greifen weder der Stopp-Knopf noch das Zeitbudget.
+
+**Prüfung des test-writers:** Ich hatte behauptet, das SDK begrenze `retry-after` auf 60 s. Laut Code stimmt das nicht, deshalb habe ich die Spezifikation auf 1.1 korrigiert.
+
+**Nachtrag zu Commit `5c05c80`:** Tests und Code der Demo-Oberfläche stehen in einem gemeinsamen Commit. Grund: Der mypy-Hook in pre-commit stasht ungestagten Code. Ein Commit nur mit Tests scheitert deshalb an den fehlenden Namen. Das entspricht der Entscheidung des Nutzers „schlank, aber Test-first“.
+
+## 2026-12-06 – Abgleich mit Anthropics Quickstart, Chat und DOM
+**Problem:**
+- Der Nutzer will mit dem Agenten reden können wie in Anthropics Demo.
+- Laut Aufgabenstellung soll bei Web der DOM bzw. Accessibility Tree genutzt werden („Struktur vor Pixeln“). Bisher arbeiten wir nur mit Screenshots.
+- Außerdem: Abgleich mit `anthropics/claude-quickstarts/computer-use-best-practices`. Details in `docs/RECHERCHE-ANTHROPIC-QUICKSTART.md`.
+
+**Befunde der Recherche:**
+- Das Repo ist nur für macOS und die 4.x-Modelle. Unser gehostetes Toolset ist besser, weil nur dort die Klassifikatoren gegen Prompt Injection laufen.
+- **Es fehlen uns:**
+  - eine Wartezeit nach Aktionen (im Code bestätigt)
+  - Backoff bei 429 und 5xx
+  - kleine Ergänzungen am System-Prompt
+- Den Verlauf nicht kürzen: Das ist für 5.5 richtig.
+
+**Besprochene Ansätze für den Chat:**
+- A: jede Nachricht ein neuer Lauf
+- B: Fortsetzung auf demselben Claude-Verlauf
+- C: Nachrichten in den laufenden Lauf einspeisen
+
+**Gewählt (Nutzer):**
+- Chat-Variante B, mit Budget und Endzustand pro Nachricht.
+- Sitzungsbudget hart max. 1,00 $, pro Nachricht weiter max. 0,30 $.
+- DOM in zwei Schritten:
+  1. Zielprüfung im Harness über den DOM
+  2. danach Anthropics `browser_toolset_20260801` für Claude, mit Messung gegen „nur Screenshots“
+- Web-Demo mit Playwright und **Chromium** statt Firefox ESR.
+
+**Verworfen:**
+- A, weil Claude dabei Bilder und Thinking der Vorläufe verliert.
+- C, weil es die Vorhersagbarkeit bricht und es das bei Anthropic auch nicht gibt.
+- AT-SPI für Desktop jetzt: groß und unerprobt, kommt in M4.
+- Firefox mit Playwright: DOM-Snapshot mit Refs unbelegt.
+
+**Geplante Reihenfolge (Empfehlung):**
+1. Robustheit: Wartezeit, Backoff, Prompt
+2. Chat
+3. Playwright mit Chromium und DOM-Zielprüfung
+4. `browser_toolset` mit A/B-Messung
+
 ## 2026-12-06 – Klicks im Demo-Video sichtbar machen, Einordnung im Markt
 **Problem:**
 - Im Video `editor.mp4` sind die Klicks kaum zu erkennen.

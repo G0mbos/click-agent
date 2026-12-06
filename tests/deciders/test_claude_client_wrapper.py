@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import time
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
 
@@ -35,6 +36,12 @@ def _isolated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.chdir(tmp_path)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_sleep(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Das SDK wiederholt seit SPEC-ROBUSTHEIT.md 1.0 und schläft dazwischen: nie echt warten."""
+    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
 
 
 class Recorder:
@@ -200,21 +207,20 @@ def test_create_accepts_read_only_mapping() -> None:
         (500, "api_error", anthropic.InternalServerError),
     ],
 )
-def test_http_error_status_raises_sdk_error_after_one_request(
+def test_http_error_status_raises_sdk_error_unchanged(
     code: int, error_type: str, expected: type[anthropic.APIStatusError]
 ) -> None:
-    wrapper, recorder = _wrapper(_status(code, error_type))
+    # Zahl der Requests (Retries) prüft test_claude_client_retries.py (SPEC-ROBUSTHEIT.md, 3).
+    wrapper, _ = _wrapper(_status(code, error_type))
     with pytest.raises(expected) as info:
         wrapper.create(_params())
     assert info.value.status_code == code
-    assert len(recorder.requests) == 1, "max_retries=0: keine Wiederholung"
 
 
-def test_connection_error_raises_sdk_connection_error_after_one_request() -> None:
-    wrapper, recorder = _wrapper(_connect_error)
+def test_connection_error_raises_sdk_connection_error() -> None:
+    wrapper, _ = _wrapper(_connect_error)
     with pytest.raises(anthropic.APIConnectionError):
         wrapper.create(_params())
-    assert len(recorder.requests) == 1, "max_retries=0: keine Wiederholung"
 
 
 # --- Schutzprüfung `stream` (Garantie 6) ----------------------------------------------------

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import math
 import time
 from collections.abc import Callable
 
@@ -125,6 +126,22 @@ def xdotool_commands(action: ExecutableAction) -> tuple[tuple[str, ...], ...]:
             raise ValueError(f"Aktion nicht ausführbar: {action.kind}")
 
 
+def _check_settle(name: str, value: float) -> None:
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(f"{name} muss endlich und >= 0 sein, ist aber {value!r}")
+
+
+def _screen_state(png: bytes) -> tuple[str, ScreenSize]:
+    """Fingerabdruck der Pixel (nicht der PNG-Bytes) und Bildgröße; gemeinsam für beide Zwecke."""
+    with Image.open(io.BytesIO(png)) as image:
+        rgb = image.convert("RGB")
+        width, height = rgb.size
+        digest = hashlib.sha256()
+        digest.update(f"{rgb.mode}:{width}x{height}:".encode("ascii"))
+        digest.update(rgb.tobytes())
+    return digest.hexdigest(), ScreenSize(width=width, height=height)
+
+
 class X11Environment:
     def __init__(
         self,
@@ -133,25 +150,51 @@ class X11Environment:
         *,
         sleep: Callable[[float], None] = time.sleep,
         command_timeout: float = 10.0,
+        settle_delay: float = 0.3,
+        settle_interval: float = 0.25,
+        settle_timeout: float = 2.0,
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
+        _check_settle("settle_delay", settle_delay)
+        _check_settle("settle_interval", settle_interval)
+        _check_settle("settle_timeout", settle_timeout)
+        if settle_timeout > 0 and settle_interval <= 0:
+            raise ValueError("settle_interval muss > 0 sein, wenn settle_timeout > 0 ist")
         self._runner = runner
         self._screen = screen
         self._sleep = sleep
         self._command_timeout = command_timeout
+        self._settle_delay = settle_delay
+        self._settle_interval = settle_interval
+        self._settle_timeout = settle_timeout
+        self._monotonic = monotonic
 
     def observe(self) -> Observation:
         png = self._runner.run(SCREENSHOT_COMMAND, timeout=self._command_timeout)
-        with Image.open(io.BytesIO(png)) as image:
-            rgb = image.convert("RGB")
-            width, height = rgb.size
-            digest = hashlib.sha256()
-            digest.update(f"{rgb.mode}:{width}x{height}:".encode("ascii"))
-            digest.update(rgb.tobytes())
-        return Observation(
-            fingerprint=digest.hexdigest(),
-            size=ScreenSize(width=width, height=height),
-            image=png,
-        )
+        fingerprint, size = _screen_state(png)
+        return Observation(fingerprint=fingerprint, size=size, image=png)
+
+    def _fingerprint(self) -> str:
+        png = self._runner.run(SCREENSHOT_COMMAND, timeout=self._command_timeout)
+        return _screen_state(png)[0]
+
+    def _settle(self) -> None:
+        """Wartet auf einen ruhigen Bildschirm (Spezifikation Robustheit, Abschnitt 2)."""
+        self._sleep(self._settle_delay)
+        if self._settle_timeout <= 0:
+            return
+        try:
+            start = self._monotonic()
+            previous = self._fingerprint()
+            while self._monotonic() - start < self._settle_timeout:
+                self._sleep(self._settle_interval)
+                current = self._fingerprint()
+                if current == previous:
+                    return
+                previous = current
+        except (CommandError, OSError, ValueError):
+            # Die Beobachtung in VERIFY macht ohnehin einen Screenshot und meldet echte Fehler.
+            return
 
     def execute(self, action: ExecutableAction) -> None:
         if isinstance(action, Wait):
@@ -166,3 +209,4 @@ class X11Environment:
                 self._runner.run(argv, timeout=self._command_timeout)
             except CommandError as error:
                 raise ExecutionError(str(error)) from error
+        self._settle()

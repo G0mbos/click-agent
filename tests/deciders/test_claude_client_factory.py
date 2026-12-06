@@ -1,5 +1,7 @@
 """`build_anthropic`: feste, sichere Optionen des SDK-Clients (SPEC-CLAUDE-CLIENT.md, 4 und 6.3).
 
+Retries seit SPEC-ROBUSTHEIT.md 1.0, Abschnitt 3: `max_retries == API_MAX_RETRIES` statt 0.
+
 Es wird kein Request gesendet; geprüft werden nur die öffentlichen Attribute des Clients.
 """
 
@@ -12,6 +14,7 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
+from click_agent.deciders import claude_client
 from click_agent.deciders.claude import ClaudeConfig
 from click_agent.deciders.claude_client import API_BASE_URL, ClaudeSettings, build_anthropic
 
@@ -42,9 +45,9 @@ def test_factory_returns_anthropic_client() -> None:
     assert isinstance(build_anthropic(_settings(), ClaudeConfig()), anthropic.Anthropic)
 
 
-def test_client_never_retries() -> None:
+def test_client_retries_api_max_retries_times() -> None:
     client = build_anthropic(_settings(), ClaudeConfig())
-    assert client.max_retries == 0
+    assert client.max_retries == claude_client.API_MAX_RETRIES
 
 
 @pytest.mark.parametrize("seconds", [0.5, 12.5, 90.0, 600.0])
@@ -87,7 +90,7 @@ def test_options_hold_with_test_http_client(monkeypatch: pytest.MonkeyPatch) -> 
     )
     assert client.api_key == KEY
     assert str(client.base_url).startswith(API_BASE_URL)
-    assert client.max_retries == 0
+    assert client.max_retries == claude_client.API_MAX_RETRIES
     assert client.timeout == 7.0
 
 

@@ -1,5 +1,5 @@
 # Spezifikation: echter Claude-Client (M1, Baustein 5)
-Version 1.2 · Stand 2026-12-06 · Grundlage: Entscheidungen des Nutzers 2026-12-06 (siehe `docs/PROTOKOLL.md`), Recherche des `researcher` vom 2026-12-06 (SDK-Code 2.17.0, pydantic-settings 2.16.4)
+Version 1.3 · Stand 2026-12-06 · Grundlage: Entscheidungen des Nutzers 2026-12-06 (siehe `docs/PROTOKOLL.md`), Recherche des `researcher` vom 2026-12-06 (SDK-Code 2.17.0, pydantic-settings 2.16.4)
 
 ## 1. Ziel
 Der Adapter (`docs/SPEC-CLAUDE-ADAPTER.md`) arbeitet mit einem `MessagesClient` und liest bewusst keinen Key. Dieser Baustein ergänzt drei Teile:
@@ -42,7 +42,7 @@ Abhängigkeiten:
 ## 4. `build_anthropic(settings, config) -> anthropic.Anthropic`
 - `api_key=settings.anthropic_api_key.get_secret_value()`
 - `base_url=API_BASE_URL` (`"https://api.anthropic.com"`). Grund: `ANTHROPIC_BASE_URL` aus der Umgebung darf den Key nicht an einen fremden Host lenken.
-- `max_retries=0`. Wiederholungen übernimmt der Laufkern (Spezifikation Adapter, Abschnitt 3).
+- `max_retries=API_MAX_RETRIES` (öffentliche Konstante, 3). Das SDK wiederholt vorübergehende Fehler selbst; danach greifen die Fehler in Folge des Laufkerns (Spezifikation Robustheit, Abschnitt 3).
 - `timeout=config.timeout_seconds` (`ClaudeConfig`).
 - `open_telemetry=False`. Screenshots sollen nicht in Traces landen.
 - Optionales Schlüsselwort `http_client: httpx2.Client | None = None`, nur für Tests (`MockTransport`). Ohne Angabe gilt der SDK-Standard.
@@ -66,7 +66,7 @@ Abhängigkeiten:
    - fremde `.env`-Schlüssel werden ignoriert
 2. Geheimhaltung wie in Abschnitt 3. Der Test prüft, dass ein markanter Test-Key in keiner der genannten Ausgaben vorkommt.
 3. Fabrik:
-   - `client.max_retries == 0`
+   - `client.max_retries == API_MAX_RETRIES`
    - `client.timeout == config.timeout_seconds`
    - `client.api_key` ist gleich dem Key
    - `str(client.base_url)` beginnt mit `API_BASE_URL`, auch wenn `ANTHROPIC_BASE_URL` gesetzt ist
@@ -75,7 +75,9 @@ Abhängigkeiten:
    - JSON-Body gleich `params`
    - Header `x-api-key` gleich dem Key und `anthropic-version` vorhanden
    - gibt eine `Message` zurück
-5. Fehler, mit `max_retries=0` genau ein Request:
+5. Fehler:
+   - Bleibt ein vorübergehender Fehler bestehen, gibt es genau `1 + API_MAX_RETRIES` Requests. Bei 401 und 400 genau 1 Request. Ein 429 mit folgendem 200 liefert eine `Message`; `retry-after-ms` wird beachtet (Spezifikation Robustheit, Abschnitt 3).
+   - Die Fehlerklassen:
    - 401 → `AuthenticationError`
    - 429 → `RateLimitError`
    - 529 → `OverloadedError`
@@ -125,3 +127,5 @@ Im Projektordner steht `ANTHROPIC_API_KEY=` ohne Wert, mit einem Kommentar. Durc
 3. Die Meldung des `ValueError` bei `stream` enthält das Wort `stream`.
 4. Im e2e-Test darf die Ausgabe von pytest bei `ClaudeFatalError` die verkettete Ausnahme mit Statuscode und Fehlertyp zeigen. Den Key enthält sie laut Adapter, Abschnitt 8, nie.
 5. **Auth-Header (Befund des developer, vom Hauptagent im SDK-Code bestätigt, 2026-12-06):** SDK 2.17.0 sendet `api_key` als `Authorization: Bearer …` (`_client.py`, `_api_key_auth`), nicht als `x-api-key`. Damit die Garantie aus 6.4 und 10.2 gilt, liefert die Fabrik die private Unterklasse `_XApiKeyAnthropic`. Sie überschreibt `auth_headers` und gibt nur `{"x-api-key": key}` zurück. `x-api-key` ist der dokumentierte Header der Messages API. Erst der Live-Test zeigt, ob die API ihn annimmt.
+
+**Hinweis:** Baustein 8 (`docs/SPEC-ROBUSTHEIT.md`, Abschnitt 3) ändert Abschnitt 4 und die Garantien 6.3 und 6.5 (Wiederholungen durch das SDK, `API_MAX_RETRIES`).

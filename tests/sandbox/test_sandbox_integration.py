@@ -117,7 +117,9 @@ def test_run_with_x11_environment_and_file_goal_reaches_erfolg(tmp_path: Path) -
         ("xdotool", "type", "--delay", "20", "--", "Hallo BDS421"),
         ("xdotool", "key", "--", "ctrl+s"),
     ]
-    assert sleep.calls == [0.5]
+    # Wait schläft genau einmal 0.5 s; die übrigen Sleeps sind das Warten nach Aktionen
+    # (SPEC-ROBUSTHEIT.md, Abschnitt 2: Defaults 0.3 und 0.25).
+    assert sleep.calls.count(0.5) == 1
     assert all(call.timeout == 4.0 for call in runner.calls)
     assert target.read_text(encoding="utf-8") == "Hallo BDS421"
 

@@ -110,3 +110,53 @@ class RecordingSleep:
 
     def __call__(self, seconds: float) -> None:
         self.calls.append(seconds)
+
+
+@dataclass
+class FakeClock:
+    """Fake-Uhr für das Warten nach Aktionen (docs/SPEC-ROBUSTHEIT.md, Abschnitt 2).
+
+    Die Zeit läuft nur durch `sleep` weiter. `sleep` und `monotonic` werden als Callables an
+    `X11Environment` übergeben. Jeder Sleep landet in `sleeps` und, falls gesetzt, in `events`.
+    Nach `max_sleeps` Aufrufen bricht `sleep` mit `AssertionError` ab, damit eine Endlosschleife
+    den Test scheitern lässt statt ihn hängen zu lassen.
+    """
+
+    now: float = 0.0
+    sleeps: list[float] = field(default_factory=list)
+    events: list[tuple[str, object]] | None = None
+    max_sleeps: int = 10_000
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        if self.events is not None:
+            self.events.append(("sleep", seconds))
+        if len(self.sleeps) > self.max_sleeps:
+            raise AssertionError("zu viele Sleeps: Warten endet nicht")
+        self.now += seconds
+
+    def monotonic(self) -> float:
+        return self.now
+
+
+@dataclass
+class ScreenSequence:
+    """Screenshot-Quelle für `FakeCommandRunner`: liefert `images` der Reihe nach, zyklisch.
+
+    Zählt die Screenshots, protokolliert sie in `events` (falls gesetzt) und bricht nach
+    `max_shots` mit `AssertionError` ab (Schutz gegen Endlosschleifen).
+    """
+
+    images: Sequence[bytes]
+    events: list[tuple[str, object]] | None = None
+    max_shots: int = 10_000
+    shots: int = 0
+
+    def __call__(self, _commands_done: int) -> bytes:
+        index = self.shots
+        self.shots += 1
+        if self.events is not None:
+            self.events.append(("screenshot", index))
+        if self.shots > self.max_shots:
+            raise AssertionError("zu viele Screenshots: Warten endet nicht")
+        return self.images[index % len(self.images)]

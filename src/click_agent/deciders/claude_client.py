@@ -18,6 +18,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from click_agent.deciders.claude import ClaudeConfig
 
 API_BASE_URL: Final = "https://api.anthropic.com"
+# Das SDK wiederholt bei 408/409/429/5xx/529 und Verbindungsfehlern (Spezifikation Robustheit, 3).
+API_MAX_RETRIES: Final = 3
 
 # Sichtbare ASCII-Zeichen 0x21-0x7E, mindestens eins (Spezifikation 10.1).
 _KEY_PATTERN: Final = re.compile(r"[!-~]+")
@@ -69,7 +71,7 @@ def build_anthropic(
     return _XApiKeyAnthropic(
         api_key=key,
         base_url=API_BASE_URL,
-        max_retries=0,
+        max_retries=API_MAX_RETRIES,
         timeout=config.timeout_seconds,
         open_telemetry=False,
         http_client=http_client,

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import json
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from png_tools import PNG_SIGNATURE, header_of, solid_png
 from pydantic import SecretStr
 
 from click_agent.core.protocols import DecisionError, Usage
+from click_agent.deciders import claude_client
 from click_agent.deciders.claude import ClaudeConfig, ClaudeDecider, ClaudeFatalError
 from click_agent.deciders.claude_client import (
     AnthropicMessagesClient,
@@ -122,14 +124,18 @@ def test_request_carries_scaled_png_and_key_over_the_wire() -> None:
     assert base64.b64encode(raw).decode() not in request.content.decode()
 
 
-def test_rate_limit_over_the_wire_is_decision_error_without_usage() -> None:
+def test_rate_limit_over_the_wire_is_decision_error_without_usage(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(time, "sleep", lambda _seconds: None)  # SDK-Retries ohne echtes Warten
     decider, recorder = _decider(_status(429, "rate_limit_error"))
     screen = big_screen()
     ctx = context(obs=observation(screen, image=solid_png(screen.width, screen.height)))
     with pytest.raises(DecisionError) as info:
         decider.decide(ctx)
     assert info.value.usage is None
-    assert len(recorder.requests) == 1
+    # SPEC-ROBUSTHEIT.md 1.0, Abschnitt 3: das SDK wiederholt, danach kommt der Fehler an.
+    assert len(recorder.requests) == 1 + claude_client.API_MAX_RETRIES
 
 
 def test_authentication_error_over_the_wire_is_fatal_and_hides_key() -> None:
