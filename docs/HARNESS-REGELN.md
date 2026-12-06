@@ -75,6 +75,7 @@ Begründungstexte nennen das Ziel, z. B. D1: „Code schreibt der `developer` (T
 - Der Log-Eintrag enthält mindestens die Schlüssel `time`, `rule`, `action`, `agent_type`, `tool_name`, `target`.
 
 ### Bekannte Grenzen
+- **M1 (2026-12-06):** `uv run` erkennt Optionen nur am `-`-Präfix; eine Option mit getrenntem Wert (`uv run --with pkg mutmut print-time-estimates`) wird nicht erkannt (allow). Optionen vor dem mutmut-Unterbefehl (`mutmut --opt print-time-estimates`) zählen als Unterbefehl (allow). Bewusst hingenommen: Die Regel schützt vor Versehen, nicht vor Absicht; Folgeschaden ist behebbar (`mutants/` löschen).
 - Git-Aliase (`git ci`, `git -c alias.x=…`) werden nicht aufgelöst.
 - Absichtliche Verschleierung (`g""it`, `git\ commit`, Variablen wie `$g commit`) wird nicht erkannt. Dagegen stehen pre-commit und CI.
 - Nach Runde 2 (Commit 8357696, Gegenprobe des `verifier`) noch offen, Kandidaten für eine spätere Runde:

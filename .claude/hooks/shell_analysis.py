@@ -53,6 +53,8 @@ _POWERSHELL_PARAMETERS_WITH_VALUE = (
     "settingsfile",
     "custompipename",
 )
+_PYTHONS = frozenset({"python", "python3", "py"})
+_PYTHON_OPTIONS_WITH_VALUE = frozenset({"-X", "-W", "-c"})
 _CMD_SPECIAL = frozenset(" \t;&|()<>\n")
 _XARGS_OPTIONS_WITH_VALUE = frozenset({"-n", "-I", "-L", "-P", "-s", "-d", "-E", "-a"})
 
@@ -68,9 +70,10 @@ class GitCall:
 
 @dataclass
 class Scan:
-    """Ergebnis: alle git-Aufrufe und ob irgendwo im Befehl `SKIP` gesetzt wird."""
+    """Ergebnis: git-Aufrufe, mutmut-Unterbefehle und ob irgendwo im Befehl `SKIP` gesetzt wird."""
 
     calls: list[GitCall] = field(default_factory=list)
+    mutmut_subcommands: list[str] = field(default_factory=list)
     skip_is_set: bool = False
 
 
@@ -136,6 +139,9 @@ def _scan_segment(segment: Segment, source: Segment | None, *, depth: int, scan:
         return
     name = _executable_name(words[index])
     arguments = words[index + 1 :]
+    subcommand = _mutmut_subcommand(name, arguments)
+    if subcommand is not None:
+        scan.mutmut_subcommands.append(subcommand)
     if name == "git":
         scan.calls.append(_parse_git_call(words[index:]))
     elif name == "set":  # cmd: `set SKIP=...`
@@ -154,6 +160,35 @@ def _scan_segment(segment: Segment, source: Segment | None, *, depth: int, scan:
     elif name == "xargs":
         rest = _after_xargs_options(arguments)
         _scan_segment(Segment(words=list(rest)), None, depth=depth, scan=scan)
+
+
+def _mutmut_subcommand(name: str, arguments: Sequence[str]) -> str | None:
+    """Erster Unterbefehl, wenn der Befehl mutmut aufruft (direkt, `uv run`, `python -m`)."""
+    if name == "uv":
+        if "run" not in arguments:
+            return None
+        rest = arguments[arguments.index("run") + 1 :]
+        position = next((i for i, word in enumerate(rest) if not word.startswith("-")), None)
+        if position is None:
+            return None
+        return _mutmut_subcommand(_executable_name(rest[position]), rest[position + 1 :])
+    if name in _PYTHONS:
+        position = 0
+        while position < len(arguments) and arguments[position] != "-m":
+            if not arguments[position].startswith("-"):
+                return None  # Skript statt Modul
+            position += 2 if arguments[position] in _PYTHON_OPTIONS_WITH_VALUE else 1
+        module = arguments[position + 1 : position + 2]
+        if not module or _executable_name(module[0]) != "mutmut":
+            return None
+        return _first_argument(arguments[position + 2 :])
+    if name == "mutmut":
+        return _first_argument(arguments)
+    return None
+
+
+def _first_argument(arguments: Sequence[str]) -> str | None:
+    return arguments[0] if arguments else None
 
 
 def _join_with_documents(arguments: Sequence[str], segment: Segment) -> str:

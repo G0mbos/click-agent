@@ -31,6 +31,7 @@ RULE_G1 = "G1"  # kein Commit/Push auf main, kein Push nach main
 RULE_G2 = "G2"  # Hooks nicht umgehen
 RULE_G3 = "G3"  # kein Force-Push, reset --hard, clean -f
 RULE_G4 = "G4"  # Befehl nicht prüfbar (kodiert, zu tief verschachtelt, Pipe in Shell, Quotes)
+RULE_M1 = "M1"  # mutmut print-time-estimates (zerstört die Test-Zuordnung in mutmut 3.10.0)
 RULE_T1 = "T1"  # developer ändert keine Tests
 RULE_D1 = "D1"  # Hauptagent schreibt keinen Code
 RULE_D2 = "D2"  # Code nur durch die zuständigen Subagents
@@ -265,6 +266,14 @@ def _check_git_call(call: GitCall, *, skip_is_set: bool, branch: str | None) -> 
     return None
 
 
+MUTMUT_FORBIDDEN_SUBCOMMAND = "print-time-estimates"
+_M1_REASON = (
+    "mutmut print-time-estimates ist gesperrt (M1): In mutmut 3.10.0 leert der Befehl die "
+    "Zuordnung Test -> Funktion in mutants/mutmut-stats.json, danach gilt jeder Mutant als "
+    "'no tests'. Falls schon passiert: Ordner mutants/ löschen und mutmut run neu starten."
+)
+
+
 def _unverifiable(reason: str) -> Decision:
     return _deny(
         RULE_G4,
@@ -278,6 +287,8 @@ def _decide_shell(command: str, dialect: Dialect, *, current_branch: str | None)
         scan = scan_command(command, dialect)
     except UnverifiableCommandError as error:
         return _unverifiable(str(error))
+    if MUTMUT_FORBIDDEN_SUBCOMMAND in scan.mutmut_subcommands:
+        return _deny(RULE_M1, _M1_REASON)
     for call in scan.calls:
         decision = _check_git_call(call, skip_is_set=scan.skip_is_set, branch=current_branch)
         if decision is not None:
