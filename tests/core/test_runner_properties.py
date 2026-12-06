@@ -7,7 +7,7 @@ Antworten, Fingerprints, Bildschirmgrößen und Zielprüfungen gelten die Garant
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
 from fakes import (
@@ -43,6 +43,7 @@ from click_agent.core.protocols import (
     ExecutionError,
     Recorder,
     StepOutcome,
+    Usage,
 )
 from click_agent.core.runner import EndCause, RunConfig, RunnerDeps, RunResult, run
 from click_agent.core.state_machine import TERMINAL_STATES, RunEvent, RunState
@@ -416,3 +417,91 @@ def test_recorder_failure_keeps_one_record_per_decide(sc: Scenario, fail_at: int
     elif expected and key == (RunState.EXECUTE, RunEvent.EXECUTED):
         expected[-1] = (expected[-1][0], expected[-1][1], StepOutcome.EXECUTED)
     assert simple == expected
+
+
+# --- Version 3.3, Punkte 17 und 18 ---------------------------------------------------------------
+
+# Punkt 17: Ereignisse aus DECIDE, die auf einen decide-Aufruf folgen. Nur sie tragen `usage`.
+USAGE_EVENTS: frozenset[RunEvent] = frozenset(
+    {
+        RunEvent.DECIDED,
+        RunEvent.CLAIM_SUCCESS,
+        RunEvent.CLAIM_FAILURE,
+        RunEvent.REQUEST_INPUT,
+        RunEvent.FAULT,
+        RunEvent.TOO_MANY_FAULTS,
+        RunEvent.BUDGET_EXHAUSTED,
+    }
+)
+
+
+def with_bare_decision_errors(sc: Scenario, positions: set[int]) -> Scenario:
+    """Ersetzt Skript-Einträge an `positions` durch `DecisionError` ohne `usage`."""
+    script: list[ScriptItem] = [
+        Raise(DecisionError("ohne Nutzung")) if i in positions else item
+        for i, item in enumerate(sc.script)
+    ]
+    return replace(sc, script=script)
+
+
+@PROPERTY_SETTINGS
+@given(scenarios, st.sets(st.integers(min_value=0, max_value=39), max_size=10))
+def test_recorded_usages_add_up_to_the_result_and_none_is_recorded_twice(
+    base: Scenario, bare_positions: set[int]
+) -> None:
+    sc = with_bare_decision_errors(base, bare_positions)
+    h, result, _ = run_scenario(sc)
+    events = h.recorder.events
+
+    # Erwartung pro decide-Aufruf: Decision → ihre Usage; DecisionError → seine Usage oder None;
+    # Absturz in decide → kein Ereignis aus DECIDE mit Usage (CRASH trägt keine).
+    expected: list[Usage | None] = []
+    for index in range(h.decider.calls):
+        item = sc.script[index] if index < len(sc.script) else h.decider.default
+        if isinstance(item, Raise):
+            if isinstance(item.error, DecisionError):
+                expected.append(item.error.usage)
+        else:
+            expected.append(item.usage)
+
+    after_decide = [
+        e for e in events if e.from_state == RunState.DECIDE and e.event in USAGE_EVENTS
+    ]
+    assert [e.usage for e in after_decide] == expected
+    for e in events:
+        if not (e.from_state == RunState.DECIDE and e.event in USAGE_EVENTS):
+            assert e.usage is None, (e.from_state, e.event, e.usage)
+
+    recorded = [e.usage for e in events if e.usage is not None]
+    assert sum(u.input_tokens for u in recorded) == result.usage.input_tokens
+    assert sum(u.output_tokens for u in recorded) == result.usage.output_tokens
+    assert sum((u.cost_usd for u in recorded), Decimal(0)) == result.usage.cost_usd
+
+
+@PROPERTY_SETTINGS
+@given(scenarios)
+def test_human_always_receives_the_reason_of_the_policy(sc: Scenario) -> None:
+    h, _, _ = run_scenario(sc)
+    for call in h.human.calls:
+        verdict = check(sc.task, call.action, sc.config.policy)
+        assert isinstance(verdict, Confirm), (call.action, verdict)
+        assert call.reason == verdict.reason
+
+
+@PROPERTY_SETTINGS
+@given(scenarios)
+def test_events_from_observe_carry_no_action_and_from_verify_the_executed_one(
+    sc: Scenario,
+) -> None:
+    # Punkt 19: OBSERVE → `action=None`; VERIFIED, LOOP_DETECTED, SCREEN_MISMATCH und
+    # BUDGET_EXHAUSTED aus VERIFY → die gerade ausgeführte Aktion.
+    h, _, _ = run_scenario(sc)
+    executed: Action | None = None
+    for e in h.recorder.events:
+        if e.event == RunEvent.EXECUTED:
+            executed = e.action
+        if e.from_state == RunState.OBSERVE:
+            assert e.action is None, (e.event, e.action)
+        if e.from_state == RunState.VERIFY and e.event != RunEvent.CRASH:
+            assert executed is not None
+            assert e.action == executed, (e.event, e.action, executed)

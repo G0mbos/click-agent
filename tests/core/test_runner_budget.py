@@ -531,3 +531,19 @@ def test_finish_failure_and_request_input_exactly_at_cost_limit_keep_their_outco
     result = h.run()
     check_result(h, result)
     assert [r.outcome for r in result.history] == [outcome]
+
+
+def test_waiting_for_human_adds_up_over_several_confirmations() -> None:
+    # Zwei Bestätigungen zu je 10 000 s: beide Wartezeiten zählen nicht, nicht nur die letzte.
+    h = harness(
+        [decision(click(5, 5)), decision(click(6, 6)), decision(finish_success())],
+        fingerprints=None,
+        seconds_per_decide=10.0,
+        confirm_answers=[True, True],
+        seconds_per_confirm=10_000.0,
+    )
+    result = h.run(confirm_task(), budget(max_seconds=100.0))
+    check_result(h, result)
+    assert len(h.human.calls) == 2
+    assert result.state == S.ERFOLG
+    assert result.steps == 3

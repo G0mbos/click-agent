@@ -272,10 +272,12 @@ class FakeGoalCheck:
         self.default = default
         self.calls = 0
         self.results: list[bool | None] = []
+        self.tasks: list[Task] = []  # die Aufgabe, die der Kern bei jedem Aufruf übergeben hat
 
     def check(self, task: Task) -> bool:
         index = self.calls
         self.calls += 1
+        self.tasks.append(task)
         answer = self.answers[index] if index < len(self.answers) else self.default
         if isinstance(answer, Exception):
             self.results.append(None)

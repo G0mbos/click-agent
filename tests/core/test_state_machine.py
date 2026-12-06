@@ -149,3 +149,12 @@ class TransitionMachine(RuleBasedStateMachine):
 
 
 TestTransitionMachine = TransitionMachine.TestCase
+
+
+def test_invalid_transition_message_names_state_and_event() -> None:
+    # Schlüsselwort statt Wortlaut: die Meldung nennt Zustand und Ereignis (Nutzer 2026-12-06).
+    with pytest.raises(InvalidTransition) as info:
+        transition(RunState.ERFOLG, RunEvent.START)
+    message = str(info.value)
+    assert RunState.ERFOLG.value in message
+    assert RunEvent.START.value in message
