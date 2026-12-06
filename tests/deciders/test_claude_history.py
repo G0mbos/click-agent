@@ -89,6 +89,34 @@ def test_failed_step_is_answered_with_error_detail_then_image(outcome: StepOutco
     assert images_in(blocks[1:]) == [FAKE_PNG]
 
 
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        StepOutcome.DENIED,
+        StepOutcome.REJECTED,
+        StepOutcome.EXECUTION_ERROR,
+        StepOutcome.DECISION_ERROR,
+    ],
+)
+def test_failed_step_with_empty_detail_has_no_dangling_separator(outcome: StepOutcome) -> None:
+    """Leeres `detail`: Fehler und Bild bleiben, aber kein leerer Anhang wie „…: “.
+
+    Der Wortlaut ist nicht vorgegeben. Geprüft wird nur, dass kein Textblock leer ist (die API
+    lehnt leere Textblöcke ab) und keiner mit einem Doppelpunkt ohne Inhalt endet.
+    """
+    decider, client, _ = make_decider([_click("toolu_A"), _click("toolu_B")])
+    first = decider.decide(context())
+    decider.decide(context([step(1, first.action, outcome, "")]))
+    result = tool_results(messages_of(client.requests[1])[-1])[0]
+    assert result["tool_use_id"] == "toolu_A"
+    assert result["is_error"] is True
+    blocks = result_blocks(result)
+    assert images_in(blocks) == [FAKE_PNG]
+    for block_text in texts_in(blocks):
+        assert block_text.strip() != ""
+        assert not block_text.rstrip().endswith(":")
+
+
 def test_goal_not_met_answers_finish_tool_without_toolset_name() -> None:
     decider, client, _ = make_decider(
         [

@@ -233,6 +233,25 @@ ERROR_CASES: list[tuple[str, dict[str, object]]] = [
     ("key", {"text": ["ctrl", "s"]}),
     ("wait", {"duration": "lang"}),
     ("wait", {}),
+    # Spezifikation 12.3: bool ist auch bei wait.duration keine Zahl
+    ("wait", {"duration": True}),
+    ("wait", {"duration": False}),
+    # Zahlen, die sich nicht als endliche float darstellen lassen: DecisionError, keine andere
+    # Ausnahme (z. B. OverflowError aus float(10**400)). inf und nan erreichen den Adapter, weil
+    # Pythons json `1e999` zu inf liest und `Message.model_validate` beides annimmt.
+    ("wait", {"duration": 10**400}),
+    ("wait", {"duration": float("inf")}),
+    ("wait", {"duration": float("nan")}),
+    ("left_click", {"coordinate": [10**400, 20]}),
+    ("left_click", {"coordinate": [10, -(10**400)]}),
+    ("left_click", {"coordinate": [float("inf"), 20]}),
+    ("left_click", {"coordinate": [10, float("nan")]}),
+    ("left_click", {"coordinate": [1e300, 20]}),
+    ("left_click_drag", {"start_coordinate": [10, 20], "coordinate": [10**400, 40]}),
+    (
+        "scroll",
+        {"coordinate": [float("-inf"), 20], "scroll_direction": "down", "scroll_amount": 3},
+    ),
     ("finish", {"status": "maybe", "reason": "x"}),
     ("finish", {"status": "success"}),
     ("finish", {"reason": "x"}),
