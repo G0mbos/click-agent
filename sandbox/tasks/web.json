@@ -1,0 +1,53 @@
+{
+  "task": {
+    "id": "web",
+    "goal": "Gib im Bestellformular den Namen Max Muster und die E-Mail max@example.com ein, wähle das Produkt Kaffee, setze die Menge auf 2, akzeptiere die AGB und sende die Bestellung ab.",
+    "screen": {
+      "width": 1280,
+      "height": 800
+    },
+    "allowed_kinds": [
+      "click",
+      "scroll",
+      "type_text",
+      "key",
+      "wait"
+    ],
+    "confirm_rules": [
+      {
+        "region": {
+          "x": 50,
+          "y": 580,
+          "width": 230,
+          "height": 75
+        }
+      },
+      {
+        "keys": [
+          "enter"
+        ]
+      }
+    ]
+  },
+  "goal": {
+    "path": "/out/bestellung.txt",
+    "contains": [
+      "name=Max Muster",
+      "email=max@example.com",
+      "produkt=Kaffee",
+      "menge=2",
+      "agb=ja"
+    ]
+  },
+  "launch": [
+    "firefox-esr",
+    "--kiosk",
+    "http://127.0.0.1:8000/"
+  ],
+  "startup_seconds": 10,
+  "budget": {
+    "max_steps": 25,
+    "max_cost_usd": "0.30",
+    "max_seconds": 240
+  }
+}

@@ -1,0 +1,112 @@
+"""Fakes und Hilfen für die Sandbox-Tests (docs/SPEC-SANDBOX.md, Abschnitte 3 und 4).
+
+- `FakeCommandRunner` erfüllt `CommandRunner` und zeichnet jeden Aufruf auf, ohne etwas zu starten.
+- Testbilder entstehen nur in Funktionen, nie auf Modulebene.
+
+Name `sandbox_fakes` statt `fakes`: Die Testverzeichnisse haben kein `__init__.py`, Modulnamen
+müssen deshalb im ganzen Testbaum eindeutig sein.
+"""
+
+from __future__ import annotations
+
+import io
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
+
+from PIL import Image
+from PIL.PngImagePlugin import PngInfo
+
+from click_agent.sandbox.commands import CommandError
+from click_agent.sandbox.x11 import SCREENSHOT_COMMAND
+
+type Argv = tuple[str, ...]
+
+
+def png(
+    width: int,
+    height: int,
+    color: tuple[int, int, int] = (40, 120, 200),
+    *,
+    compress_level: int = 6,
+    text: dict[str, str] | None = None,
+) -> bytes:
+    """Ein einfarbiges RGB-PNG; Kompression und Text-Metadaten lassen sich wählen."""
+    image = Image.new("RGB", (width, height), color)
+    info = PngInfo()
+    for key, value in (text or {}).items():
+        info.add_text(key, value)
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG", compress_level=compress_level, pnginfo=info)
+    return buffer.getvalue()
+
+
+def png_with_pixel(
+    width: int, height: int, xy: tuple[int, int], pixel: tuple[int, int, int]
+) -> bytes:
+    """Ein schwarzes RGB-PNG mit genau einem andersfarbigen Pixel."""
+    image = Image.new("RGB", (width, height), (0, 0, 0))
+    image.putpixel(xy, pixel)
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def changing_screen(actions_done: int) -> bytes:
+    """Standard-Bildschirm 64x40, dessen Farbe sich nach jedem ausgeführten Befehl ändert."""
+    return png(64, 40, ((actions_done * 37) % 256, 80, 160))
+
+
+@dataclass(frozen=True)
+class Call:
+    argv: Argv
+    timeout: float
+
+
+@dataclass
+class FakeCommandRunner:
+    """Liefert Screenshots für `SCREENSHOT_COMMAND`, alle anderen Befehle liefern `b""`.
+
+    - `screenshot(n)`: PNG-Bytes, `n` = Zahl der bisher ausgeführten Nicht-Screenshot-Befehle.
+    - `screenshot_error` bzw. `command_error`: wird beim Screenshot bzw. bei jedem anderen
+      Befehl geworfen.
+    - `on_command`: wird für jeden Nicht-Screenshot-Befehl aufgerufen (simuliert das Programm).
+    """
+
+    screenshot: Callable[[int], bytes] = changing_screen
+    screenshot_error: CommandError | None = None
+    command_error: CommandError | None = None
+    on_command: Callable[[Argv], None] | None = None
+    calls: list[Call] = field(default_factory=list)
+
+    @property
+    def commands(self) -> list[Argv]:
+        """Alle Aufrufe außer Screenshots, in Reihenfolge."""
+        return [c.argv for c in self.calls if c.argv != SCREENSHOT_COMMAND]
+
+    @property
+    def screenshot_calls(self) -> list[Call]:
+        return [c for c in self.calls if c.argv == SCREENSHOT_COMMAND]
+
+    def run(self, argv: Sequence[str], *, timeout: float) -> bytes:
+        argv_tuple = tuple(argv)
+        done = len(self.commands)
+        self.calls.append(Call(argv_tuple, timeout))
+        if argv_tuple == SCREENSHOT_COMMAND:
+            if self.screenshot_error is not None:
+                raise self.screenshot_error
+            return self.screenshot(done)
+        if self.on_command is not None:
+            self.on_command(argv_tuple)
+        if self.command_error is not None:
+            raise self.command_error
+        return b""
+
+
+@dataclass
+class RecordingSleep:
+    """Ersatz für `time.sleep`, der nur aufzeichnet."""
+
+    calls: list[float] = field(default_factory=list)
+
+    def __call__(self, seconds: float) -> None:
+        self.calls.append(seconds)

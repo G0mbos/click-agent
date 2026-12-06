@@ -15,6 +15,45 @@
 
 ---
 
+## 2026-12-06 – Planänderung: Demo-Video in etwa 4 Stunden
+**Problem:** Der Nutzer braucht noch heute ein Testvideo, in dem der Click Agent mit Claude ein Programm so bedient, wie es geplant ist. Mit dem bisherigen Prozess (eigene Spezifikation pro Baustein, getrennte Commits für Tests und Code, Mutation Testing) wäre das nicht zu schaffen.
+
+**Ansätze:**
+- voller Prozess wie bisher
+- schlank, aber Test-first
+- Prototyp ohne Tests
+
+**Entscheidungen des Nutzers:**
+- **Prozess:** Schlank, aber Test-first.
+  - Die Rollen und die Regel „Tests vor Code“ bleiben.
+  - Tests und Code kommen pro Baustein in einen gemeinsamen Commit.
+  - Statt eigener Spezifikationen gibt es kurze Abschnitte, gesammelt in `docs/SPEC-SANDBOX.md`.
+  - Docker wird nur über einen e2e-Rauchtest geprüft.
+  - **Kein Mutation Testing mehr.**
+  - Grund: Zeit, bei weiterhin professionellem Code.
+- **Programme:** eine Website (lokales Bestellformular in Firefox) und ein einfaches Desktop-Programm (Mousepad).
+- **Ort des Harness:** komplett im Container (Xvfb, xdotool, ffmpeg).
+  - Grund: Regel „nur Sandbox“. Der Host bleibt unberührt.
+- **Modell:** nur Haiku 5.5. Grund: Kosten.
+  - Budget pro Lauf: höchstens 0,30 $.
+  - Vor jedem bezahlten Lauf fragt der Hauptagent.
+
+---
+
+## 2026-12-06 – Echter Client: .env laden und Live-Test
+**Problem:** Der Adapter liest bewusst keinen Key. Für den ersten Live-Test braucht es einen echten Client und einen Weg, den API-Key aus `.env` zu laden.
+**Besprochene Ansätze:**
+- Laden der `.env`:
+  - pydantic-settings: geprüft, Key als `SecretStr`
+  - python-dotenv: einfach, aber ohne Prüfung
+  - nur die Umgebungsvariable: keine Abhängigkeit, aber unbequem
+- Form des Live-Tests:
+  - pytest-Test mit dem Marker `e2e`, nur manuell gestartet
+  - eigenes Skript mit Ausgabe
+  - beides
+**Gewählt:** pydantic-settings und ein manueller pytest-e2e-Test. Grund: Die Code-Regel verlangt, Daten von außen mit Pydantic zu prüfen. Durch `SecretStr` taucht der Key in keinem Log auf. Der e2e-Test läuft nie automatisch, er kostet also nur Geld, wenn man ihn bewusst startet. · **Verworfen:** python-dotenv (keine Prüfung), Skript bzw. beides (mehr Aufwand ohne Nutzen für die erste Prüfung).
+**Nächster Schritt:** Der `researcher` klärt die Details von pydantic-settings und SDK. Danach folgt die Spezifikation `docs/SPEC-CLAUDE-CLIENT.md`.
+
 ## 2026-12-06 – Pillow-ImageScaler umgesetzt
 - **Commits:**
   - `1ab30f2`: Doku, Spezifikation 1.1

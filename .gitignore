@@ -44,3 +44,6 @@ mutants/
 
 # Übergabeberichte pausierter Subagents (Zwischenstände, nicht versioniert)
 .claude/handoffs/
+
+# Ausgaben der Container-Sandbox
+out/

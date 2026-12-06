@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Bestellung</title>
+<style>
+  body { font-family: "DejaVu Sans", sans-serif; font-size: 26px; margin: 40px 60px; background: #fff; color: #111; }
+  h1 { font-size: 40px; }
+  label { display: block; margin-top: 18px; font-weight: bold; }
+  input[type=text], input[type=email], input[type=number], select { font-size: 26px; padding: 8px; width: 500px; border: 2px solid #333; }
+  .agb { display: flex; align-items: center; gap: 12px; }
+  .agb input { width: 32px; height: 32px; }
+  button { margin-top: 28px; font-size: 28px; padding: 12px 40px; background: #1a5fb4; color: #fff; border: 0; border-radius: 6px; }
+</style>
+</head>
+<body>
+<h1>Bestellung</h1>
+<form method="post" action="/bestellen">
+  <label for="name">Name</label>
+  <input type="text" id="name" name="name">
+  <label for="email">E-Mail</label>
+  <input type="email" id="email" name="email">
+  <label for="produkt">Produkt</label>
+  <select id="produkt" name="produkt">
+    <option>Tee</option>
+    <option>Kaffee</option>
+    <option>Kakao</option>
+  </select>
+  <label for="menge">Menge</label>
+  <input type="number" id="menge" name="menge" min="1" value="1">
+  <label class="agb"><input type="checkbox" name="agb" value="ja"> Ich akzeptiere die AGB</label>
+  <button type="submit">Bestellen</button>
+</form>
+</body>
+</html>

@@ -1,0 +1,178 @@
+"""Startbefehl `python -m click_agent run` (Spezifikation: docs/SPEC-SANDBOX.md, Abschnitt 8)."""
+
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+import time
+from collections.abc import Sequence
+from pathlib import Path
+
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from click_agent.core.budget import BudgetLimits
+from click_agent.core.protocols import RecordedEvent
+from click_agent.core.runner import RunConfig, RunnerDeps, RunResult, run
+from click_agent.core.state_machine import RunState
+from click_agent.deciders.claude import ClaudeConfig, ClaudeDecider
+from click_agent.deciders.claude_client import (
+    AnthropicMessagesClient,
+    ClaudeSettings,
+    build_anthropic,
+)
+from click_agent.deciders.image_scaler import PillowImageScaler
+from click_agent.domain.actions import TypeText
+from click_agent.domain.task import Task
+from click_agent.record.jsonl import JsonlRecorder
+from click_agent.sandbox.commands import SubprocessRunner
+from click_agent.sandbox.goal import FileGoalCheck
+from click_agent.sandbox.human import ConsoleHumanGate
+from click_agent.sandbox.x11 import X11Environment
+
+_MAX_TEXT = 60
+
+
+class GoalSpec(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    path: str
+    contains: tuple[str, ...] = Field(min_length=1)
+
+
+class TaskFile(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    task: Task
+    goal: GoalSpec
+    launch: tuple[str, ...] = Field(min_length=1)
+    startup_seconds: float = Field(default=5.0, gt=0, le=60)
+    budget: BudgetLimits = Field(default_factory=BudgetLimits)
+
+
+def load_task_file(path: Path) -> TaskFile:
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except (OSError, ValueError) as error:
+        raise ValueError(f"Aufgabendatei nicht lesbar: {path} ({type(error).__name__})") from error
+    try:
+        return TaskFile.model_validate_json(raw)
+    except ValidationError as error:
+        problems = "; ".join(
+            f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in error.errors()
+        )
+        raise ValueError(f"Aufgabendatei ungültig: {problems}") from error
+
+
+def _shorten(text: str) -> str:
+    return text if len(text) <= _MAX_TEXT else text[:_MAX_TEXT] + "…"
+
+
+def _describe(action: object) -> str:
+    kind = getattr(action, "kind", None)
+    name = str(kind.value) if kind is not None else "-"
+    if isinstance(action, TypeText):
+        return f"{name} {_shorten(action.text)!r}"
+    return name
+
+
+def format_summary(result: RunResult) -> str:
+    lines = [
+        f"Endzustand: {result.state.value}",
+        f"Ursache: {result.cause.value}",
+        f"Grund: {result.reason}",
+        f"Schritte: {result.steps}",
+        f"Tokens: {result.usage.input_tokens} Eingabe, {result.usage.output_tokens} Ausgabe",
+        f"Kosten: ${result.usage.cost_usd:.4f}",
+    ]
+    for record in result.history:
+        lines.append(
+            f"  Schritt {record.step}: {_describe(record.action)} -> "
+            f"{record.outcome.value} {record.detail}".rstrip()
+        )
+    return "\n".join(lines)
+
+
+class _MonotonicClock:
+    def now(self) -> float:
+        return time.monotonic()
+
+
+class _LiveRecorder:
+    """Schreibt jedes Ereignis als kurze Zeile auf stderr und gibt es an die JSONL-Datei weiter."""
+
+    def __init__(self, inner: JsonlRecorder) -> None:
+        self._inner = inner
+
+    def append(self, event: RecordedEvent) -> None:
+        action = _describe(event.action) if event.action is not None else event.event.value
+        print(
+            f"Schritt {event.step}: {action} → {event.to_state.value}", file=sys.stderr, flush=True
+        )
+        self._inner.append(event)
+
+
+def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="click_agent")
+    sub = parser.add_subparsers(dest="command", required=True)
+    run_parser = sub.add_parser("run", help="Eine Aufgabe ausführen")
+    run_parser.add_argument("task_file", type=Path)
+    run_parser.add_argument("--out", type=Path, required=True)
+    return parser.parse_args(argv)
+
+
+def _stop(process: subprocess.Popen[bytes]) -> None:
+    process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _parse(argv)
+    try:
+        settings = ClaudeSettings(_env_file=None)
+    except ValidationError:
+        print(
+            "Fehler: ANTHROPIC_API_KEY fehlt oder ist ungültig (Umgebungsvariable prüfen).",
+            file=sys.stderr,
+        )
+        return 2
+    try:
+        taskfile = load_task_file(args.task_file)
+    except ValueError as error:
+        print(f"Fehler: {error}", file=sys.stderr)
+        return 2
+    return _run_task(args.out, settings, taskfile)  # pragma: no cover
+
+
+# Nicht testbar: startet ein Programm, nutzt Netzwerk und wartet; läuft nur im Container (e2e).
+def _run_task(  # pragma: no cover
+    out: Path, settings: ClaudeSettings, taskfile: TaskFile
+) -> int:
+    out.mkdir(parents=True, exist_ok=True)
+    config = ClaudeConfig(model="claude-haiku-5-5")
+    deps = RunnerDeps(
+        decider=ClaudeDecider(
+            config, AnthropicMessagesClient(build_anthropic(settings, config)), PillowImageScaler()
+        ),
+        environment=X11Environment(SubprocessRunner(), taskfile.task.screen),
+        human=ConsoleHumanGate(),
+        goal_check=FileGoalCheck(Path(taskfile.goal.path), taskfile.goal.contains),
+        recorder=_LiveRecorder(JsonlRecorder(out / "events.jsonl")),
+        clock=_MonotonicClock(),
+    )
+    try:
+        process = subprocess.Popen(list(taskfile.launch))  # noqa: S603  (ohne Shell)
+    except OSError as error:
+        print(f"Fehler: Programmstart fehlgeschlagen ({type(error).__name__})", file=sys.stderr)
+        return 2
+    try:
+        time.sleep(taskfile.startup_seconds)
+        result = run(taskfile.task, deps, RunConfig(budget=taskfile.budget))
+    finally:
+        _stop(process)
+    print(format_summary(result))
+    return 0 if result.state is RunState.ERFOLG else 1
