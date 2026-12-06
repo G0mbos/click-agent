@@ -15,6 +15,18 @@
 
 ---
 
+## 2026-12-06 – Ursache „no tests“ bei mutmut gefunden
+**Problem:** mutmut zeigte „<no tests>“ für Funktionen hinter Pydantic-Validatoren und `record/memory.py`.
+**Ursache (researcher, am Code von mutmut 3.10.0 belegt, vom Hauptagenten nachgeprüft):** Ein Fehler in mutmut: `mutmut print-time-estimates` leert die Zuordnung Test → Funktion in `mutants/mutmut-stats.json` (`_cleanup_stale_stats`, `__main__.py:442`/`886`, weil `current_function_hashes` nur bei `mutmut run` gefüllt wird). Pydantic, `.pth`-Datei, Windows und Hypothesis sind nicht die Ursache. Der Probelauf selbst hatte Tests.
+**Exit 35 („suspicious“):** Absturz außerhalb der Tests. Wahrscheinlich bauen vier Testmodule schon beim Import ein `Task`, und der Mutant lässt das scheitern (fachlich getötet).
+**Abhilfe-Optionen:** `mutants/` löschen und neu laufen lassen; `print-time-estimates` meiden (Doku, ggf. `guard.py`); Tasks in Tests von Modulebene in Fixtures verschieben (test-writer); Test auf den Text der Fehlermeldung.
+**Gewählt (Nutzer):** alle Empfehlungen: Doku + Sperre in `guard.py` (Test-first), Tasks in Fixtures (test-writer), Test auf den Meldungstext, voller Lauf erst nach den Umbauten. Sonderfälle der Sperre M1 (Optionen, Interpreter-Namen, `&`, Groß-/Kleinschreibung, `show print-time-estimates` erlaubt) nach Empfehlung des test-writer übernommen.
+
+## 2026-12-06 – mutmut-Probelauf auf `domain/task.py`
+**Ergebnis:** Lauf funktioniert nativ (34 s, 3 Mutanten in `_only_executable`): 0 getötet, 2 überlebt (Text der Fehlermeldung wird nicht geprüft), 1 „suspicious“ (`in` → `not in`, Abbruch außerhalb eines Tests). Projekt gesamt 678 Mutanten, grob geschätzt 18 min mit 4 Prozessen.
+**Problem:** mutmut ordnet Funktionen, die nur über Pydantic-Validatoren oder beim Import laufen (`task._only_executable`, `actions.normalize_chord`/`normalize_key`, `record.memory`), keine Tests zu („no tests“). Ein voller Lauf würde diese Mutanten nicht prüfen und die Testqualität falsch darstellen.
+**Gewählt (Nutzer):** Ursache jetzt klären (`researcher`), danach voller Lauf. **Nebenbei:** Ein Testlauf des `verifier` zeigte 10059 s statt ca. 45 s; Ursache: Unterbrechung des Rechners während des Laufs (vom Nutzer bestätigt), kein hängender Test.
+
 ## 2026-12-06 – Mutation Testing unter Windows
 **Problem:** mutmut 3.10 brach ab; der `verifier` vermutete fehlendes `os.fork`.
 **Recherche (`researcher`):** Seit mutmut 3.9.0 (2026-11-28, PR #640) läuft mutmut nativ unter Windows mit `spawn` (langsamer, nur Wanduhr-Timeout). Der echte Abbruch: mutmut führt die Tests in einer Kopie (`mutants/`) aus, in der `.claude/hooks` fehlt, also scheitert `tests/hooks/test_guard.py`. Alternativen: WSL, Docker, Linux-Job in GitHub Actions (Free: 12 USD/Monat Guthaben für private Repos), cosmic-ray (gepflegt, aufwendiger), mutatest (verwaist seit 2022).

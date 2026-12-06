@@ -28,6 +28,8 @@ Tests, die nach dem Code entstehen, prüfen oft nur, was der Code ohnehin tut. D
 
 **Mutation Testing unter Windows (Entscheidung 2026-12-06):** mutmut läuft seit 3.9 nativ unter Windows (Prozess pro Mutant per `spawn`, langsamer als `fork`). Konfiguration in `pyproject.toml` (`[tool.mutmut]`): mutiert wird nur `src/click_agent/{domain,core,record}`, getestet nur mit `tests/{core,domain,record}`, Coverage pro Mutant aus. Befehle: `uv run mutmut run --max-children 4` (ganz) bzw. `uv run mutmut run "click_agent.domain.task*"` (ein Modul); `uv run mutmut results`, `uv run mutmut show <name>`. Überlebende Mutanten: echte Lücke → `test-writer`; äquivalent → `# pragma: no mutate` mit Grund; unwichtig (Texte) → `do_not_mutate_patterns`. Ist es lokal zu langsam: manuell gestarteter Linux-Job in GitHub Actions (`workflow_dispatch`). Quelle: [RECHERCHE im PROTOKOLL 2026-12-06](PROTOKOLL.md).
 
+**Achtung (2026-12-06):** `mutmut print-time-estimates` nicht benutzen: In mutmut 3.10.0 leert der Befehl die Zuordnung Test → Funktion in `mutants/mutmut-stats.json`, danach zählt jeder Mutant als „no tests“ (erzwungen: Regel M1 in `guard.py`). Ist es passiert: `mutants/` löschen und `mutmut run` neu starten. Tests bauen Domänenobjekte nicht auf Modulebene, sondern in Fixtures bzw. Funktionen; sonst scheitert ein Mutant schon beim Laden der Tests und mutmut meldet ihn als „suspicious“ (Exit 35) statt als getötet.
+
 Nicht vorgesehen (mit Grund): visuelle Regressionstests der eigenen Oberfläche (es gibt keine), Lasttests (ein Agent pro Sandbox).
 
 ## Keine Typfehler (Vorgabe des Nutzers, 2026-12-03)
