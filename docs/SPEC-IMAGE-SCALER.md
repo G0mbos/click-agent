@@ -1,6 +1,6 @@
 # Spezifikation: Pillow-ImageScaler (Meilenstein 1, Baustein 4)
 
-**Stand:** 2026-12-06 · **Status:** Version 1.1 (Klarstellungen aus den Tests, Abschnitt 7), 1.0 nach Entscheidungen des Nutzers vom 2026-12-06
+**Stand:** 2026-12-06 · **Status:** Version 1.2 (Prüfung der Chunk-Längen, Abschnitt 7.7); 1.1 (Klarstellungen aus den Tests, Abschnitt 7); 1.0 nach Entscheidungen des Nutzers vom 2026-12-06
 **Grundlage:** [SPEC-CLAUDE-ADAPTER.md](SPEC-CLAUDE-ADAPTER.md) (Protocol `ImageScaler`, Abschnitt 11), [SPEC-GEOMETRIE.md](SPEC-GEOMETRIE.md) (`ImageSize`, `fit_image`), Recherche vom 2026-12-06 und Entscheidungen in [PROTOKOLL.md](PROTOKOLL.md)
 
 ## 1. Ziel
@@ -85,6 +85,14 @@ Ort: `tests/deciders/test_image_scaler*.py`. Keine Golden-Bytes, die zwischen Pl
 4. **Ursache:** Jeder `ImageScaleError` aus einer kaputten Eingabe trägt die Pillow-Ausnahme als `__cause__`, auch bei leeren Bytes. Ausnahme ist nur die eigene Pixelgrenze, denn sie greift ohne Pillow-Fehler.
 5. **Meldung bei der Pixelgrenze:** Beide Maße stehen als Zahlen darin, das Format (`×` oder `x`) ist frei.
 6. **Laufzeit:** Für alle Scaler-Tests zusammen sind bis etwa 15 s in Ordnung.
+7. **Chunk-Längen (1.2, aus der Umsetzung):**
+   - Reicht die Längenangabe eines Chunks über das Dateiende hinaus, ist das ein kaputter Chunk und führt zu `ImageScaleError` mit `__cause__`.
+   - Pillow liest in diesem Fall einfach bis zum Ende und würde das Bild annehmen. Deshalb läuft der Scaler selbst über die Chunk-Köpfe. Er prüft dabei nur die Länge, nicht die CRC (siehe 7.1).
+   - Ein fehlendes oder verkürztes Ende nach dem letzten vollständigen Chunk bleibt erlaubt (siehe 7.2).
+   - Die Maße liest der Scaler weiterhin nicht selbst (siehe 7.3).
+8. **Warnungen:**
+   - Pillow warnt schon in `Image.open`, also vor der eigenen Grenze. Der Scaler unterdrückt Warnungen deshalb nur lokal mit `warnings.catch_warnings()` um `Image.open`.
+   - Das ist in Python 3.12 nicht streng threadsicher, weil der globale Zustand kurz verändert wird. Für einen Agenten mit einem Thread pro Lauf ist das unkritisch.
 
 ## 8. Danach
 Echter Client (`anthropic.Anthropic`, `max_retries=0`, `timeout=90`, Key nur aus der Umgebung des Aufrufers bzw. `.env`), danach der erste Live-Test mit Haiku 5.5 (Spezifikation Adapter, Abschnitt 11).
