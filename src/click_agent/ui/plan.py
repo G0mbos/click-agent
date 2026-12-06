@@ -19,7 +19,7 @@ from pydantic import (
     field_validator,
 )
 
-from click_agent.cli import TaskFile, load_task_file
+from click_agent.cli import ClipboardGoal, FileGoal, TaskFile, load_task_file
 from click_agent.core.budget import BudgetLimits
 from click_agent.domain.task import Task
 
@@ -56,8 +56,7 @@ class RunPlan(BaseModel):
     budget: BudgetLimits
     launch: tuple[str, ...]
     startup_seconds: float
-    goal_file: Path | None
-    goal_contains: tuple[str, ...]  # Pflichtteile der Zieldatei (leer ohne `goal_file`)
+    goal: FileGoal | ClipboardGoal | None  # None: Freitext, ungeprüft
     verified: bool
 
 
@@ -84,8 +83,7 @@ def build_run_plan(template: TaskFile, template_name: str, request: StartRequest
         budget=budget,
         launch=template.launch,
         startup_seconds=template.startup_seconds,
-        goal_file=Path(template.goal.path) if verified else None,
-        goal_contains=template.goal.contains if verified else (),
+        goal=template.goal if verified else None,
         verified=verified,
     )
 
@@ -102,6 +100,7 @@ def load_templates(directory: Path) -> dict[str, TaskFile]:
     templates: dict[str, TaskFile] = {}
     for path in sorted(directory.glob("*.json")):
         template = load_task_file(path)
-        _check_goal_path(path.stem, template.goal.path)
+        if isinstance(template.goal, FileGoal):
+            _check_goal_path(path.stem, template.goal.path)
         templates[path.stem] = template
     return templates

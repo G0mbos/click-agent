@@ -15,6 +15,35 @@
 
 ---
 
+## 2026-12-07 – Genau zwei Zielprogramme: Web und Taschenrechner
+**Problem:** Der Nutzer will den Agenten auf genau 2 Zielprogramme begrenzen: eines im Web, eines als Taschenrechner. Bisher gab es das Web-Bestellformular und den Texteditor Mousepad.
+
+**Besprochene Ansätze:**
+- Taschenrechner statt Mousepad oder zusätzlich.
+- Freitext nur in den beiden Programmen oder nur feste Aufgaben.
+- Rechner: galculator oder gnome-calculator.
+
+**Gewählt (Nutzer):**
+- Der Taschenrechner **ersetzt** Mousepad.
+- **Freitext ist erlaubt, aber nur im gewählten der beiden Programme.**
+- Rechner: **galculator**. Er ist klein und braucht keine GNOME-Pakete im Image.
+
+**Verworfen:**
+- Taschenrechner zusätzlich: 3 Ziele bedeuten mehr Aufwand und höhere Messkosten.
+- Nur feste Aufgaben: Der Chat würde wegfallen.
+- gnome-calculator: Das Image würde groß und der Start langsam.
+
+**Prüfung (Nutzer: „beides“, Aufgabe 127 × 48 − 1234 = 4862, nur das Ergebnis zählt):**
+- Anthropics Quickstart hat keinen objektiven Prüfer. Dort meldet das Modell selbst den Erfolg, und der Mensch beurteilt das Ergebnis.
+- Wir übernehmen die Meldung des Modells und prüfen **zusätzlich** objektiv. Der Unterschied zwischen beidem wird ein Messwert.
+- Weg: **Zwischenablage** (Strg+C in galculator, dann `xclip`). Beides im Container getestet.
+- Verworfen: die Einstellungsdatei von galculator. Sie entsteht erst beim Beenden, unser Laufkern prüft aber schon während des Laufs.
+- Spezifikation: `docs/SPEC-RECHNER.md`. Der Chat wird zu Baustein 10.
+- Umsetzung (Spezifikation 1.1): Der test-writer hat einen Widerspruch gefunden. Das Muster für `window_class` erlaubte einen führenden `-`, damit wäre eine Option für xdotool eingeschleust worden. Korrigiert.
+- Ergebnis: 3465 Tests grün, Coverage 97 %. Das Image enthält galculator und xclip, Mousepad ist entfernt. Der Smoke-Test lief ohne API-Kosten.
+- Der Build-Befehl (Kontext ist das Repo) steht jetzt in `docs/SPEC-SANDBOX.md`.
+- Flaky Test gefunden: Der Leck-Test für den API-Key schlug Alarm, weil Hypothesis zufällig `anthropi` erzeugt hatte. Das steht aber schon im Feldnamen `anthropic_api_key`. Fix: Ein Stück zählt nur als Leck, wenn es nicht auch in der Fehlermeldung eines neutralen Keys steht. Die Prüfung ist dadurch nicht lockerer, und das Gegenbeispiel ist als `@example` festgehalten.
+
 ## 2026-12-07 – Robustheit nach Anthropics Best Practices (Baustein 8)
 **Problem:** Gegenüber Anthropics Quickstart fehlten drei Dinge:
 - Nach Aktionen gab es keine Wartezeit. Der Screenshot für VERIFY konnte deshalb noch den alten Zustand zeigen.

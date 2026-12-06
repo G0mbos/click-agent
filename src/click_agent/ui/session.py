@@ -10,8 +10,10 @@ import queue
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
+from click_agent.cli import FileGoal
 from click_agent.core.protocols import Clock, HumanGate, RecordedEvent, Recorder, Usage
 from click_agent.core.runner import EndCause, RunResult
 from click_agent.core.state_machine import RunState
@@ -235,8 +237,8 @@ class RunSession:
 
     def _run(self, plan: RunPlan, hooks: RunnerHooks) -> None:
         try:
-            if plan.goal_file is not None:
-                plan.goal_file.unlink(missing_ok=True)  # kein altes Ergebnis darf zählen
+            if isinstance(plan.goal, FileGoal):
+                Path(plan.goal.path).unlink(missing_ok=True)  # kein altes Ergebnis darf zählen
             result = self._factory(plan, hooks)
         # Bewusst breit: Jede Ausnahme beendet den Lauf mit crash; die Meldung nennt nur den
         # Typnamen (kein Inhalt, der einen Schlüssel enthalten könnte).

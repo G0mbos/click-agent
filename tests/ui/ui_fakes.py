@@ -28,6 +28,14 @@ WAIT = 5.0  # Sekunden, längste Wartezeit eines Tests auf ein Ereignis
 
 EDITOR_GOAL = "Schreibe den Text Hallo BDS421 und speichere die Datei als /out/notiz.txt."
 WEB_GOAL = "Fülle das Bestellformular aus und sende es ab."
+RECHNER_GOAL = "Berechne im Taschenrechner 127 * 48 - 1234."
+
+
+def clipboard_goal_data(
+    window_class: str = "galculator", equals: str = "4862"
+) -> dict[str, object]:
+    """Zwischenablage-Ziel wie in docs/SPEC-RECHNER.md, Abschnitt 2."""
+    return {"kind": "clipboard", "window_class": window_class, "equals": equals}
 
 
 # --- Vorlagen ------------------------------------------------------------------------------------
@@ -41,7 +49,9 @@ def template_data(
     max_steps: int = 25,
     max_seconds: float = 240,
     title: str | None = "Mousepad",
+    goal_spec: dict[str, object] | None = None,
 ) -> dict[str, object]:
+    """`goal_spec` ersetzt das Ziel ganz (z. B. `clipboard_goal_data()`); sonst Datei-Ziel."""
     data: dict[str, object] = {
         "task": {
             "id": task_id,
@@ -50,7 +60,9 @@ def template_data(
             "allowed_kinds": ["click", "scroll", "type_text", "key", "wait"],
             "confirm_rules": [{"keys": ["enter"]}],
         },
-        "goal": {"path": goal_path, "contains": ["Hallo BDS421"]},
+        "goal": goal_spec
+        if goal_spec is not None
+        else {"path": goal_path, "contains": ["Hallo BDS421"]},
         "launch": ["mousepad", "--disable-server"],
         "startup_seconds": 7,
         "budget": {"max_steps": max_steps, "max_cost_usd": "0.30", "max_seconds": max_seconds},
@@ -68,6 +80,7 @@ def template(
     max_steps: int = 25,
     max_seconds: float = 240,
     title: str | None = "Mousepad",
+    goal_spec: dict[str, object] | None = None,
 ) -> TaskFile:
     return TaskFile.model_validate(
         template_data(
@@ -77,8 +90,14 @@ def template(
             max_steps=max_steps,
             max_seconds=max_seconds,
             title=title,
+            goal_spec=goal_spec,
         )
     )
+
+
+def clipboard_template(goal: str = RECHNER_GOAL, task_id: str = "rechner") -> TaskFile:
+    """Vorlage mit Zwischenablage-Ziel (docs/SPEC-RECHNER.md, Abschnitte 2 und 4)."""
+    return template(task_id=task_id, goal=goal, title=None, goal_spec=clipboard_goal_data())
 
 
 def templates() -> dict[str, TaskFile]:

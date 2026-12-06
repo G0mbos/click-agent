@@ -1,5 +1,5 @@
 # Spezifikation: Demo-Oberfläche mit Live-Bildschirm (M1, Baustein 7)
-Version 1.1 · Stand 2026-12-06
+Version 1.2 · Stand 2026-12-07 (Vorlage `editor` durch `rechner` ersetzt, Baustein 9: `docs/SPEC-RECHNER.md`)
 **Grundlage:**
 - Entscheidungen des Nutzers vom 2026-12-06 (`docs/PROTOKOLL.md`)
 - Recherche in `docs/RECHERCHE-HARNESS.md`, Abschnitt G
@@ -50,7 +50,7 @@ Nicht Teil davon: „Übernehmen“ durch den Menschen, mehrere Läufe gleichzei
 - **Sicherheit:** Die Begründung ist Modellausgabe, also Daten. Die Webseite zeigt sie nur als Text (`textContent`), nie als HTML.
 
 ## 4. Freitext und Vorlagen
-- **Vorlagen** sind die Dateien in `sandbox/tasks/*.json` (`TaskFile`), aktuell `web` („Bestellformular (Firefox)“) und `editor` („Mousepad“).
+- **Vorlagen** sind die Dateien in `sandbox/tasks/*.json` (`TaskFile`), aktuell `web` („Bestellformular (Firefox)“) und `rechner` („Taschenrechner (galculator)“).
   - Anzeigename: neues optionales Feld `title: str` in `TaskFile`. Fehlt es, gilt `task.id`.
 - **Start-Anfrage:**
   - `template`: Name der Vorlage

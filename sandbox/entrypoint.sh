@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Startet Xvfb, openbox, Demo-Server und Aufnahme, dann den Lauf (oder den Smoke-Test).
-# Aufruf: entrypoint.sh <aufgabe>   (web | editor | smoke | ui)
+# Aufruf: entrypoint.sh <aufgabe>   (web | rechner | smoke | ui)
 set -euo pipefail
 
-TASK="${1:?Aufgabe fehlt (web, editor, smoke oder ui)}"
+TASK="${1:?Aufgabe fehlt (web, rechner, smoke oder ui)}"
 OUT=/out
 export DISPLAY=:99
 
@@ -51,10 +51,10 @@ smoke() {
     sleep 8
     import -window root "png:$OUT/smoke.png"
     xdotool mousemove 100 100 click 1
-    mousepad >/dev/null 2>&1 &
+    galculator >/dev/null 2>&1 &
     pids+=("$!")
     sleep 4
-    import -window root "png:$OUT/smoke-mousepad.png"
+    import -window root "png:$OUT/smoke-galculator.png"
     sleep 1
 }
 

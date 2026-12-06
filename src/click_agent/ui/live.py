@@ -24,7 +24,7 @@ from click_agent.deciders.claude_client import (
 from click_agent.deciders.image_scaler import PillowImageScaler
 from click_agent.record.jsonl import JsonlRecorder
 from click_agent.sandbox.commands import SubprocessRunner
-from click_agent.sandbox.goal import FileGoalCheck
+from click_agent.sandbox.goal import build_goal_check
 from click_agent.sandbox.x11 import X11Environment
 from click_agent.ui.app import create_app
 from click_agent.ui.plan import ClaimedGoalCheck, RunPlan, load_templates
@@ -47,8 +47,8 @@ def _make_runner(settings: ClaudeSettings, out: Path) -> RunnerFactory:
     def factory(plan: RunPlan, hooks: RunnerHooks) -> RunResult:
         config = ClaudeConfig(model="claude-haiku-5-5")
         goal_check: GoalCheck = (
-            FileGoalCheck(plan.goal_file, plan.goal_contains)
-            if plan.goal_file is not None
+            build_goal_check(plan.goal, SubprocessRunner())
+            if plan.goal is not None
             else ClaimedGoalCheck()
         )
         deps = RunnerDeps(

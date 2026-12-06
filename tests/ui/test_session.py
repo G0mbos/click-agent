@@ -13,8 +13,10 @@ from pathlib import Path
 import pytest
 from ui_fakes import (
     EDITOR_GOAL,
+    RECHNER_GOAL,
     WAIT,
     blocking,
+    clipboard_template,
     confirming,
     drain,
     emit,
@@ -31,6 +33,7 @@ from ui_fakes import (
     wait_for_stop,
 )
 
+from click_agent.cli import ClipboardGoal, FileGoal
 from click_agent.core.protocols import RecordedEvent
 from click_agent.core.runner import EndCause, RunResult
 from click_agent.core.state_machine import RunEvent, RunState
@@ -144,7 +147,8 @@ def test_session_deletes_goal_file_before_runner_starts(tmp_path: Path) -> None:
 
     run_session, _ = session(script)
     run_plan = file_plan(goal_file)
-    assert run_plan.goal_file == goal_file
+    assert isinstance(run_plan.goal, FileGoal)
+    assert Path(run_plan.goal.path) == goal_file
     events = start_and_finish(run_session, run_plan)
     assert seen == [False]
     assert events[-1]["cause"] == "goal_met"
@@ -161,10 +165,28 @@ def test_free_text_run_keeps_template_goal_file(tmp_path: Path) -> None:
     goal_file = tmp_path / "notiz.txt"
     goal_file.write_text("bleibt", encoding="utf-8")
     run_plan = file_plan(goal_file, "Öffne das Hilfe-Menü.")
-    assert run_plan.goal_file is None
+    assert run_plan.goal is None
     run_session, _ = session()
     start_and_finish(run_session, run_plan)
     assert goal_file.read_text(encoding="utf-8") == "bleibt"
+
+
+def test_clipboard_goal_run_deletes_no_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Spezifikation RECHNER 4 und 6: Bei einem Zwischenablage-Ziel wird keine Datei gelöscht.
+    # Dateien mit den Werten des Ziels als Namen im Arbeitsordner bleiben unberührt.
+    monkeypatch.chdir(tmp_path)
+    kept = [tmp_path / "galculator", tmp_path / "4862"]
+    for path in kept:
+        path.write_text("bleibt", encoding="utf-8")
+    run_plan = build_run_plan(clipboard_template(), "rechner", start_request(RECHNER_GOAL))
+    assert isinstance(run_plan.goal, ClipboardGoal)
+    run_session, factory = session()
+    events = start_and_finish(run_session, run_plan)
+    assert factory.plans == [run_plan]
+    assert events[-1]["cause"] == "goal_met"
+    assert all(path.read_text(encoding="utf-8") == "bleibt" for path in kept)
 
 
 def test_factory_gets_the_plan() -> None:

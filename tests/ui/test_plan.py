@@ -1,4 +1,4 @@
-"""Freitext und Vorlagen (docs/SPEC-DEMO-UI.md, Abschnitte 4, 5 und 11.3).
+"""Freitext und Vorlagen (docs/SPEC-DEMO-UI.md, Abschnitte 4, 5 und 11.3; SPEC-RECHNER.md, 4).
 
 `build_run_plan` ist pur: übernimmt Programmstart, Bildschirm, Aktionsarten und Bestätigungsregeln
 aus der Vorlage, ersetzt Ziel (und bei Freitext die ID), begrenzt das Budget und entscheidet über
@@ -18,14 +18,17 @@ from hypothesis import strategies as st
 from pydantic import ValidationError
 from ui_fakes import (
     EDITOR_GOAL,
+    RECHNER_GOAL,
     WEB_GOAL,
+    clipboard_goal_data,
+    clipboard_template,
     repo_root,
     start_request,
     template,
     template_data,
 )
 
-from click_agent.cli import TaskFile
+from click_agent.cli import ClipboardGoal, FileGoal, TaskFile
 from click_agent.core.budget import BudgetLimits
 from click_agent.ui.plan import ClaimedGoalCheck, StartRequest, build_run_plan, load_templates
 
@@ -52,7 +55,9 @@ def test_template_goal_is_verified_with_goal_file() -> None:
     tpl = template()
     result = build_run_plan(tpl, "editor", start_request(EDITOR_GOAL))
     assert result.verified is True
-    assert result.goal_file == Path("/out/notiz.txt")
+    assert result.goal == tpl.goal
+    assert isinstance(result.goal, FileGoal)
+    assert result.goal.path == "/out/notiz.txt"
     assert result.task.id == "editor"
     assert result.task.goal == EDITOR_GOAL
 
@@ -60,7 +65,7 @@ def test_template_goal_is_verified_with_goal_file() -> None:
 def test_template_goal_with_surrounding_whitespace_counts_as_template() -> None:
     result = build_run_plan(template(), "editor", start_request(f"  {EDITOR_GOAL}\n "))
     assert result.verified is True
-    assert result.goal_file == Path("/out/notiz.txt")
+    assert result.goal == template().goal
     assert result.task.id == "editor"
 
 
@@ -78,10 +83,10 @@ def test_plan_takes_launch_screen_kinds_and_rules_from_template() -> None:
 # --- Freitext: ungeprüft --------------------------------------------------------------------------
 
 
-def test_free_text_is_not_verified_and_has_no_goal_file() -> None:
+def test_free_text_is_not_verified_and_has_no_goal() -> None:
     result = build_run_plan(template(), "editor", start_request("Öffne das Hilfe-Menü."))
     assert result.verified is False
-    assert result.goal_file is None
+    assert result.goal is None
 
 
 def test_free_text_replaces_goal_and_id() -> None:
@@ -109,7 +114,56 @@ def test_free_text_id_uses_the_template_name() -> None:
 def test_goal_of_another_template_is_free_text() -> None:
     result = build_run_plan(template(), "editor", start_request(WEB_GOAL))
     assert result.verified is False
-    assert result.goal_file is None
+    assert result.goal is None
+
+
+# --- Zwischenablage-Ziel (docs/SPEC-RECHNER.md, Abschnitt 4) --------------------------------------
+
+
+def test_clipboard_template_goal_is_verified_with_clipboard_goal() -> None:
+    tpl = clipboard_template()
+    result = build_run_plan(tpl, "rechner", start_request(RECHNER_GOAL, "rechner"))
+    assert result.verified is True
+    assert result.goal == tpl.goal
+    assert isinstance(result.goal, ClipboardGoal)
+    assert result.goal.window_class == "galculator"
+    assert result.goal.equals == "4862"
+    assert result.task.id == "rechner"
+
+
+def test_free_text_on_clipboard_template_has_no_goal() -> None:
+    result = build_run_plan(
+        clipboard_template(), "rechner", start_request("Rechne 1 + 1.", "rechner")
+    )
+    assert result.verified is False
+    assert result.goal is None
+    assert result.task.id == "rechner-freitext"
+
+
+def test_run_plan_has_goal_instead_of_goal_file_fields() -> None:
+    # Spezifikation RECHNER 4: `goal` ersetzt `goal_file` und `goal_contains`.
+    fields = set(type(build_run_plan(template(), "editor", start_request())).model_fields)
+    assert "goal" in fields
+    assert not fields & {"goal_file", "goal_contains"}
+
+
+@settings(max_examples=50, deadline=None)
+@given(
+    use_template_goal=st.booleans(),
+    other=st.text(min_size=1, max_size=80).filter(lambda t: t.strip() != ""),
+    clipboard=st.booleans(),
+)
+def test_goal_is_template_goal_exactly_when_verified(
+    use_template_goal: bool, other: str, clipboard: bool
+) -> None:
+    tpl = clipboard_template() if clipboard else template()
+    goal_text = tpl.task.goal if use_template_goal else other
+    result = build_run_plan(tpl, "vorlage", start_request(goal_text, "vorlage"))
+    assert result.verified is (goal_text.strip() == tpl.task.goal.strip())
+    if result.verified:
+        assert result.goal == tpl.goal
+    else:
+        assert result.goal is None
 
 
 def test_claimed_goal_check_always_true() -> None:
@@ -249,6 +303,33 @@ def test_template_with_goal_outside_out_is_rejected(tmp_path: Path, goal_path: s
         load_templates(tmp_path)
 
 
+def rechner_data() -> dict[str, object]:
+    return template_data(task_id="rechner", goal_spec=clipboard_goal_data())
+
+
+def test_clipboard_template_needs_no_out_path(tmp_path: Path) -> None:
+    # Die Pfadregel /out/ gilt nur für FileGoal (Spezifikation RECHNER 4).
+    write(tmp_path / "rechner.json", rechner_data())
+    loaded = load_templates(tmp_path)
+    assert set(loaded) == {"rechner"}
+    assert isinstance(loaded["rechner"].goal, ClipboardGoal)
+
+
+def test_file_and_clipboard_templates_load_together(tmp_path: Path) -> None:
+    write(tmp_path / "rechner.json", rechner_data())
+    write(tmp_path / "web.json", template_data(task_id="web", goal_path="/out/bestellung.txt"))
+    loaded = load_templates(tmp_path)
+    assert isinstance(loaded["rechner"].goal, ClipboardGoal)
+    assert isinstance(loaded["web"].goal, FileGoal)
+
+
+def test_file_template_outside_out_is_still_rejected_next_to_clipboard(tmp_path: Path) -> None:
+    write(tmp_path / "rechner.json", rechner_data())
+    write(tmp_path / "web.json", template_data(task_id="web", goal_path="/tmp/x.txt"))  # noqa: S108
+    with pytest.raises(ValueError):  # noqa: PT011
+        load_templates(tmp_path)
+
+
 def test_template_goal_in_subfolder_of_out_is_accepted(tmp_path: Path) -> None:
     write(tmp_path / "editor.json", template_data(goal_path="/out/sub/notiz.txt"))
     assert set(load_templates(tmp_path)) == {"editor"}
@@ -260,7 +341,10 @@ def test_task_file_title_is_optional() -> None:
 
 
 def test_sandbox_templates_load_with_titles() -> None:
+    # Spezifikation RECHNER 5 und 6: editor.json entfällt, rechner.json kommt dazu.
     loaded = load_templates(repo_root() / "sandbox" / "tasks")
-    assert set(loaded) == {"web", "editor"}
+    assert set(loaded) == {"rechner", "web"}
     assert loaded["web"].title == "Bestellformular (Firefox)"
-    assert loaded["editor"].title == "Mousepad"
+    assert loaded["rechner"].title == "Taschenrechner (galculator)"
+    assert isinstance(loaded["web"].goal, FileGoal)
+    assert isinstance(loaded["rechner"].goal, ClipboardGoal)

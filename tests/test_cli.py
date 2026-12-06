@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from click_agent import cli
-from click_agent.cli import TaskFile, format_summary, load_task_file, main
+from click_agent.cli import ClipboardGoal, FileGoal, TaskFile, format_summary, load_task_file, main
 from click_agent.core.budget import BudgetLimits
 from click_agent.core.protocols import StepOutcome, StepRecord, Usage
 from click_agent.core.runner import EndCause, RunResult
@@ -64,6 +64,7 @@ def test_load_valid_task_file_with_defaults(tmp_path: Path) -> None:
     assert loaded.task.allowed_kinds == frozenset(
         {ActionKind.CLICK, ActionKind.TYPE_TEXT, ActionKind.KEY}
     )
+    assert isinstance(loaded.goal, FileGoal)  # ohne `kind` ein Datei-Ziel (SPEC-RECHNER 2)
     assert loaded.goal.path == "/out/notiz.txt"
     assert loaded.goal.contains == ("Hallo BDS421",)
     assert loaded.launch == ("mousepad",)
@@ -115,18 +116,44 @@ def test_missing_task_file_raises_value_error(tmp_path: Path) -> None:
 def test_example_web_task_loads() -> None:
     loaded = load_task_file(TASKS / "web.json")
     assert loaded.task.id == "web"
+    assert isinstance(loaded.goal, FileGoal)
     assert loaded.goal.path == "/out/bestellung.txt"
     assert "--kiosk" in loaded.launch
 
 
-@pytest.mark.skipif(
-    not (TASKS / "editor.json").exists(), reason="sandbox/tasks/editor.json fehlt noch"
+RECHNER_TASK_GOAL = (
+    # Wortlaut aus SPEC-RECHNER 5, mit echtem Mal- und Minuszeichen.
+    "Berechne im Taschenrechner 127 × 48 − 1234, indem du die Tasten des Rechners benutzt, "  # noqa: RUF001
+    "und lass das Ergebnis in der Anzeige stehen. Bleib in der normalen Ansicht (Basic) und "
+    "wechsle nicht in den Paper-Modus."
 )
-def test_example_editor_task_loads() -> None:
-    loaded = load_task_file(TASKS / "editor.json")
-    assert loaded.task.id == "editor"
-    assert loaded.goal.path == "/out/notiz.txt"
-    assert any("Hallo BDS421" in c for c in loaded.goal.contains)
+
+
+def test_example_rechner_task_matches_spec() -> None:
+    # Spezifikation RECHNER 5: ersetzt editor.json (Mousepad); ohne skipif, die Datei ist Pflicht.
+    loaded = load_task_file(TASKS / "rechner.json")
+    assert loaded.title == "Taschenrechner (galculator)"
+    assert loaded.task.id == "rechner"
+    assert loaded.task.goal == RECHNER_TASK_GOAL
+    assert (loaded.task.screen.width, loaded.task.screen.height) == (1280, 800)
+    assert loaded.task.allowed_kinds == frozenset(
+        {ActionKind.CLICK, ActionKind.TYPE_TEXT, ActionKind.KEY, ActionKind.WAIT}
+    )
+    assert len(loaded.task.confirm_rules) == 0
+    assert isinstance(loaded.goal, ClipboardGoal)
+    assert loaded.goal.kind == "clipboard"
+    assert loaded.goal.window_class == "galculator"
+    assert loaded.goal.equals == "4862"
+    assert loaded.launch == ("galculator",)
+    assert loaded.startup_seconds == 3.0
+    assert loaded.budget.max_steps == 20
+    assert loaded.budget.max_cost_usd == Decimal("0.30")
+    assert loaded.budget.max_seconds == 180.0
+
+
+def test_editor_task_file_is_gone() -> None:
+    # Spezifikation RECHNER 5: Mousepad fällt weg, editor.json wird gelöscht.
+    assert not (TASKS / "editor.json").exists()
 
 
 # --- format_summary --------------------------------------------------------------------------

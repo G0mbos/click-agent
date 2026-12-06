@@ -8,8 +8,9 @@ import sys
 import time
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from click_agent.core.budget import BudgetLimits
 from click_agent.core.protocols import RecordedEvent
@@ -26,18 +27,32 @@ from click_agent.domain.actions import TypeText
 from click_agent.domain.task import Task
 from click_agent.record.jsonl import JsonlRecorder
 from click_agent.sandbox.commands import SubprocessRunner
-from click_agent.sandbox.goal import FileGoalCheck
+from click_agent.sandbox.goal import build_goal_check
 from click_agent.sandbox.human import ConsoleHumanGate
 from click_agent.sandbox.x11 import X11Environment
 
 _MAX_TEXT = 60
 
 
-class GoalSpec(BaseModel):
+class FileGoal(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    kind: Literal["file"] = "file"
     path: str
     contains: tuple[str, ...] = Field(min_length=1)
+
+
+class ClipboardGoal(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: Literal["clipboard"]
+    # Kein führender Bindestrich: So lässt sich keine Option an xdotool einschleusen.
+    # (Pydantic nutzt Rust-Regex, daher kein Lookahead.)
+    window_class: str = Field(pattern=r"^[A-Za-z0-9_.][A-Za-z0-9_.-]{0,63}$")
+    equals: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+
+GoalSpec = FileGoal | ClipboardGoal
 
 
 class TaskFile(BaseModel):
@@ -45,7 +60,7 @@ class TaskFile(BaseModel):
 
     title: str | None = None  # Anzeigename in der Demo-Oberfläche; sonst gilt `task.id`
     task: Task
-    goal: GoalSpec
+    goal: FileGoal | ClipboardGoal
     launch: tuple[str, ...] = Field(min_length=1)
     startup_seconds: float = Field(default=5.0, gt=0, le=60)
     budget: BudgetLimits = Field(default_factory=BudgetLimits)
@@ -178,7 +193,7 @@ def _run_task(  # pragma: no cover
         ),
         environment=X11Environment(SubprocessRunner(), taskfile.task.screen),
         human=ConsoleHumanGate(),
-        goal_check=FileGoalCheck(Path(taskfile.goal.path), taskfile.goal.contains),
+        goal_check=build_goal_check(taskfile.goal, SubprocessRunner()),
         recorder=_LiveRecorder(JsonlRecorder(out / "events.jsonl")),
         clock=_MonotonicClock(),
     )

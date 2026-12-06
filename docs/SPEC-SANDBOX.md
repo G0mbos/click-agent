@@ -1,10 +1,10 @@
 # Spezifikation: Sandbox, Startbefehl und Demo-Video (M1, Baustein 6)
-Version 1.1 · Stand 2026-12-06 (ohne `--sync`, siehe Abschnitt 4) · Planänderung des Nutzers vom 2026-12-06: Testvideo innerhalb von etwa 4 Stunden, schlank, aber Test-first, ohne Mutation Testing (siehe `docs/PROTOKOLL.md`).
+Version 1.2 · Stand 2026-12-07 (Mousepad durch galculator ersetzt, siehe `docs/SPEC-RECHNER.md`, Baustein 9; vorher 1.1 ohne `--sync`, siehe Abschnitt 4) · Planänderung des Nutzers vom 2026-12-06: Testvideo innerhalb von etwa 4 Stunden, schlank, aber Test-first, ohne Mutation Testing (siehe `docs/PROTOKOLL.md`).
 
 ## 1. Ziel
 Ein Video zeigt, wie der Click Agent mit **Haiku 5.5** zwei Programme in einer Docker-Sandbox bedient:
 - **Website:** ein lokales Bestellformular in Firefox
-- **Desktop-Programm:** der Texteditor Mousepad
+- **Desktop-Programm:** der Taschenrechner galculator (vorher Mousepad, ersetzt durch Baustein 9)
 
 Harness, Programme und Aufnahme laufen **komplett im Container**, auf dem Host läuft nur `docker`. Jeder Lauf endet in genau einem Endzustand, mit harten Budgets und einem Endzustand, den ein Programm prüft.
 
@@ -17,7 +17,7 @@ Harness, Programme und Aufnahme laufen **komplett im Container**, auf dem Host l
 | `src/click_agent/sandbox/goal.py` | `FileGoalCheck` |
 | `src/click_agent/record/jsonl.py` | `JsonlRecorder` |
 | `src/click_agent/cli.py` (+ `__main__.py`) | `TaskFile`, `GoalSpec`, `load_task_file`, `format_summary`, `main` |
-| `sandbox/` (kein Python-Paket) | `Dockerfile`, `entrypoint.sh`, `demo_server.py`, `form.html`, `tasks/web.json`, `tasks/editor.json` |
+| `sandbox/` (kein Python-Paket) | `Dockerfile`, `entrypoint.sh`, `demo_server.py`, `form.html`, `tasks/web.json`, `tasks/rechner.json` |
 
 ## 3. `CommandRunner` und `SubprocessRunner`
 - `CommandRunner.run(argv: Sequence[str], *, timeout: float) -> bytes` liefert stdout.
@@ -116,7 +116,7 @@ Live-Ausgabe pro Schritt: Optional schreibt ein Recorder-Wrapper zusätzlich ein
 
 ## 9. Container (`sandbox/`)
 - **Basis-Image:** `python:3.12-slim-bookworm`.
-- **Pakete:** `xvfb`, `openbox`, `xdotool`, `imagemagick`, `ffmpeg`, `firefox-esr`, `mousepad`, `fonts-dejavu`. Dazu `uv`, gepinnt aus `ghcr.io/astral-sh/uv:<version>`, und `uv sync --frozen --no-dev`.
+- **Pakete:** `xvfb`, `openbox`, `xdotool`, `imagemagick`, `ffmpeg`, `firefox-esr`, `galculator`, `xclip`, `fonts-dejavu`. Dazu `uv`, gepinnt aus `ghcr.io/astral-sh/uv:<version>`, und `uv sync --frozen --no-dev`.
 - **Nutzer:** ein normaler Nutzer `agent`, nicht root. Ausgaben gehen nach `/out`.
 - **Ablauf von `entrypoint.sh <aufgabe>`:**
   1. `Xvfb :99 -screen 0 1280x800x24`
@@ -126,14 +126,15 @@ Live-Ausgabe pro Schritt: Optional schreibt ein Recorder-Wrapper zusätzlich ein
   5. `python -m click_agent run /app/sandbox/tasks/<aufgabe>.json --out /out`
   6. ffmpeg sauber beenden (`q` bzw. SIGINT), damit die MP4-Datei gültig ist
   7. Exit-Code des Laufs zurückgeben
-- **Aufruf auf dem Host:** `docker run --rm -i --env-file .env -v ./out:/out click-agent-sandbox web` bzw. `editor`.
+- **Image bauen (Kontext ist das Repo, weil das Dockerfile `pyproject.toml` und `src` kopiert):** `docker build -f sandbox/Dockerfile -t click-agent-sandbox .`
+- **Aufruf auf dem Host:** `docker run --rm -i --env-file .env -v ./out:/out click-agent-sandbox web` bzw. `rechner`.
 - **`demo_server.py`:** ein Formular, das nur Standardbibliothek nutzt:
   - Felder: Name, E-Mail, Produkt (Auswahl), Menge, Checkbox AGB, Knopf „Bestellen“
   - `POST` schreibt `/out/bestellung.txt` mit Zeilen `feld=wert` und zeigt die Seite „Danke“
   - Lauscht nur auf localhost.
 - **Aufgaben:**
   - `web.json`: Firefox `--kiosk http://127.0.0.1:8000/`. Ziel: Bestellung für „Max Muster“, „max@example.com“, Produkt „Kaffee“, Menge 2, AGB an, absenden. Das Ziel ist `/out/bestellung.txt` mit diesen Werten.
-  - `editor.json`: `mousepad`. Ziel: Text „Hallo BDS421“ schreiben und als `/out/notiz.txt` speichern.
+  - `rechner.json`: `galculator`. Ziel: 127 × 48 − 1234 berechnen, Prüfung über die Zwischenablage (Baustein 9, `docs/SPEC-RECHNER.md`).
   - Budgets: zum Beispiel 25 Schritte, 0,30 $ und 240 s.
 
 ## 10. Tests (schlank, Test-first)

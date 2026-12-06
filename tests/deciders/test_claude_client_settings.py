@@ -12,7 +12,7 @@ import string
 from pathlib import Path
 
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 from pydantic import SecretStr, ValidationError
 
@@ -366,13 +366,34 @@ def _keys_with_whitespace(draw: st.DrawFn) -> str:
 _FIXTURE_OK = settings(suppress_health_check=[HealthCheck.function_scoped_fixture])
 
 
+def _neutral_key(key: str) -> str:
+    """Key derselben Form: jedes sichtbare Zeichen durch `x` ersetzt, Leerraum bleibt."""
+    return re.sub(r"[!-~]", "x", key)
+
+
+def _leaks_beyond_baseline(key: str, texts: tuple[str, ...]) -> list[str]:
+    """Wie `_leaks`, aber ohne Teile, die schon im Fehlertext eines neutralen Keys stehen.
+
+    Zufallsteile können Wörter der festen Meldung treffen (z. B. `anthropi` aus dem
+    Feldnamen `anthropic_api_key`). Das ist kein Leck: Der Text steht dort auch ohne den Key.
+    Der ganze Key und jeder Teil mit `GEHEIM` kann in der Vergleichsmeldung nicht vorkommen,
+    zählt also weiter streng.
+    """
+    with pytest.raises(ValidationError) as info:
+        ClaudeSettings(anthropic_api_key=SecretStr(_neutral_key(key)), _env_file=None)
+    baseline = _error_texts(info.value)
+    return [p for p in _leaks(key, *texts) if not any(p in t for t in baseline)]
+
+
 @_FIXTURE_OK
 @given(key=_keys_with_whitespace())
+# Gegenbeispiel 2026-12-07: `anthropi` steht im Feldnamen, Fehlalarm des alten Tests.
+@example(key="sk-GEHEIM- anthropi")
 def test_property_key_with_whitespace_is_rejected_without_leak(key: str) -> None:
     with pytest.raises(ValidationError) as info:
         ClaudeSettings(anthropic_api_key=SecretStr(key), _env_file=None)
     texts = _error_texts(info.value)
-    assert _leaks(key, *texts) == []
+    assert _leaks_beyond_baseline(key, texts) == []
     assert all("GEHEIM" not in t for t in texts)
 
 
