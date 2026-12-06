@@ -198,9 +198,11 @@ Beim Schreiben der Tests fielen offene Stellen auf:
 2. **Leere Antwort:** Eine Antwort ohne Blöcke oder nur mit leerem Text kommt **nicht** in den Verlauf. Der nächste Request bringt Hinweistext und neues Bild (Abschnitt 6). Text, der nur aus Leerraum besteht, gilt als leer und ist ein `DecisionError`.
 3. **Zahlen:**
    - Koordinaten müssen ganze Zahlen sein. Eine Kommazahl mit ganzem Wert wie `10.0` gilt als `10`. Andere Kommazahlen wie `10.5` sind ein `DecisionError`, ebenso `bool`.
-   - `wait.duration` darf eine ganze oder eine Kommazahl sein, die Grenzen prüft die Policy.
+   - `wait.duration` darf eine ganze oder eine Kommazahl sein, die Grenzen prüft die Policy. `bool` ist auch hier keine Zahl, der Wert führt zu einem `DecisionError`. Diese Ergänzung kam beim Mutation Testing hinzu.
+   - Zahlen, die sich nicht darstellen lassen (`inf`, `nan`, sehr große Ganzzahlen wie `10**400`), führen ebenfalls zu einem `DecisionError`.
 4. **Fehlertyp in Meldungen:** der Klassenname aus dem SDK, zum Beispiel „RateLimitError“, zusammen mit dem Statuscode, sofern vorhanden.
 5. **Vom Hauptagent nach Empfehlung festgelegt:**
    - `finish.status` steht im Schema als `enum`.
    - `end_turn` mit `tool_use` wird normal abgebildet.
    - `stop_reason` `compaction` lässt sich mit SDK 2.17.0 nicht darstellen und wird nicht getestet.
+   - Ist `detail` bei einem Fehlerausgang leer, enthält das `tool_result` keinen leeren Textblock und keinen leeren Anhang wie „…: “. Ein kurzer Standardtext oder gar kein Text ist erlaubt.

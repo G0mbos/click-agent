@@ -15,6 +15,21 @@
 
 ---
 
+## 2026-12-06 – Claude-Adapter umgesetzt
+- **Commits:** `bf76b4d` (Doku Spezifikation 1.0), `e097e0a` (Tests und Platzhalter, Abhängigkeit `anthropic==2.17.0`), `ca6500b` (Spezifikation 1.2), `1f4a84b` (Umsetzung `deciders/claude.py`).
+- **Tests:** 241 neue Tests, insgesamt 2510 grün. Die Coverage von `claude.py` liegt bei 98 %.
+- **mutmut:** 754 von 765 Mutanten getötet, das sind **98,6 %**. Es gab weder Timeouts noch Mutanten mit dem Status „no tests“ oder „suspicious“. Die 11 Überlebenden:
+  - **Echte Lücke (1):** Kein Test prüft, dass `bool` in `wait.duration` abgelehnt wird. Die Umsetzung macht das schon. Ich habe die Spezifikation in Abschnitt 12.3 ergänzt, und der `test-writer` schließt die Lücke.
+  - **Kleine Lücken (2):** ein leeres `detail` im Fehlerergebnis und eine riesige Zahl, bei der `float` überläuft. Diese Tests kommen mit dazu.
+  - **Unwichtig (8):** Nur Meldungstexte ändern sich. Die Art des Fehlers bleibt `DecisionError`.
+- **Eigene Festlegungen des `developer`:** Ich habe sie geprüft und übernommen.
+  - Der Adapter prüft Tastennamen gegen `KNOWN_KEYS`, weil `Key` das noch nicht tut.
+  - Ein negativer Scroll-Betrag ist ein `DecisionError`.
+  - Der Verlauf wird erst nach einer erfolgreichen Antwort übernommen. Ein API-Fehler ändert ihn also nicht.
+  - API-Fehler werden mit `from None` geworfen, damit weder Key noch Request in einem Traceback stehen.
+  - Eine Antwort, die nur aus Thinking besteht, bleibt im Verlauf und gilt als leer, also als `DecisionError`.
+- **Laufzeit von mutmut:** etwa 30 Minuten für ein Modul unter Windows. Bei weiteren Modulen kann der manuelle Linux-Job in GitHub Actions helfen ([TEST-STRATEGIE.md](TEST-STRATEGIE.md)).
+
 ## 2026-12-06 – Nächster Baustein: Claude-Adapter (Grundentscheidungen)
 **Problem:** Der nächste Baustein sollte laut Plan „Eskalation und Adapter“ sein. Die Eskalation (GUI-Owl → Sonnet → Mensch) braucht aber zwei Modelle, und GUI-Owl kommt erst in Meilenstein 3.
 **Entscheidungen des Nutzers:**
