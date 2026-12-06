@@ -3,7 +3,7 @@
 > Einstieg für jede Sitzung: Inhaltsverzeichnis, harte Regeln, Befehle. Details stehen in `docs/`.
 > Diese Datei bleibt unter 200 Zeilen (erzwungen durch `scripts/check_doc_refs.py`). Neues Wissen kommt in die passende Datei in `docs/`, hier nur ein Verweis.
 
-**Stand:** 2026-12-04 · **Status:** Meilenstein 1, Projektgerüst und Guard-Hook live, Harness-Recherche läuft · **Deadline:** keine · **Branch:** `feat/m1-basis`
+**Stand:** 2026-12-06 · **Status:** Meilenstein 1, Projektgerüst und Guard-Hook live, Harness-Recherche läuft · **Deadline:** keine · **Branch:** `feat/m1-basis`
 
 ## Worum es geht
 Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) über Screenshots bedient, innerhalb eines eigenen **Agent Harness** (Schleife beobachten → entscheiden → ausführen → prüfen). Lokal mit GUI-Owl-1.5-8B (vLLM), Referenz und Fallback Claude Sonnet 5.5. Proof of Concept an 1–2 Programmen, gemessen mit 6 Messwerten (lokal, Sonnet, hybrid). Gleichzeitig Code-Probe für BDS421: professioneller Code, effizienter KI-Einsatz, der Nutzer muss jede Entscheidung erklären können.
@@ -18,13 +18,15 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Erzwungene Regeln (Hooks, Prüfskripte) mit Spezifikation; Pflege-Checkliste pro Meilenstein | [docs/HARNESS-REGELN.md](docs/HARNESS-REGELN.md), [docs/HARNESS-PFLEGE.md](docs/HARNESS-PFLEGE.md) |
 | Arbeitsweise mit Diagramm (zum Erklären für BDS421) | [docs/ARBEITSWEISE.html](docs/ARBEITSWEISE.html) |
 | Spezifikation Laufkern (M1, Baustein 1) | [docs/SPEC-LAUFKERN.md](docs/SPEC-LAUFKERN.md) |
+| Kontextgröße, Subagent-Limits, Übergaben (`.claude/handoffs/`) | [docs/RECHERCHE-KONTEXT.md](docs/RECHERCHE-KONTEXT.md) |
 | Teststrategie (Test-first, Testarten, keine Typfehler) | [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md) |
 | Code-Regeln (laden automatisch bei Code-Dateien) | [.claude/rules/code.md](.claude/rules/code.md) |
 | Recherche Computer Use, Unsicherheitserkennung, Harness (Architekturvorschlag) | [docs/RECHERCHE-COMPUTER-USE.md](docs/RECHERCHE-COMPUTER-USE.md), [docs/RECHERCHE-UNSICHERHEIT.md](docs/RECHERCHE-UNSICHERHEIT.md), [docs/RECHERCHE-HARNESS.md](docs/RECHERCHE-HARNESS.md) |
 | Lernplan, Leseliste, Security-Guide | [docs/LERNPLAN.md](docs/LERNPLAN.md), [docs/LESELISTE.md](docs/LESELISTE.md), [docs/SECURITY-GUIDE-NOTIZEN.md](docs/SECURITY-GUIDE-NOTIZEN.md) |
 
 ## Als Nächstes
-1. Laufkern im Test-first-Ablauf: Annahmen in `docs/SPEC-LAUFKERN.md` (Abschnitt 9) bestätigen → `test-writer` → `developer` → `verifier`.
+1. Laufkern weitermachen (Stand 2026-12-06, Details im Protokoll): Spezifikation 3.2, Tests und typisierte Platzhalter committet (Commit „Tests: …“, rot nur wegen `NotImplementedError`). → `developer` macht die Tests grün, ohne sie zu ändern (Prüfung mit `scripts/check_tests_unchanged.py --base <Tests-Commit>`) → `verifier` (Coverage/Mutation, Commit).
+1a. Später: Live-Test Subagents (Kompaktier-Hooks, Vererbung der 200k-Grenze, `maxTurns`), siehe `docs/RECHERCHE-KONTEXT.md`; danach `SubagentStop`-Hook zur Berichtsprüfung (Test-first).
 2. Danach: Koordinaten (`domain/geometry.py`), dann Eskalation und Adapter (siehe `docs/RECHERCHE-HARNESS.md`, Abschnitt D).
 3. Vorbereitung: API-Key als `ANTHROPIC_API_KEY` verfügbar machen (am 2026-12-04 weder `.env` noch Umgebungsvariable gefunden), Docker starten.
 

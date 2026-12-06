@@ -1,6 +1,6 @@
 # Spezifikation: Laufkern (Meilenstein 1, Baustein 1)
 
-**Stand:** 2026-12-04 · **Status:** Version 2, nach Gegenlesen durch den `Plan`-Agenten und Entscheidungen des Nutzers; **freigegeben** am 2026-12-04
+**Stand:** 2026-12-06 · **Status:** Version 3.2, freigegeben am 2026-12-06 (Version 2 nach Gegenlesen durch den `Plan`-Agenten; Version 3 schließt 9 Lücken, die der `test-writer` gemeldet hat, siehe Abschnitt 11)
 **Grundlage:** [RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md) (Abschnitt D), Entscheidungen vom 2026-12-04 in [PROTOKOLL.md](PROTOKOLL.md)
 
 ## 1. Ziel
@@ -172,6 +172,28 @@ Fakes (`ScriptedDecider`, `FakeEnvironment`, `FakeHumanGate`, `FakeGoalCheck`, `
 **Nach Rückfrage aufgenommen (Nutzer 2026-12-04: „alle drei rein“):** Steuerzeichen-Sperre in `TypeText`, Scrollen in einer `ConfirmRegion` braucht Bestätigung, abweichende Bildschirmgröße → `FEHLGESCHLAGEN`.
 
 **Bekannte Grenze:** `TypeText` in ein Feld innerhalb einer `ConfirmRegion` wird nicht erkannt (die Policy sieht den Fokus nicht).
+
+## 11. Klarstellungen Version 3 (vom Nutzer freigegeben, gehen den Abschnitten oben vor)
+1. **Absturz:** `StepOutcome` bekommt den Wert `crash`. Ein Absturz in `decide` oder `execute` erzeugt einen StepRecord mit `crash`, damit gilt `len(history) == steps` immer. Ein Absturz in `observe` oder außerhalb eines Schritts erzeugt keinen StepRecord.
+2. **Tokens:** gegen `max_tokens` zählt die Summe `input_tokens + output_tokens` aller verbuchten `Usage`.
+3. **`PolicyLimits`:** Felder `max_wait_seconds: float = 10.0`, `max_text_length: int = 500`, `max_scroll: int = 20`, `max_keys: int = 4`.
+4. **`kind`:** hat in jeder Aktion den passenden Standardwert und muss nicht angegeben werden (`Click(point=...)`).
+5. **Budget-Vorrang im StepRecord:** Ist das Budget nach der Entscheidung überschritten, bekommt der Schritt `budget_exhausted`, auch bei `DecisionError` und bei `Finish(success)` mit nicht erreichtem Ziel. Bei `Finish(success)` mit erreichtem Ziel: `goal_met`.
+6. **`TypeText` und `ConfirmKey`:** Text zählt als Folge einzelner Tastendrücke. Eine Regel mit genau einer Taste (`enter` oder `tab`) trifft, wenn ein passendes Zeichen vorkommt. Eine Regel mit mehreren Tasten trifft bei `TypeText` nie.
+7. **`ConfirmKey`-Validierung:** wie bei `Key` (Abschnitt 3): `ValidationError` bei leerer Liste, leerem Namen, `+` oder Leerraum im Namen, doppelter Taste nach Normalisierung.
+8. **Reihenfolge in `VERIFY`:** zuerst Bildschirmgröße, dann Schleifenerkennung, dann Budget.
+9. **Kleinigkeiten:** `DecisionError` hat das Attribut `usage`; `InMemoryRecorder()` hat keine Konstruktor-Argumente; `RunResult` ist per `==` vergleichbar; der Runner ruft `policy(task, action, limits)` positionell auf.
+
+### Version 3.1 (vom Nutzer freigegeben am 2026-12-04, Randfälle aus der Nachrunde des `test-writer`)
+10. **StepRecord bei Absturz, Grundregel:** Jeder Aufruf von `decide` erzeugt genau einen StepRecord. Tritt ein Absturz (auch eine Ausnahme in `Recorder.append` oder in `observe` während `VERIFY`) ein, **bevor** der Ausgang des Schritts feststeht, ist der Ausgang `crash`. Steht er schon fest (z. B. Aktion ausgeführt, dann Absturz beim Beobachten), bleibt er (`executed`).
+11. **`action` im StepRecord mit `crash`:** die entschiedene Aktion, wenn `decide` eine geliefert hat; `None`, wenn `decide` selbst abgestürzt ist.
+12. **`ConfirmKey`:** speichert die Tasten normalisiert und sortiert wie `Key`.
+13. **`Finish(failure)` und `RequestInput` bei überschrittenem Budget:** StepRecord-Ausgang `budget_exhausted` (Budget hat Vorrang, Abschnitt 6).
+
+### Version 3.2 (vom Nutzer freigegeben am 2026-12-06, offene Fragen des `test-writer` zu 3.1)
+14. **Wann der Ausgang feststeht:** sobald der zuständige Baustein geantwortet hat (`decide` mit `DecisionError` → `decision_error`, `policy` mit `Deny` → `denied`, Mensch lehnt ab → `rejected`, `GoalCheck` → `goal_met` bzw. Zielprüfung negativ, `Finish(failure)`, `RequestInput`, Aktion ausgeführt → `executed`, Schleifenerkennung in `VERIFY` meldet Schleife → `loop_detected`; Budget-Vorrang nach Punkt 5 und 13 gilt weiter). Ein danach folgender Ausfall (z. B. `Recorder.append` beim Aufzeichnen von `FAULT`, `DENY`, `REJECTED`, `GOAL_MET`) ändert den Ausgang nicht mehr; der Lauf endet trotzdem in `CRASH`.
+15. **Fail closed beim Aufzeichnen:** Jeder Übergang wird aufgezeichnet, **bevor** der nächste Baustein aufgerufen wird. Fällt der Recorder beim Aufzeichnen von `DECIDED` oder `ALLOW` aus, wird die Aktion nicht ausgeführt (Ausgang `crash`, `action` = entschiedene Aktion).
+16. **Schleife ohne Fingerprint:** Stürzt `observe` in `VERIFY` ab, gibt es keinen Fingerprint danach und damit keine Schleifenerkennung: Der Schritt bleibt `executed`, auch bei der 3. gleichen Aktion; der Lauf endet in `CRASH`.
 
 ## 10. Erwartete Tests (für den `test-writer`, Auswahl)
 - **Property-based (Hypothesis):** Für beliebige Folgen von Entscheidungen, `DecisionError`s, Ausführungsfehlern, Bestätigungs-Antworten, Fingerprints und Zielprüfungen gilt: `run` endet in genau einem Endzustand ohne Ausnahme; `steps <= max_steps`; `len(history) == steps`; nach erschöpftem Budget keine Ausführung; keine `Deny`-Aktion und keine nicht bestätigte `Confirm`-Aktion erreicht `execute`; die Recorder-Ereignisse bilden einen gültigen Pfad durch die Tabelle und enden in `RunResult.state`.

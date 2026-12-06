@@ -41,3 +41,6 @@ mutants/
 
 # Guard-Hook-Log (lokal)
 .claude/hook-log.jsonl
+
+# Übergabeberichte pausierter Subagents (Zwischenstände, nicht versioniert)
+.claude/handoffs/

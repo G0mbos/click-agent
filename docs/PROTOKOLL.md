@@ -15,6 +15,26 @@
 
 ---
 
+## 2026-12-06 – Laufkern: Tests für 3.1 ergänzt, Spezifikation 3.2
+**Problem:** Der `test-writer` hat die Tests für 3.1 (Punkte 10–13) ergänzt (rot nur wegen fehlender Module, ruff grün) und drei offene Fragen gemeldet: Wann steht der Ausgang bei einem Recorder-Ausfall am Schrittende fest? Wird nach einem Ausfall beim Aufzeichnen von `DECIDED`/`ALLOW` noch ausgeführt? Gibt es `loop_detected`, wenn `observe` in `VERIFY` abstürzt?
+**Besprochene Ansätze:** (1) Ergebnis bleibt / immer `crash` / offen lassen; (2) fail closed festschreiben / Ausführung erlauben; (3) `executed` / `loop_detected`.
+**Gewählt (Nutzer):** jeweils die Empfehlung: Ausgang steht fest, sobald der Baustein geantwortet hat; fail closed festgeschrieben; ohne Fingerprint keine Schleife (`executed`). Grund: gleiche Logik wie „executed bleibt“, vorhersagbarer Agent, nichts ausführen, was nicht protokolliert ist. **Verworfen:** „immer crash“ (verwirft ein bekanntes Ergebnis), „offen lassen“ (unbestimmtes Verhalten).
+**Umgesetzt:** Spezifikation 3.2 (Abschnitt 11, Punkte 14–16). Nachfrage des `test-writer`: Recorder-Ausfall beim Aufzeichnen von `LOOP_DETECTED` → **Gewählt (Nutzer):** `loop_detected` bleibt (Schleifenerkennung zählt als Baustein, der geantwortet hat), in Punkt 14 ergänzt. **Verworfen:** `executed`. Tests danach auf 3.2 verschärft, keine Ausgangs-Alternativen mehr.
+**Offen / Nächster Schritt:** `test-writer` verschärft die Tests auf 3.2 → `developer` Platzhalter → `verifier` Commits (Doku, dann „Tests:“).
+
+## 2026-12-04 – Kontextlimit, Compaction und Übergaben bei Subagents
+**Problem:** Der Nutzer hat gelesen, Claude funktioniere ab 200k Tokens nicht mehr richtig; Subagents sollen ein Limit bekommen, vorher kompaktieren und für einen Nachfolger eine Übergabe hinterlassen.
+**Recherche:** [RECHERCHE-KONTEXT.md](RECHERCHE-KONTEXT.md). Feste 200k-Grenze nicht belegt, allmählicher Qualitätsverlust schon. Subagents haben eigene Fenster und eigene Compaction; ein Token-Limit gibt es nicht, harter Stopp nur über `maxTurns`.
+**Gewählt (Nutzer):** global in den Agent-Definitionen `maxTurns` und Pflicht-Übergabebericht (Status fertig/pausiert/blockiert, 9 Abschnitte); nur `maxTurns`, kein experimenteller Kontext-Hook; Übergaben in `.claude/handoffs/` (gitignored); Live-Test der offenen Punkte erlaubt. **Verworfen:** Kontext-Hook über das Transkript (undokumentiertes Format), Übergaben versioniert in `docs/`.
+**Umgesetzt:** Agent-Definitionen ergänzt (Sicherung im Scratchpad), `.gitignore` erweitert. Abweichung vom Vorschlag: `maxTurns` höher als vom `researcher` geschätzt, weil seine eigene Recherche schon 59 Schritte brauchte.
+**Offen:** Live-Test (Nutzer: „später, nächstes Mal“); `SubagentStop`-Hook zur Prüfung der Berichte als eigener Test-first-Baustein.
+
+## 2026-12-04 – Sitzungsende: Stand Laufkern
+- **Nachrunde `test-writer`** (ca. 4 min, ca. 140k Tokens): Tests an Spezifikation 3 angepasst, rot nur wegen fehlender Module, ruff grün, 969 bestehende Tests grün. 5 Randfälle gemeldet.
+- **Gewählt (Nutzer):** Randfälle als Spezifikation 3.1 übernehmen (Abschnitt 11, Punkte 10–13), mit kurzer Test-Ergänzung. Live-Test auf die nächste Sitzung verschoben. Sitzung sauber beenden.
+- **Zustand:** Die Laufkern-Tests liegen **unversioniert** im Arbeitsverzeichnis (`tests/core/`, `tests/domain/`, `tests/record/`). Sie werden erst zusammen mit den Platzhalter-Modulen committet (mypy). Nicht löschen.
+- **Nächste Sitzung:** siehe CLAUDE.md „Als Nächstes“ Punkt 1.
+
 ## 2026-12-04 – Harness-Recherche (Lernplan Phase 3b)
 **Ergebnis:** [docs/RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md), recherchiert vom `researcher`, Schwerpunkt Click-Agent-Harness.
 **Wichtigste neue Punkte:** Bei Sonnet 5.5 keine Screenshots clientseitig kürzen (überholt LESELISTE); neues `computer_toolset_20260801` lehnt zu große Bilder ab und kostet etwa 4,5k Tokens pro Request; UI-TARS-desktop archiviert; GUI-Owl-Referenzcode fehlerhaft, nur Prompt und Schema übernehmen; Papers 2026 stützen Erwartungsprüfung, harten Schleifenfilter und „DONE nur nach Endzustandsprüfung“.
@@ -27,7 +47,10 @@
 **Laufkern geklärt (Nutzer):** erster Baustein ohne Eskalation; irreversible Aktionen werden pro Aufgabe festgelegt (Bestätigungsregeln); Schleife → `BRAUCHT_INPUT`; Code-Regel zum Screenshot-Verlauf auf „pro Modell im Adapter“ geändert.
 **Gegenlesen durch den `Plan`-Agenten** (auf Wunsch des Nutzers): 8 kritische, 11 wichtige, 8 kleine Befunde, u. a. Schrittgrenze doppeldeutig, Strg+Enter umgeht eine Enter-Regel, Ausgänge der History fehlen. Klarstellungen eingearbeitet (Version 2).
 **Entscheidungen des Nutzers dazu:** strenge Tastenregeln (Teilmenge, feste Liste) ja; `Finish(success)` darf trotz Budget-Überschreitung noch geprüft werden (Abweichung von der Empfehlung); Fehler im Bestätigungsdialog = Ablehnung; Token-Limit optional (code.md angepasst), fehlerhafte Antworten zählen ins Kostenbudget. **Nicht angekreuzt:** Steuerzeichen sperren, Scrollen in Zonen bestätigen, Bildschirmgröße prüfen. Nach Rückfrage: „alle drei rein“, also aufgenommen.
-**Freigabe:** Spezifikation Version 2 vom Nutzer freigegeben. Nächster Schritt: Doku-Commit über den `verifier`, dann `test-writer` in frischem Kontext.
+**Freigabe:** Spezifikation Version 2 vom Nutzer freigegeben, Doku-Commit `78fbff1`.
+**`test-writer` (ca. 19 min, ca. 187k Tokens):** 870 Tests in 10 Dateien, rot nur wegen fehlender Module. Zur Kontrolle hat er eine Referenzimplementierung im Scratchpad gebaut (870 grün, 12 eingebaute Fehler erkannt). Sie wurde auf Wunsch des Nutzers gelöscht, damit der `developer` sie nicht sieht.
+**Problem:** pre-commit (mypy über tests/) blockiert den Commit roter Tests, weil die Module fehlen. **Gewählt (Nutzer):** Der `developer` legt typisierte Platzhalter-Module an (nur Signaturen, `NotImplementedError`), Commit zusammen mit den Tests wie in Runde 1 (`2a1ad20`). **Verworfen:** `SKIP=mypy` (weicht die erzwungene Regel auf).
+**Spezifikation Version 3 (Nutzer: alle 9 Vorschläge übernehmen):** 9 Lücken aus dem Bericht des `test-writer` geklärt (Abschnitt 11). Nächster Schritt: kurze Nachrunde des `test-writer`, dann Platzhalter durch den `developer`, dann Commit über den `verifier`.
 
 ## 2026-12-04 – Keine dritte Guard-Runde, weiter mit Harness-Recherche
 **Problem:** Nach Runde 2 sind noch Umgehungen des Guards offen (`timeout`, Backticks, `{ }`, Funktionen, `source`, `Start-Process`).
