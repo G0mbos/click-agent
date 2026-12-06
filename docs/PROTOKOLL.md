@@ -15,6 +15,12 @@
 
 ---
 
+## 2026-12-06 – Commit „Tests:“ scheitert an Import-Sortierung und Zeilenenden
+**Problem:** Doku-Commit `3c95270` ging durch, der Commit mit Tests und Platzhaltern scheiterte im pre-commit an `ruff check` (I001 in 9 Testdateien) und `mixed-line-ending` (6 Dateien mit CRLF, vom Hook auf LF korrigiert).
+**Ursache:** ruff erkennt eigene Pakete daran, ob das Modul existiert. Beim Schreiben der Tests fehlten `click_agent.core`/`.domain`, also wurden ihre Imports als Drittanbieter sortiert; mit den Platzhaltern kippte die Einstufung. Ein Test-first-Problem, das sich jeden Zyklus wiederholt hätte.
+**Gewählt (Hauptagent, mechanisch):** `known-first-party = ["click_agent"]` in `pyproject.toml` (erzwingt eine stabile Sortierung), Tests einmal per `ruff --fix --select I` durch den `test-writer` neu sortiert (nur Import-Zeilen). **Verworfen:** Tests per Hand durch den Hauptagenten ändern (Rollenregel).
+**Zeilenenden:** `.gitattributes` erzwingt bereits `* text=auto eol=lf` (Repo bekommt immer LF). Der Hook `mixed-line-ending` bemängelt nur die Arbeitskopie (vom `developer` mit CRLF geschrieben) und korrigiert sie selbst; danach neu stagen. Keine neue Regel nötig. (Beim Prüfen hat der Hauptagent die vorhandene `.gitattributes` versehentlich überschrieben und sofort aus Git wiederhergestellt: Lehre, vor dem Schreiben auf Existenz prüfen.)
+
 ## 2026-12-06 – Laufkern: Tests für 3.1 ergänzt, Spezifikation 3.2
 **Problem:** Der `test-writer` hat die Tests für 3.1 (Punkte 10–13) ergänzt (rot nur wegen fehlender Module, ruff grün) und drei offene Fragen gemeldet: Wann steht der Ausgang bei einem Recorder-Ausfall am Schrittende fest? Wird nach einem Ausfall beim Aufzeichnen von `DECIDED`/`ALLOW` noch ausgeführt? Gibt es `loop_detected`, wenn `observe` in `VERIFY` abstürzt?
 **Besprochene Ansätze:** (1) Ergebnis bleibt / immer `crash` / offen lassen; (2) fail closed festschreiben / Ausführung erlauben; (3) `executed` / `loop_detected`.
