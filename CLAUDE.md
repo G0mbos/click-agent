@@ -25,7 +25,7 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Lernplan, Leseliste, Security-Guide | [docs/LERNPLAN.md](docs/LERNPLAN.md), [docs/LESELISTE.md](docs/LESELISTE.md), [docs/SECURITY-GUIDE-NOTIZEN.md](docs/SECURITY-GUIDE-NOTIZEN.md) |
 
 ## Als Nächstes
-1. Laufkern weitermachen (Stand 2026-12-06, Details im Protokoll): Spezifikation 3.2, Tests und typisierte Platzhalter committet (Commit „Tests: …“, rot nur wegen `NotImplementedError`). → `developer` macht die Tests grün, ohne sie zu ändern (Prüfung mit `scripts/check_tests_unchanged.py --base <Tests-Commit>`) → `verifier` (Coverage/Mutation, Commit).
+1. Laufkern fertig (2026-12-06, 1948 Tests grün, Coverage 99 %). Mutation Testing nativ mit mutmut eingerichtet (`[tool.mutmut]`, siehe `docs/TEST-STRATEGIE.md`); nach dem Probelauf: ganzen Laufkern mutieren, überlebende Mutanten auswerten (Lücken → `test-writer`).
 1a. Später: Live-Test Subagents (Kompaktier-Hooks, Vererbung der 200k-Grenze, `maxTurns`), siehe `docs/RECHERCHE-KONTEXT.md`; danach `SubagentStop`-Hook zur Berichtsprüfung (Test-first).
 2. Danach: Koordinaten (`domain/geometry.py`), dann Eskalation und Adapter (siehe `docs/RECHERCHE-HARNESS.md`, Abschnitt D).
 3. Vorbereitung: API-Key als `ANTHROPIC_API_KEY` verfügbar machen (am 2026-12-04 weder `.env` noch Umgebungsvariable gefunden), Docker starten.

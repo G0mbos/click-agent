@@ -15,6 +15,18 @@
 
 ---
 
+## 2026-12-06 – Mutation Testing unter Windows
+**Problem:** mutmut 3.10 brach ab; der `verifier` vermutete fehlendes `os.fork`.
+**Recherche (`researcher`):** Seit mutmut 3.9.0 (2026-11-28, PR #640) läuft mutmut nativ unter Windows mit `spawn` (langsamer, nur Wanduhr-Timeout). Der echte Abbruch: mutmut führt die Tests in einer Kopie (`mutants/`) aus, in der `.claude/hooks` fehlt, also scheitert `tests/hooks/test_guard.py`. Alternativen: WSL, Docker, Linux-Job in GitHub Actions (Free: 12 USD/Monat Guthaben für private Repos), cosmic-ray (gepflegt, aufwendiger), mutatest (verwaist seit 2022).
+**Gewählt (Nutzer):** nativ unter Windows mit `[tool.mutmut]` (nur Laufkern mutieren und testen), zuerst Probelauf auf `domain/task.py` zum Messen; bei zu langer Laufzeit zusätzlich CI-Job. **Verworfen (vorerst):** WSL (unnötig), Docker (mehr Aufwand), cosmic-ray.
+**Außerdem erledigt:** Kommentare an den 5 `except Exception` in `core/runner.py`; 2 Tests für `DecisionError` ohne `usage` (Zweig jetzt abgedeckt). Offen aus dem Test: Welche `usage` trägt das `RecordedEvent` bei `DecisionError` ohne `usage` (`None` oder `Usage()`)? Spezifikation legt es nicht fest.
+
+## 2026-12-06 – Laufkern grün und committet
+- **Ablauf:** `test-writer` (3.1, dann 3.2) → `developer` Platzhalter → `verifier` „Tests:“-Commit `cdad7a5` → `developer` Implementierung → `verifier` Commit `c6854f6`. Tests unverändert (`check_tests_unchanged.py` Exit 0), 1946 Tests grün, Coverage `src/click_agent` 99 % (runner.py 98 %: zwei unerreichbare Schutzpfade, ein erreichbarer Zweig `DecisionError` ohne `usage` ungetestet).
+- **Entwurf:** Übergangstabelle als Daten; Runner mit einer Methode pro Zustand; Ereignis wird aufgezeichnet, bevor der Zustand wechselt (fail closed, 11.15); Ausgang wird vor dem Aufzeichnen festgehalten (11.14); Schleifenerkennung intern in `core/_loop.py`.
+- **Problem Mutation Testing:** mutmut 3.10 läuft auf nativem Windows nicht (kein `os.fork`; Statistiklauf bricht an `tests/hooks/test_guard.py` ab). Nicht umgangen.
+- **Offen:** Weg für Mutation Testing (Nutzer fragen); Kommentare an den 5 `except Exception`; Test für `DecisionError` ohne `usage` (test-writer).
+
 ## 2026-12-06 – `RunnerDeps` als Dataclass statt Pydantic-Modell
 **Problem:** Beim Anlegen der Platzhalter scheiterte `RunnerDeps` als Pydantic-Modell (`SchemaError`), weil die Felder Protocol-Typen sind (`Decider`, `Environment` …), die Pydantic nicht validieren kann.
 **Besprochene Ansätze:** `@dataclass(frozen=True)`; Pydantic mit `arbitrary_types_allowed` (prüft dann nichts, nur Schein-Validierung); Protocols `runtime_checkable` machen (prüft nur Methodennamen, nicht Signaturen).

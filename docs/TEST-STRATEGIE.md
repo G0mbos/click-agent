@@ -26,6 +26,8 @@ Tests, die nach dem Code entstehen, prüfen oft nur, was der Code ohnehin tut. D
 | **Coverage** | Welche Zweige ungetestet sind (Hinweis, kein Selbstzweck) | `pytest-cov` (Branch-Coverage) | jeder Testlauf |
 | **Messung / Benchmark** | die 6 Messwerte (Erfolgsquote, Genauigkeit, Zeit, Schritte, Recovery, Kosten), 10–20 Läufe | eigener Mess-Runner | Meilenstein 5 |
 
+**Mutation Testing unter Windows (Entscheidung 2026-12-06):** mutmut läuft seit 3.9 nativ unter Windows (Prozess pro Mutant per `spawn`, langsamer als `fork`). Konfiguration in `pyproject.toml` (`[tool.mutmut]`): mutiert wird nur `src/click_agent/{domain,core,record}`, getestet nur mit `tests/{core,domain,record}`, Coverage pro Mutant aus. Befehle: `uv run mutmut run --max-children 4` (ganz) bzw. `uv run mutmut run "click_agent.domain.task*"` (ein Modul); `uv run mutmut results`, `uv run mutmut show <name>`. Überlebende Mutanten: echte Lücke → `test-writer`; äquivalent → `# pragma: no mutate` mit Grund; unwichtig (Texte) → `do_not_mutate_patterns`. Ist es lokal zu langsam: manuell gestarteter Linux-Job in GitHub Actions (`workflow_dispatch`). Quelle: [RECHERCHE im PROTOKOLL 2026-12-06](PROTOKOLL.md).
+
 Nicht vorgesehen (mit Grund): visuelle Regressionstests der eigenen Oberfläche (es gibt keine), Lasttests (ein Agent pro Sandbox).
 
 ## Keine Typfehler (Vorgabe des Nutzers, 2026-12-03)
