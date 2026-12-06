@@ -5,6 +5,7 @@ description = "KI-Agent, der Programme über Screenshots bedient (Click Agent f�
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "anthropic==2.17.0",
     "pydantic>=2",
 ]
 
@@ -74,10 +75,11 @@ only_mutate = [
     "src/click_agent/domain/*",
     "src/click_agent/core/*",
     "src/click_agent/record/*",
+    "src/click_agent/deciders/*",
 ]
 # Protocols enthalten keine Logik.
 do_not_mutate = ["src/click_agent/core/protocols.py"]
 # Nur die Laufkern-Tests: tests/hooks braucht .claude/hooks, das mutmut nicht mitkopiert.
-pytest_add_cli_args_test_selection = ["tests/core", "tests/domain", "tests/record"]
+pytest_add_cli_args_test_selection = ["tests/core", "tests/domain", "tests/record", "tests/deciders"]
 # Coverage pro Mutant aus (addopts enthält --cov; "-p no:cov" würde mit Exit 4 abbrechen).
 pytest_add_cli_args = ["--no-cov"]
