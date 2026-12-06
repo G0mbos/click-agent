@@ -5,6 +5,7 @@ Wann eine Bestätigungsregel trifft, prüft `tests/core/test_policy.py` über `c
 
 from __future__ import annotations
 
+import re
 from random import Random
 
 import pytest
@@ -101,6 +102,13 @@ def test_task_rejects_non_executable_allowed_kinds(kind: ActionKind) -> None:
         make_task(frozenset({ActionKind.CLICK, kind}))
 
 
+@pytest.mark.parametrize("kind", [ActionKind.REQUEST_INPUT, ActionKind.FINISH])
+def test_task_rejection_names_the_non_executable_kind(kind: ActionKind) -> None:
+    expected = re.escape(f"{kind.value} ist keine ausführbare Aktionsart.")
+    with pytest.raises(ValidationError, match=expected):
+        make_task(frozenset({ActionKind.CLICK, kind}))
+
+
 def test_task_is_frozen() -> None:
     task = make_task()
     with pytest.raises(ValidationError):
@@ -126,6 +134,13 @@ def test_task_rejects_extra_fields() -> None:
 @pytest.mark.parametrize("kind", [ActionKind.REQUEST_INPUT, ActionKind.FINISH])
 def test_confirm_kind_rejects_non_executable_kinds(kind: ActionKind) -> None:
     with pytest.raises(ValidationError):
+        ConfirmKind(kind=kind)
+
+
+@pytest.mark.parametrize("kind", [ActionKind.REQUEST_INPUT, ActionKind.FINISH])
+def test_confirm_kind_rejection_names_the_non_executable_kind(kind: ActionKind) -> None:
+    expected = re.escape(f"{kind.value} ist keine ausführbare Aktionsart.")
+    with pytest.raises(ValidationError, match=expected):
         ConfirmKind(kind=kind)
 
 

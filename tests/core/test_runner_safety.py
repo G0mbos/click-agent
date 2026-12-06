@@ -5,7 +5,7 @@ Schleifenerkennung, Ausnahmen aller Bausteine (fail closed, `run` wirft nie), Re
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -140,13 +140,16 @@ def test_different_action_in_between_resets_loop_counting() -> None:
     assert result.state == S.ERFOLG
 
 
-INTERRUPTIONS: list[ScriptItem] = [decision(OUTSIDE), decision_error()]
+# Fabriken statt fertiger Objekte: Parameterlisten werden beim Import ausgewertet.
+INTERRUPTIONS: list[Callable[[], ScriptItem]] = [lambda: decision(OUTSIDE), decision_error]
 
 
 @pytest.mark.parametrize("interruption", INTERRUPTIONS, ids=["deny", "decision-error"])
-def test_deny_or_decision_error_in_between_does_not_reset_loop(interruption: ScriptItem) -> None:
+def test_deny_or_decision_error_in_between_does_not_reset_loop(
+    interruption: Callable[[], ScriptItem],
+) -> None:
     same = decision(click(1, 1))
-    h = harness([same, same, interruption, same])
+    h = harness([same, same, interruption(), same])
     assert_loop(h, h.run(), steps=4)
 
 
@@ -409,9 +412,10 @@ def test_exception_in_recorder_fails_without_further_recording(fail_at: int) -> 
 # Ausgang steht fest, sobald der zuständige Baustein geantwortet hat (11.14); ein späterer
 # Recorder-Ausfall ändert ihn nicht mehr, der Lauf endet trotzdem in CRASH.
 
-CONFIRM_REGION_TASK = make_task(
-    confirm_rules=(ConfirmRegion(region=Region(x=0, y=0, width=20, height=20)),)
-)
+
+def confirm_region_task() -> Task:
+    """Aufgabe mit Bestätigungsregion oben links (im Test gebaut, nicht beim Import)."""
+    return make_task(confirm_rules=(ConfirmRegion(region=Region(x=0, y=0, width=20, height=20)),))
 
 
 @dataclass
@@ -561,7 +565,7 @@ def test_recorder_failure_on_deny_keeps_denied() -> None:
 def test_recorder_failure_on_needs_confirm_does_not_ask_human() -> None:
     # 11.15: Ausfall bei NEEDS_CONFIRM → der Mensch wird nicht gefragt; Ausgang noch offen.
     # 1 START, 2 OBSERVED, 3 DECIDED, 4 NEEDS_CONFIRM.
-    r = run_with_failing_recorder(4, [decision(click(5, 5))], task=CONFIRM_REGION_TASK)
+    r = run_with_failing_recorder(4, [decision(click(5, 5))], task=confirm_region_task())
     assert r.h.human.calls == []
     assert r.h.environment.attempted == []
     assert r.records() == [(1, click(5, 5), OUT.CRASH)]
@@ -570,7 +574,7 @@ def test_recorder_failure_on_needs_confirm_does_not_ask_human() -> None:
 def test_recorder_failure_on_approved_does_not_execute() -> None:
     # 11.15: Ausfall bei APPROVED → nicht ausführen; 5 APPROVED.
     r = run_with_failing_recorder(
-        5, [decision(click(5, 5))], task=CONFIRM_REGION_TASK, confirm_answers=[True]
+        5, [decision(click(5, 5))], task=confirm_region_task(), confirm_answers=[True]
     )
     assert len(r.h.human.calls) == 1
     assert r.h.environment.attempted == []
@@ -580,7 +584,7 @@ def test_recorder_failure_on_approved_does_not_execute() -> None:
 def test_recorder_failure_on_rejected_keeps_rejected() -> None:
     # 11.14: Mensch lehnt ab → `rejected` steht fest; 5 REJECTED.
     r = run_with_failing_recorder(
-        5, [decision(click(5, 5))], task=CONFIRM_REGION_TASK, confirm_answers=[False]
+        5, [decision(click(5, 5))], task=confirm_region_task(), confirm_answers=[False]
     )
     assert r.h.environment.attempted == []
     assert r.records() == [(1, click(5, 5), OUT.REJECTED)]

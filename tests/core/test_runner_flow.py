@@ -40,9 +40,11 @@ E = RunEvent
 OUT = StepOutcome
 
 OUTSIDE = click(500, 5)  # außerhalb des 100x80-Bildschirms → Deny
-CONFIRM_TASK = make_task(
-    confirm_rules=(ConfirmRegion(region=Region(x=0, y=0, width=20, height=20)),)
-)
+
+
+def confirm_task() -> Task:
+    """Aufgabe mit Bestätigungsregion oben links (im Test gebaut, nicht beim Import)."""
+    return make_task(confirm_rules=(ConfirmRegion(region=Region(x=0, y=0, width=20, height=20)),))
 
 
 def outcomes(result: RunResult) -> list[StepOutcome]:
@@ -275,7 +277,7 @@ def test_repeated_exception_in_policy_fails_closed() -> None:
 def test_confirmed_action_is_executed() -> None:
     action = click(5, 5)
     h = harness([decision(action), decision(finish_success())], confirm_answers=[True])
-    result = h.run(CONFIRM_TASK)
+    result = h.run(confirm_task())
     check_result(h, result)
     assert result.state == S.ERFOLG
     assert h.environment.executed == [action]
@@ -286,7 +288,7 @@ def test_confirmed_action_is_executed() -> None:
 
 def test_human_is_not_asked_for_allowed_action() -> None:
     h = harness([decision(click(50, 50)), decision(finish_success())])
-    check_result(h, h.run(CONFIRM_TASK))
+    check_result(h, h.run(confirm_task()))
     assert h.human.calls == []
 
 
@@ -302,7 +304,7 @@ def test_human_is_not_asked_for_denied_action() -> None:
 )
 def test_rejected_or_failed_confirmation_ends_in_braucht_input(answer: bool | Exception) -> None:
     h = harness([decision(click(5, 5))], confirm_answers=[answer])
-    result = h.run(CONFIRM_TASK)
+    result = h.run(confirm_task())
     check_result(h, result)
     assert result.state == S.BRAUCHT_INPUT
     assert result.cause == EndCause.CONFIRM_REJECTED
@@ -499,12 +501,12 @@ SCENARIOS: dict[str, Scenario] = {
     "denies": lambda: _simple(harness(default=decision(OUTSIDE))),
     "confirm-yes": lambda: (
         harness([decision(click(5, 5)), decision(finish_success())], confirm_answers=[True]),
-        CONFIRM_TASK,
+        confirm_task(),
         None,
     ),
     "confirm-no": lambda: (
         harness([decision(click(5, 5))], confirm_answers=[False]),
-        CONFIRM_TASK,
+        confirm_task(),
         None,
     ),
     "execution-errors": lambda: _simple(

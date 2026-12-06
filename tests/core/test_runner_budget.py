@@ -31,7 +31,7 @@ from click_agent.core.protocols import Decision, DecisionError, StepOutcome, Usa
 from click_agent.core.runner import EndCause, RunConfig, RunResult
 from click_agent.core.state_machine import RunEvent, RunState
 from click_agent.domain.actions import Action
-from click_agent.domain.task import ConfirmRegion, Region
+from click_agent.domain.task import ConfirmRegion, Region, Task
 
 S = RunState
 E = RunEvent
@@ -321,9 +321,9 @@ def test_time_spent_executing_counts() -> None:
     assert len(h.environment.attempted) == 2
 
 
-CONFIRM_TASK = make_task(
-    confirm_rules=(ConfirmRegion(region=Region(x=0, y=0, width=20, height=20)),)
-)
+def confirm_task() -> Task:
+    """Aufgabe mit Bestätigungsregion oben links (im Test gebaut, nicht beim Import)."""
+    return make_task(confirm_rules=(ConfirmRegion(region=Region(x=0, y=0, width=20, height=20)),))
 
 
 def test_time_waiting_for_human_does_not_count() -> None:
@@ -333,7 +333,7 @@ def test_time_waiting_for_human_does_not_count() -> None:
         confirm_answers=[True],
         seconds_per_confirm=10_000.0,
     )
-    result = h.run(CONFIRM_TASK)
+    result = h.run(confirm_task())
     check_result(h, result)
     assert result.state == S.ERFOLG
     assert len(h.human.calls) == 1
@@ -347,7 +347,7 @@ def test_waiting_for_human_is_excluded_but_later_time_still_counts() -> None:
         confirm_answers=[True],
         seconds_per_confirm=10_000.0,
     )
-    result = h.run(CONFIRM_TASK, budget(max_seconds=25.0))
+    result = h.run(confirm_task(), budget(max_seconds=25.0))
     check_result(h, result)
     assert result.cause == EndCause.BUDGET_TIME
     assert result.steps == 3

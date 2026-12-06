@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import string
 import unicodedata
+from collections.abc import Callable
 
 import pytest
 from hypothesis import given
@@ -85,18 +86,20 @@ def assert_deny(v: PolicyVerdict) -> None:
 
 
 @pytest.mark.parametrize(
-    "action",
+    "make_action",
     [
-        Click(point=pt(50, 50)),
-        Click(point=pt(50, 50), button="right", count=3),
-        Drag(start=pt(0, 0), end=pt(99, 79)),
-        Scroll(point=pt(50, 50), dx=0, dy=-5),
-        TypeText(text="Hallo Welt"),
-        Key(keys=("ctrl", "s")),
-        Wait(seconds=1.0),
+        lambda: Click(point=pt(50, 50)),
+        lambda: Click(point=pt(50, 50), button="right", count=3),
+        lambda: Drag(start=pt(0, 0), end=pt(99, 79)),
+        lambda: Scroll(point=pt(50, 50), dx=0, dy=-5),
+        lambda: TypeText(text="Hallo Welt"),
+        lambda: Key(keys=("ctrl", "s")),
+        lambda: Wait(seconds=1.0),
     ],
+    ids=["click", "click-right-3", "drag", "scroll", "type_text", "key", "wait"],
 )
-def test_harmless_allowed_action_is_allowed(action: ExecutableAction) -> None:
+def test_harmless_allowed_action_is_allowed(make_action: Callable[[], ExecutableAction]) -> None:
+    action = make_action()
     assert_allow(verdict(action))
 
 
@@ -108,17 +111,19 @@ def test_allow_is_comparable_and_without_reason() -> None:
 
 
 @pytest.mark.parametrize(
-    "action",
+    "make_action",
     [
-        Click(point=pt(1, 1)),
-        Drag(start=pt(1, 1), end=pt(2, 2)),
-        Scroll(point=pt(1, 1), dx=1, dy=0),
-        TypeText(text="a"),
-        Key(keys=("a",)),
-        Wait(seconds=1.0),
+        lambda: Click(point=pt(1, 1)),
+        lambda: Drag(start=pt(1, 1), end=pt(2, 2)),
+        lambda: Scroll(point=pt(1, 1), dx=1, dy=0),
+        lambda: TypeText(text="a"),
+        lambda: Key(keys=("a",)),
+        lambda: Wait(seconds=1.0),
     ],
+    ids=["click", "drag", "scroll", "type_text", "key", "wait"],
 )
-def test_action_of_kind_not_allowed_is_denied(action: ExecutableAction) -> None:
+def test_action_of_kind_not_allowed_is_denied(make_action: Callable[[], ExecutableAction]) -> None:
+    action = make_action()
     others = ALL_EXECUTABLE - {action.kind}
     assert_deny(check(task(allowed=others), action, LIMITS))
 
@@ -482,27 +487,35 @@ def test_drag_crossing_confirm_region_with_both_ends_outside_is_allowed() -> Non
 
 
 @pytest.mark.parametrize(
-    "action",
-    [TypeText(text="abc"), Key(keys=("enter",)), Wait(seconds=1.0)],
+    "make_action",
+    [lambda: TypeText(text="abc"), lambda: Key(keys=("enter",)), lambda: Wait(seconds=1.0)],
+    ids=["type_text", "key", "wait"],
 )
-def test_confirm_region_ignores_actions_without_point(action: ExecutableAction) -> None:
+def test_confirm_region_ignores_actions_without_point(
+    make_action: Callable[[], ExecutableAction],
+) -> None:
+    action = make_action()
     assert_allow(
         verdict(action, ConfirmRegion(region=Region(x=0, y=0, width=WIDTH, height=HEIGHT)))
     )
 
 
 @pytest.mark.parametrize(
-    "action",
+    "make_action",
     [
-        Click(point=pt(1, 1)),
-        Drag(start=pt(1, 1), end=pt(2, 2)),
-        Scroll(point=pt(1, 1), dx=1, dy=0),
-        TypeText(text="a"),
-        Key(keys=("a",)),
-        Wait(seconds=1.0),
+        lambda: Click(point=pt(1, 1)),
+        lambda: Drag(start=pt(1, 1), end=pt(2, 2)),
+        lambda: Scroll(point=pt(1, 1), dx=1, dy=0),
+        lambda: TypeText(text="a"),
+        lambda: Key(keys=("a",)),
+        lambda: Wait(seconds=1.0),
     ],
+    ids=["click", "drag", "scroll", "type_text", "key", "wait"],
 )
-def test_confirm_kind_matches_every_action_of_that_kind(action: ExecutableAction) -> None:
+def test_confirm_kind_matches_every_action_of_that_kind(
+    make_action: Callable[[], ExecutableAction],
+) -> None:
+    action = make_action()
     assert_confirm(verdict(action, ConfirmKind(kind=action.kind)))
     other = next(kind for kind in sorted(ALL_EXECUTABLE) if kind != action.kind)
     assert_allow(verdict(action, ConfirmKind(kind=other)))

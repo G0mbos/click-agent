@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 import string
+from collections.abc import Callable
 
 import pytest
 from hypothesis import given
@@ -95,19 +96,21 @@ def test_action_kind_values_are_lowercase_member_names() -> None:
 
 
 @pytest.mark.parametrize(
-    ("action", "kind"),
+    ("make_action", "kind"),
     [
-        (Click(point=P), ActionKind.CLICK),
-        (Drag(start=P, end=P), ActionKind.DRAG),
-        (Scroll(point=P, dx=0, dy=1), ActionKind.SCROLL),
-        (TypeText(text="a"), ActionKind.TYPE_TEXT),
-        (Key(keys=("enter",)), ActionKind.KEY),
-        (Wait(seconds=1.0), ActionKind.WAIT),
-        (RequestInput(question="?"), ActionKind.REQUEST_INPUT),
-        (Finish(claimed="success", reason="x"), ActionKind.FINISH),
+        (lambda: Click(point=P), ActionKind.CLICK),
+        (lambda: Drag(start=P, end=P), ActionKind.DRAG),
+        (lambda: Scroll(point=P, dx=0, dy=1), ActionKind.SCROLL),
+        (lambda: TypeText(text="a"), ActionKind.TYPE_TEXT),
+        (lambda: Key(keys=("enter",)), ActionKind.KEY),
+        (lambda: Wait(seconds=1.0), ActionKind.WAIT),
+        (lambda: RequestInput(question="?"), ActionKind.REQUEST_INPUT),
+        (lambda: Finish(claimed="success", reason="x"), ActionKind.FINISH),
     ],
+    ids=["click", "drag", "scroll", "type_text", "key", "wait", "request_input", "finish"],
 )
-def test_each_action_carries_its_kind(action: Action, kind: ActionKind) -> None:
+def test_each_action_carries_its_kind(make_action: Callable[[], Action], kind: ActionKind) -> None:
+    action = make_action()
     assert action.kind == kind
 
 
@@ -174,17 +177,21 @@ def test_actions_reject_extra_fields() -> None:
 
 
 @pytest.mark.parametrize(
-    "action",
+    "make_action",
     [
-        Click(point=P),
-        Drag(start=P, end=P),
-        Scroll(point=P, dx=1, dy=0),
-        TypeText(text="a"),
-        Key(keys=("a",)),
-        Wait(seconds=1.0),
+        lambda: Click(point=P),
+        lambda: Drag(start=P, end=P),
+        lambda: Scroll(point=P, dx=1, dy=0),
+        lambda: TypeText(text="a"),
+        lambda: Key(keys=("a",)),
+        lambda: Wait(seconds=1.0),
     ],
+    ids=["click", "drag", "scroll", "type_text", "key", "wait"],
 )
-def test_executable_actions_have_optional_expectation(action: ExecutableAction) -> None:
+def test_executable_actions_have_optional_expectation(
+    make_action: Callable[[], ExecutableAction],
+) -> None:
+    action = make_action()
     assert action.expectation is None
     data = {**action.model_dump(), "expectation": "Dialog geht auf"}
     assert type(action).model_validate(data).expectation == "Dialog geht auf"

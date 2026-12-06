@@ -6,6 +6,7 @@ Antworten, Fingerprints, Bildschirmgrößen und Zielprüfungen gelten die Garant
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -59,28 +60,30 @@ from click_agent.domain.task import ConfirmKey, ConfirmRegion, Region, ScreenSiz
 from click_agent.record.memory import InMemoryRecorder
 
 REGION = Region(x=0, y=0, width=20, height=20)
-TASKS = [
-    make_task(),
-    make_task(confirm_rules=(ConfirmRegion(region=REGION), ConfirmKey(keys=("enter",)))),
+# Fabriken statt fertiger Objekte: Was beim Import gebaut wird, läuft durch Validatoren des
+# Produktionscodes; ein Mutant darin ließe schon den Import scheitern (mutmut: „suspicious“).
+TASK_FACTORIES: list[Callable[[], Task]] = [
+    make_task,
+    lambda: make_task(confirm_rules=(ConfirmRegion(region=REGION), ConfirmKey(keys=("enter",)))),
 ]
 
-ACTIONS: list[Action] = [
-    click(5, 5),  # in der Bestätigungsregion
-    click(50, 50),
-    click(500, 5),  # außerhalb → Deny
-    Key(keys=("enter",)),
-    Key(keys=("ctrl", "enter")),
-    Key(keys=("hyper",)),  # unbekannt → Deny
-    TypeText(text="hallo"),
-    TypeText(text="a\n"),
-    TypeText(text="\x1b"),  # Steuerzeichen → Deny
-    Wait(seconds=1.0),
-    Wait(seconds=30.0),  # über der Grenze → Deny
-    Scroll(point=Point(x=50, y=50), dx=0, dy=3),
-    Drag(start=Point(x=5, y=5), end=Point(x=60, y=60)),
-    request_input(),
-    finish_success(),
-    finish_failure(),
+ACTION_FACTORIES: list[Callable[[], Action]] = [
+    lambda: click(5, 5),  # in der Bestätigungsregion
+    lambda: click(50, 50),
+    lambda: click(500, 5),  # außerhalb → Deny
+    lambda: Key(keys=("enter",)),
+    lambda: Key(keys=("ctrl", "enter")),
+    lambda: Key(keys=("hyper",)),  # unbekannt → Deny
+    lambda: TypeText(text="hallo"),
+    lambda: TypeText(text="a\n"),
+    lambda: TypeText(text="\x1b"),  # Steuerzeichen → Deny
+    lambda: Wait(seconds=1.0),
+    lambda: Wait(seconds=30.0),  # über der Grenze → Deny
+    lambda: Scroll(point=Point(x=50, y=50), dx=0, dy=3),
+    lambda: Drag(start=Point(x=5, y=5), end=Point(x=60, y=60)),
+    lambda: request_input(),
+    lambda: finish_success(),
+    lambda: finish_failure(),
 ]
 COSTS = ["0", "0.01", "0.05", "0.2"]
 TOKENS = [0, 10, 1000]
@@ -88,7 +91,7 @@ TOKENS = [0, 10, 1000]
 script_items: st.SearchStrategy[ScriptItem] = st.one_of(
     st.builds(
         lambda a, c, t, o: Decision(action=a, usage=usage(c, input_tokens=t, output_tokens=o)),
-        st.sampled_from(ACTIONS),
+        st.sampled_from(ACTION_FACTORIES).map(lambda make: make()),
         st.sampled_from(COSTS),
         st.sampled_from(TOKENS),
         st.sampled_from(TOKENS),
@@ -117,7 +120,7 @@ class Scenario:
 
 scenarios = st.builds(
     Scenario,
-    task=st.sampled_from(TASKS),
+    task=st.sampled_from(TASK_FACTORIES).map(lambda make: make()),
     script=st.lists(st.one_of(script_items, script_items, script_items, crash_items), max_size=40),
     fingerprints=st.lists(st.sampled_from(["A", "B"]), min_size=1, max_size=40),
     sizes=st.lists(st.sampled_from([SCREEN] * 9 + [OTHER_SCREEN]), min_size=1, max_size=40),
