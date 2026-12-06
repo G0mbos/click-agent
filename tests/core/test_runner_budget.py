@@ -12,6 +12,7 @@ from decimal import Decimal
 import pytest
 from fakes import (
     Harness,
+    Raise,
     assert_valid_recording,
     click,
     decision,
@@ -26,7 +27,7 @@ from pydantic import ValidationError
 from spec_tables import CAUSE_TO_STATE, TRANSITIONS
 
 from click_agent.core.budget import BudgetLimits
-from click_agent.core.protocols import Decision, StepOutcome
+from click_agent.core.protocols import Decision, DecisionError, StepOutcome, Usage
 from click_agent.core.runner import EndCause, RunConfig, RunResult
 from click_agent.core.state_machine import RunEvent, RunState
 from click_agent.domain.actions import Action
@@ -160,6 +161,41 @@ def test_cost_of_decision_errors_counts() -> None:
     # Abschnitt 11.5: Budget-Vorrang auch im StepRecord.
     assert [r.outcome for r in result.history] == [OUT.DECISION_ERROR, OUT.BUDGET_EXHAUSTED]
     assert h.transitions()[-1] == (S.DECIDE, E.BUDGET_EXHAUSTED, S.ABGEBROCHEN)
+
+
+def decision_error_without_usage() -> Raise:
+    """`decide` wirft `DecisionError` ohne `usage` (Abschnitt 4: `usage: Usage | None = None`)."""
+    return Raise(DecisionError("keine gültige Aktion"), Usage())
+
+
+def test_decision_error_without_usage_books_nothing_and_run_continues() -> None:
+    # Schritt 1 verbraucht 0.06 USD und 60 Tokens. Würde der DecisionError ohne usage etwas
+    # verbuchen (z. B. die Nutzung des Vorschritts erneut), wäre 0.10 bzw. 100 überschritten.
+    script: list[Decision | Raise] = [
+        decision(click(30, 50), cost="0.06", input_tokens=40, output_tokens=20),
+        decision_error_without_usage(),
+        decision(finish_success()),
+    ]
+    h = harness(script, fingerprints=None)
+    result = h.run(config=budget(max_cost_usd=Decimal("0.10"), max_tokens=100))
+    check_result(h, result)
+    assert result.state == S.ERFOLG
+    assert result.cause == EndCause.GOAL_MET
+    assert result.steps == 3
+    assert [r.outcome for r in result.history] == [OUT.EXECUTED, OUT.DECISION_ERROR, OUT.GOAL_MET]
+    assert result.usage == Usage(input_tokens=40, output_tokens=20, cost_usd=Decimal("0.06"))
+
+
+def test_decision_errors_without_usage_end_by_fault_counter_not_budget() -> None:
+    # Nur Fehler ohne usage: Verbrauch bleibt 0, auch bei winzigen Grenzen; der Fehlerzähler
+    # (Abschnitt 7.3, Standard 3) beendet den Lauf, nicht das Budget.
+    h = harness(default=decision_error_without_usage())
+    result = h.run(config=budget(max_cost_usd=Decimal("0.01"), max_tokens=1))
+    check_result(h, result)
+    assert result.cause == EndCause.TOO_MANY_FAULTS
+    assert result.steps == 3
+    assert [r.outcome for r in result.history] == [OUT.DECISION_ERROR] * 3
+    assert result.usage == Usage()
 
 
 # --- Tokens --------------------------------------------------------------------------------------
