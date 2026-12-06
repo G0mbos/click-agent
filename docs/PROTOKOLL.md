@@ -15,6 +15,11 @@
 
 ---
 
+## 2026-12-06 – `RunnerDeps` als Dataclass statt Pydantic-Modell
+**Problem:** Beim Anlegen der Platzhalter scheiterte `RunnerDeps` als Pydantic-Modell (`SchemaError`), weil die Felder Protocol-Typen sind (`Decider`, `Environment` …), die Pydantic nicht validieren kann.
+**Besprochene Ansätze:** `@dataclass(frozen=True)`; Pydantic mit `arbitrary_types_allowed` (prüft dann nichts, nur Schein-Validierung); Protocols `runtime_checkable` machen (prüft nur Methodennamen, nicht Signaturen).
+**Gewählt (Nutzer):** Dataclass, in der Spezifikation (Abschnitt 2, Typ-Konventionen) als Ausnahme festgehalten. Grund: Bausteine sind Objekte mit Verhalten, keine Daten; die Typprüfung übernimmt mypy. **Verworfen:** die beiden Pydantic-Varianten (Validierung ohne echten Nutzen).
+
 ## 2026-12-06 – Commit „Tests:“ scheitert an Import-Sortierung und Zeilenenden
 **Problem:** Doku-Commit `3c95270` ging durch, der Commit mit Tests und Platzhaltern scheiterte im pre-commit an `ruff check` (I001 in 9 Testdateien) und `mixed-line-ending` (6 Dateien mit CRLF, vom Hook auf LF korrigiert).
 **Ursache:** ruff erkennt eigene Pakete daran, ob das Modul existiert. Beim Schreiben der Tests fehlten `click_agent.core`/`.domain`, also wurden ihre Imports als Drittanbieter sortiert; mit den Platzhaltern kippte die Einstufung. Ein Test-first-Problem, das sich jeden Zyklus wiederholt hätte.

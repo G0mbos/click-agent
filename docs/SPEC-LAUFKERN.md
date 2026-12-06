@@ -33,6 +33,7 @@ Fakes (`ScriptedDecider`, `FakeEnvironment`, `FakeHumanGate`, `FakeGoalCheck`, `
 
 **Typ-Konventionen:**
 - Datentypen sind Pydantic-Modelle mit `frozen=True`, `extra="forbid"`.
+- Ausnahme: `RunnerDeps` ist eine `@dataclass(frozen=True)`, nur mit Schlüsselwort-Argumenten gebaut. Grund: Ihre Felder sind Bausteine mit Verhalten (Protocols), keine Daten; Pydantic kann Protocol-Typen nicht validieren (vom Nutzer bestätigt am 2026-12-06).
 - Geld ist `Decimal`. Felder mit Geld lehnen `float` ab (strict).
 - `ActionKind`, `StepOutcome`, `RunState`, `RunEvent`, `EndCause` sind `StrEnum`s mit genau den hier genannten Werten (Kleinschreibung der Namen als Werte).
 - `MouseButton = Literal["left", "right", "middle"]`.
