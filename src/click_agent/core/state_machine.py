@@ -1,4 +1,4 @@
-"""Zustandsmaschine (Spezifikation: docs/SPEC-LAUFKERN.md, Abschnitt 8). Platzhalter."""
+"""Zustandsmaschine (Spezifikation: docs/SPEC-LAUFKERN.md, Abschnitt 8)."""
 
 from __future__ import annotations
 
@@ -44,13 +44,57 @@ class RunEvent(StrEnum):
     CRASH = "crash"
 
 
-TERMINAL_STATES: frozenset[RunState] = frozenset()
+TERMINAL_STATES: frozenset[RunState] = frozenset(
+    {RunState.ERFOLG, RunState.BRAUCHT_INPUT, RunState.FEHLGESCHLAGEN, RunState.ABGEBROCHEN}
+)
 
 
 class InvalidTransition(Exception):  # noqa: N818  (Name laut Spezifikation)
     """Das Paar aus Zustand und Ereignis steht nicht in der Tabelle."""
 
 
+S = RunState
+E = RunEvent
+
+# Die Übergangstabelle aus Abschnitt 8 als Daten (ohne die CRASH-Zeile).
+_TRANSITIONS: dict[tuple[RunState, RunEvent], RunState] = {
+    (S.INIT, E.START): S.OBSERVE,
+    (S.OBSERVE, E.OBSERVED): S.DECIDE,
+    (S.OBSERVE, E.BUDGET_EXHAUSTED): S.ABGEBROCHEN,
+    (S.OBSERVE, E.SCREEN_MISMATCH): S.FEHLGESCHLAGEN,
+    (S.DECIDE, E.DECIDED): S.POLICY,
+    (S.DECIDE, E.REQUEST_INPUT): S.BRAUCHT_INPUT,
+    (S.DECIDE, E.CLAIM_SUCCESS): S.GOAL_CHECK,
+    (S.DECIDE, E.CLAIM_FAILURE): S.FEHLGESCHLAGEN,
+    (S.DECIDE, E.BUDGET_EXHAUSTED): S.ABGEBROCHEN,
+    (S.DECIDE, E.FAULT): S.OBSERVE,
+    (S.DECIDE, E.TOO_MANY_FAULTS): S.FEHLGESCHLAGEN,
+    (S.POLICY, E.ALLOW): S.EXECUTE,
+    (S.POLICY, E.NEEDS_CONFIRM): S.CONFIRM,
+    (S.POLICY, E.DENY): S.OBSERVE,
+    (S.POLICY, E.TOO_MANY_FAULTS): S.FEHLGESCHLAGEN,
+    (S.CONFIRM, E.APPROVED): S.EXECUTE,
+    (S.CONFIRM, E.REJECTED): S.BRAUCHT_INPUT,
+    (S.EXECUTE, E.EXECUTED): S.VERIFY,
+    (S.EXECUTE, E.FAULT): S.OBSERVE,
+    (S.EXECUTE, E.TOO_MANY_FAULTS): S.FEHLGESCHLAGEN,
+    (S.VERIFY, E.VERIFIED): S.DECIDE,
+    (S.VERIFY, E.BUDGET_EXHAUSTED): S.ABGEBROCHEN,
+    (S.VERIFY, E.LOOP_DETECTED): S.BRAUCHT_INPUT,
+    (S.VERIFY, E.SCREEN_MISMATCH): S.FEHLGESCHLAGEN,
+    (S.GOAL_CHECK, E.GOAL_MET): S.ERFOLG,
+    (S.GOAL_CHECK, E.GOAL_NOT_MET): S.OBSERVE,
+    (S.GOAL_CHECK, E.BUDGET_EXHAUSTED): S.ABGEBROCHEN,
+    (S.GOAL_CHECK, E.TOO_MANY_FAULTS): S.FEHLGESCHLAGEN,
+}
+
+
 def transition(state: RunState, event: RunEvent) -> RunState:
-    """Übergangsfunktion (Platzhalter)."""
-    raise NotImplementedError
+    """Übergangsfunktion; jedes Paar außerhalb der Tabelle wirft `InvalidTransition`."""
+    if event is E.CRASH and state not in TERMINAL_STATES and state is not S.INIT:
+        return S.FEHLGESCHLAGEN
+    try:
+        return _TRANSITIONS[(state, event)]
+    except KeyError:
+        msg = f"Kein Übergang von {state.value} mit {event.value}."
+        raise InvalidTransition(msg) from None

@@ -2,10 +2,29 @@
 
 from __future__ import annotations
 
+import unicodedata
+
 from pydantic import BaseModel, ConfigDict
 
-from click_agent.domain.actions import ExecutableAction
-from click_agent.domain.task import Task
+from click_agent.domain.actions import (
+    KNOWN_KEYS,
+    Click,
+    Drag,
+    ExecutableAction,
+    Key,
+    Point,
+    Scroll,
+    TypeText,
+    Wait,
+)
+from click_agent.domain.task import (
+    ConfirmKind,
+    ConfirmRegion,
+    ConfirmRule,
+    Region,
+    ScreenSize,
+    Task,
+)
 
 
 class _Model(BaseModel):
@@ -34,6 +53,93 @@ class Deny(_Model):
 type PolicyVerdict = Allow | Confirm | Deny
 
 
+_ALLOWED_CONTROL_CHARS = frozenset("\n\r\t")
+_FORBIDDEN_CATEGORIES = frozenset({"Cc", "Zl", "Zp"})
+
+
+def _points(action: ExecutableAction) -> tuple[Point, ...]:
+    """Alle Bildschirmpunkte, die eine Aktion berührt."""
+    if isinstance(action, Click | Scroll):
+        return (action.point,)
+    if isinstance(action, Drag):
+        return (action.start, action.end)
+    return ()
+
+
+def _on_screen(point: Point, screen: ScreenSize) -> bool:
+    return 0 <= point.x < screen.width and 0 <= point.y < screen.height
+
+
+def _in_region(point: Point, region: Region) -> bool:
+    return (
+        region.x <= point.x < region.x + region.width
+        and region.y <= point.y < region.y + region.height
+    )
+
+
+def _has_forbidden_control_char(text: str) -> bool:
+    return any(
+        unicodedata.category(ch) in _FORBIDDEN_CATEGORIES and ch not in _ALLOWED_CONTROL_CHARS
+        for ch in text
+    )
+
+
+def _deny_reason(task: Task, action: ExecutableAction, limits: PolicyLimits) -> str | None:
+    """Gibt den Grund für ein Deny zurück oder `None`; die Reihenfolge ist die der Spezifikation."""
+    if action.kind not in task.allowed_kinds:
+        return f"Die Aktionsart {action.kind.value} ist für diese Aufgabe nicht erlaubt."
+    if not all(_on_screen(point, task.screen) for point in _points(action)):
+        return "Die Aktion zielt außerhalb des Bildschirms."
+    if isinstance(action, Key) and not set(action.keys) <= KNOWN_KEYS:
+        return "Die Tastenkombination enthält eine unbekannte Taste."
+    if isinstance(action, TypeText) and _has_forbidden_control_char(action.text):
+        return "Der Text enthält ein verbotenes Steuerzeichen."
+    return _limit_violation(action, limits)
+
+
+def _limit_violation(action: ExecutableAction, limits: PolicyLimits) -> str | None:
+    """Wertgrenzen (Regel 4)."""
+    if isinstance(action, Wait) and action.seconds > limits.max_wait_seconds:
+        return "Die Wartezeit ist zu lang."
+    if isinstance(action, TypeText) and len(action.text) > limits.max_text_length:
+        return "Der Text ist zu lang."
+    if isinstance(action, Scroll) and max(abs(action.dx), abs(action.dy)) > limits.max_scroll:
+        return "Die Scroll-Bewegung ist zu groß."
+    if isinstance(action, Key) and len(action.keys) > limits.max_keys:
+        return "Der Tasten-Akkord hat zu viele Tasten."
+    return None
+
+
+def _pressed_keys(action: Key | TypeText) -> frozenset[str]:
+    """Tasten, die eine Aktion drückt; Text zählt als Folge einzelner Tastendrücke."""
+    if isinstance(action, Key):
+        return frozenset(action.keys)
+    pressed: set[str] = set()
+    if "\n" in action.text or "\r" in action.text:
+        pressed.add("enter")
+    if "\t" in action.text:
+        pressed.add("tab")
+    return frozenset(pressed)
+
+
+def _rule_matches(rule: ConfirmRule, action: ExecutableAction) -> bool:
+    if isinstance(rule, ConfirmKind):
+        return action.kind == rule.kind
+    if isinstance(rule, ConfirmRegion):
+        return any(_in_region(point, rule.region) for point in _points(action))
+    # ConfirmKey: nur Key- und TypeText-Aktionen drücken Tasten.
+    if not isinstance(action, Key | TypeText):
+        return False
+    if isinstance(action, TypeText) and len(rule.keys) != 1:
+        return False
+    return set(rule.keys) <= _pressed_keys(action)
+
+
 def check(task: Task, action: ExecutableAction, limits: PolicyLimits) -> PolicyVerdict:
-    """Prüft eine Aktion gegen die Aufgabe (Platzhalter)."""
-    raise NotImplementedError
+    """Prüft eine Aktion gegen die Aufgabe; die erste zutreffende Regel gewinnt."""
+    reason = _deny_reason(task, action, limits)
+    if reason is not None:
+        return Deny(reason=reason)
+    if any(_rule_matches(rule, action) for rule in task.confirm_rules):
+        return Confirm(reason="Diese Aktion braucht laut Aufgabe eine Bestätigung.")
+    return Allow()

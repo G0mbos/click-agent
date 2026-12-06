@@ -1,14 +1,12 @@
-"""Aktionen des Agents (Spezifikation: docs/SPEC-LAUFKERN.md, Abschnitt 3).
-
-Platzhalter: Deklarationen stehen, Validierung und Normalisierung fehlen noch.
-"""
+"""Aktionen des Agents (Spezifikation: docs/SPEC-LAUFKERN.md, Abschnitt 3)."""
 
 from __future__ import annotations
 
+import string
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 class ActionKind(StrEnum):
@@ -24,12 +22,60 @@ class ActionKind(StrEnum):
 
 type MouseButton = Literal["left", "right", "middle"]
 
-KNOWN_KEYS: frozenset[str] = frozenset()
+KNOWN_KEYS: frozenset[str] = frozenset(
+    [
+        *string.ascii_lowercase,
+        *string.digits,
+        *(f"f{n}" for n in range(1, 25)),
+        *("enter", "tab", "space", "backspace", "delete", "escape", "insert"),
+        *("home", "end", "pageup", "pagedown", "up", "down", "left", "right"),
+        *("ctrl", "alt", "shift", "super", "capslock", "printscreen", "menu"),
+        *("plus", "minus", "comma", "period", "slash"),
+    ]
+)
+
+_KEY_ALIASES: dict[str, str] = {
+    "return": "enter",
+    "kp_enter": "enter",
+    "linefeed": "enter",
+    "control": "ctrl",
+    "esc": "escape",
+    "del": "delete",
+    "cmd": "super",
+    "win": "super",
+    "meta": "super",
+    "option": "alt",
+    "pgup": "pageup",
+    "pgdn": "pagedown",
+}
 
 
 def normalize_key(name: str) -> str:
-    """Normalisiert einen Tastennamen (Platzhalter)."""
-    raise NotImplementedError
+    """Normalisiert einen Tastennamen: Rand-Leerraum weg, klein, Alias aufgelöst."""
+    lowered = name.strip().lower()
+    return _KEY_ALIASES.get(lowered, lowered)
+
+
+def normalize_chord(keys: tuple[str, ...]) -> tuple[str, ...]:
+    """Normalisiert und sortiert einen Tasten-Akkord; wirft `ValueError` bei ungültigen Namen.
+
+    Wird von `Key` und `ConfirmKey` gemeinsam genutzt, damit beide gleich prüfen.
+    """
+    if not keys:
+        msg = "Ein Akkord braucht mindestens eine Taste."
+        raise ValueError(msg)
+    normalized = tuple(normalize_key(name) for name in keys)
+    for name in normalized:
+        if not name:
+            msg = "Ein Tastenname darf nicht leer sein."
+            raise ValueError(msg)
+        if "+" in name or any(ch.isspace() for ch in name):
+            msg = f"Ungültiger Tastenname {name!r}: kein '+' und kein Leerraum erlaubt."
+            raise ValueError(msg)
+    if len(set(normalized)) != len(normalized):
+        msg = "Eine Taste kommt im Akkord doppelt vor."
+        raise ValueError(msg)
+    return tuple(sorted(normalized))
 
 
 class _Model(BaseModel):
@@ -47,7 +93,7 @@ class Click(_Model):
     kind: Literal[ActionKind.CLICK] = ActionKind.CLICK
     point: Point
     button: MouseButton = "left"
-    count: int = 1
+    count: int = Field(default=1, ge=1, le=3)
     expectation: str | None = None
 
 
@@ -65,10 +111,17 @@ class Scroll(_Model):
     dy: int
     expectation: str | None = None
 
+    @model_validator(mode="after")
+    def _movement_is_not_zero(self) -> Scroll:
+        if self.dx == 0 and self.dy == 0:
+            msg = "Scroll braucht eine Bewegung (dx und dy nicht beide 0)."
+            raise ValueError(msg)
+        return self
+
 
 class TypeText(_Model):
     kind: Literal[ActionKind.TYPE_TEXT] = ActionKind.TYPE_TEXT
-    text: str
+    text: str = Field(min_length=1)
     expectation: str | None = None
 
 
@@ -77,16 +130,21 @@ class Key(_Model):
     keys: tuple[str, ...]
     expectation: str | None = None
 
+    @field_validator("keys")
+    @classmethod
+    def _normalize(cls, keys: tuple[str, ...]) -> tuple[str, ...]:
+        return normalize_chord(keys)
+
 
 class Wait(_Model):
     kind: Literal[ActionKind.WAIT] = ActionKind.WAIT
-    seconds: float
+    seconds: float = Field(gt=0, allow_inf_nan=False)
     expectation: str | None = None
 
 
 class RequestInput(_Model):
     kind: Literal[ActionKind.REQUEST_INPUT] = ActionKind.REQUEST_INPUT
-    question: str
+    question: str = Field(min_length=1)
 
 
 class Finish(_Model):

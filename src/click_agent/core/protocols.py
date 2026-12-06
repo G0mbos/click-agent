@@ -6,7 +6,7 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import Protocol
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from click_agent.core.state_machine import RunEvent, RunState
 from click_agent.domain.actions import Action, ExecutableAction
@@ -18,9 +18,9 @@ class _Model(BaseModel):
 
 
 class Usage(_Model):
-    input_tokens: int = 0
-    output_tokens: int = 0
-    cost_usd: Decimal = Decimal(0)
+    input_tokens: int = Field(default=0, ge=0)
+    output_tokens: int = Field(default=0, ge=0)
+    cost_usd: Decimal = Field(default=Decimal(0), ge=0, strict=True)  # strict: kein float
 
 
 class Observation(_Model):
