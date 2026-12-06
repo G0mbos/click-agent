@@ -30,6 +30,10 @@ target-version = "py312"
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "SIM", "ANN", "S", "N", "RUF", "PT"]
 
+[tool.ruff.lint.isort]
+# Fest eintragen: sonst stuft ruff click_agent.* als Drittanbieter ein, solange ein Modul noch fehlt (Test-first).
+known-first-party = ["click_agent"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
 
