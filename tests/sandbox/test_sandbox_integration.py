@@ -113,7 +113,7 @@ def test_run_with_x11_environment_and_file_goal_reaches_erfolg(tmp_path: Path) -
     assert result.state == RunState.ERFOLG
     assert result.cause == EndCause.GOAL_MET
     assert runner.commands == [
-        ("xdotool", "mousemove", "--sync", "20", "15", "click", "--repeat", "1", "1"),
+        ("xdotool", "mousemove", "20", "15", "click", "--repeat", "1", "1"),
         ("xdotool", "type", "--delay", "20", "--", "Hallo BDS421"),
         ("xdotool", "key", "--", "ctrl+s"),
     ]

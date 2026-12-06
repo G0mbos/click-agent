@@ -24,7 +24,7 @@ from click_agent.sandbox.x11 import XDOTOOL_KEYS, xdotool_commands
 
 
 def mousemove(x: int, y: int) -> tuple[str, ...]:
-    return ("xdotool", "mousemove", "--sync", str(x), str(y))
+    return ("xdotool", "mousemove", str(x), str(y))
 
 
 # --- Click -----------------------------------------------------------------------------------
@@ -34,7 +34,7 @@ def mousemove(x: int, y: int) -> tuple[str, ...]:
 def test_click_maps_button_to_xdotool_number(button: MouseButton, number: str) -> None:
     action = Click(point=Point(x=12, y=34), button=button)
     assert xdotool_commands(action) == (
-        ("xdotool", "mousemove", "--sync", "12", "34", "click", "--repeat", "1", number),
+        ("xdotool", "mousemove", "12", "34", "click", "--repeat", "1", number),
     )
 
 
@@ -42,16 +42,16 @@ def test_click_maps_button_to_xdotool_number(button: MouseButton, number: str) -
 def test_click_repeats_count_times(count: int) -> None:
     action = Click(point=Point(x=5, y=6), count=count)
     assert xdotool_commands(action) == (
-        ("xdotool", "mousemove", "--sync", "5", "6", "click", "--repeat", str(count), "1"),
+        ("xdotool", "mousemove", "5", "6", "click", "--repeat", str(count), "1"),
     )
 
 
 def test_click_coordinates_are_plain_decimal_strings_at_the_edges() -> None:
     assert xdotool_commands(Click(point=Point(x=0, y=0))) == (
-        ("xdotool", "mousemove", "--sync", "0", "0", "click", "--repeat", "1", "1"),
+        ("xdotool", "mousemove", "0", "0", "click", "--repeat", "1", "1"),
     )
     assert xdotool_commands(Click(point=Point(x=1279, y=799), button="right", count=2)) == (
-        ("xdotool", "mousemove", "--sync", "1279", "799", "click", "--repeat", "2", "3"),
+        ("xdotool", "mousemove", "1279", "799", "click", "--repeat", "2", "3"),
     )
 
 
@@ -64,13 +64,11 @@ def test_drag_presses_left_button_moves_and_releases() -> None:
         (
             "xdotool",
             "mousemove",
-            "--sync",
             "10",
             "20",
             "mousedown",
             "1",
             "mousemove",
-            "--sync",
             "300",
             "400",
             "mouseup",
@@ -253,3 +251,33 @@ def test_xdotool_keys_matches_spec_table() -> None:
 def test_every_known_key_alone_produces_one_key_command() -> None:
     for key in sorted(KNOWN_KEYS):
         assert xdotool_commands(Key(keys=(key,))) == (("xdotool", "key", "--", XDOTOOL_KEYS[key]),)
+
+
+# --- Regression: kein `--sync` (Spezifikation 1.1, Abschnitt 4) ------------------------------
+
+_points = st.builds(
+    Point, x=st.integers(min_value=0, max_value=1279), y=st.integers(min_value=0, max_value=799)
+)
+_mouse_actions = st.one_of(
+    st.builds(
+        Click,
+        point=_points,
+        button=st.sampled_from(["left", "middle", "right"]),
+        count=st.integers(min_value=1, max_value=3),
+    ),
+    st.builds(Drag, start=_points, end=_points),
+    st.builds(
+        Scroll,
+        point=_points,
+        dx=st.integers(min_value=-10, max_value=10),
+        dy=st.integers(min_value=1, max_value=10),
+    ),
+)
+
+
+@settings(max_examples=100, deadline=None)
+@given(action=_mouse_actions)
+def test_no_argv_contains_sync_option(action: Click | Drag | Scroll) -> None:
+    """Live-Befund: Steht der Zeiger schon am Ziel, hängt `mousemove --sync` ewig."""
+    for argv in xdotool_commands(action):
+        assert "--sync" not in argv

@@ -27,5 +27,6 @@ RUN useradd --create-home --shell /bin/bash agent \
     && chmod 1777 /tmp/.X11-unix
 USER agent
 ENV PATH="/app/.venv/bin:${PATH}"
+ENV GSETTINGS_BACKEND=memory
 
 ENTRYPOINT ["/app/sandbox/entrypoint.sh"]

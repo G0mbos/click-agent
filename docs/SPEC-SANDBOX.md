@@ -1,5 +1,5 @@
 # Spezifikation: Sandbox, Startbefehl und Demo-Video (M1, Baustein 6)
-Version 1.0 · Stand 2026-12-06 · Planänderung des Nutzers vom 2026-12-06: Testvideo innerhalb von etwa 4 Stunden, schlank, aber Test-first, ohne Mutation Testing (siehe `docs/PROTOKOLL.md`).
+Version 1.1 · Stand 2026-12-06 (ohne `--sync`, siehe Abschnitt 4) · Planänderung des Nutzers vom 2026-12-06: Testvideo innerhalb von etwa 4 Stunden, schlank, aber Test-first, ohne Mutation Testing (siehe `docs/PROTOKOLL.md`).
 
 ## 1. Ziel
 Ein Video zeigt, wie der Click Agent mit **Haiku 5.5** zwei Programme in einer Docker-Sandbox bedient:
@@ -45,13 +45,14 @@ Das Environment erfüllt das Protocol `Environment` des Laufkerns.
 
 | Aktion | argv |
 |---|---|
-| `Click(point, button, count)` | `("xdotool", "mousemove", "--sync", x, y, "click", "--repeat", count, btn)` |
-| `Drag(start, end)` | `("xdotool", "mousemove", "--sync", x1, y1, "mousedown", "1", "mousemove", "--sync", x2, y2, "mouseup", "1")` |
-| `Scroll(point, dx, dy)` | zuerst `mousemove --sync x y`, dann pro Richtung `("xdotool", "click", "--repeat", n, btn)`: dy < 0 ergibt 4, dy > 0 ergibt 5, dx < 0 ergibt 6, dx > 0 ergibt 7, mit `n = abs(...)`. Eine Richtung mit dem Wert 0 erzeugt keinen Befehl. |
+| `Click(point, button, count)` | `("xdotool", "mousemove", x, y, "click", "--repeat", count, btn)` |
+| `Drag(start, end)` | `("xdotool", "mousemove", x1, y1, "mousedown", "1", "mousemove", x2, y2, "mouseup", "1")` |
+| `Scroll(point, dx, dy)` | zuerst `mousemove x y`, dann pro Richtung `("xdotool", "click", "--repeat", n, btn)`: dy < 0 ergibt 4, dy > 0 ergibt 5, dx < 0 ergibt 6, dx > 0 ergibt 7, mit `n = abs(...)`. Eine Richtung mit dem Wert 0 erzeugt keinen Befehl. |
 | `TypeText(text)` | `("xdotool", "type", "--delay", "20", "--", text)`. Durch `--` wird Text, der mit `-` beginnt, nicht als Option gelesen. |
 | `Key(keys)` | `("xdotool", "key", "--", chord)`. `chord` setzt die Tasten mit `+` zusammen: **zuerst die Modifier in fester Reihenfolge** `ctrl`, `alt`, `shift`, `super`, danach die übrigen Tasten in der Reihenfolge von `keys`. Jede Taste wird über `XDOTOOL_KEYS` in einen X-Keysym übersetzt. |
 
 - Alle Zahlen sind Dezimal-Strings.
+- **Kein `--sync` bei `mousemove`** (Version 1.1, Live-Befund 2026-12-06): Steht der Zeiger schon am Ziel, z. B. in der Bildschirmmitte nach dem Start von Xvfb, wartet `--sync` ewig auf eine Bewegung. Die Folge war eine Zeitüberschreitung. Innerhalb eines xdotool-Aufrufs laufen die Befehle ohnehin der Reihe nach.
 - `XDOTOOL_KEYS` deckt **jede** Taste aus `KNOWN_KEYS` ab:
   - Buchstaben und Ziffern bleiben gleich
   - `f1`–`f24` werden zu `F1`–`F24`

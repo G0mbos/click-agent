@@ -446,11 +446,11 @@ def _tool_results(
 
 
 def _step_result(record: StepRecord, image: Block) -> tuple[list[Block], bool]:
-    """Inhalt und Fehlerflag für das erste `tool_use` nach dem Ausgang des letzten Schritts."""
+    """Inhalt und Fehlerflag für das erste `tool_use`; bei Fehlern nur Text (Bild folgt separat)."""
     if record.outcome == StepOutcome.EXECUTED:
         return [image], False
     text = f"{record.outcome.value}: {record.detail}" if record.detail else record.outcome.value
-    return [_text_block(text), image], True
+    return [_text_block(text)], True
 
 
 def _open_tool_uses(reply: Message) -> list[_OpenToolUse]:
@@ -516,7 +516,11 @@ class ClaudeDecider:
         if not self._open:
             return [_text_block(_NO_ACTION_HINT), image]
         content, is_error = _step_result(ctx.history[-1], image)
-        return _tool_results(self._open, content, first_is_error=is_error)
+        results = _tool_results(self._open, content, first_is_error=is_error)
+        if is_error:
+            # Fehlerergebnisse tragen nur Text; das neue Bild folgt hinter allen tool_result.
+            results.append(image)
+        return results
 
     def _ask(self, user_content: list[Block]) -> tuple[Message, Usage]:
         """Ein Request. Erst nach einer Antwort wird der Verlauf verlängert (nie vorher)."""

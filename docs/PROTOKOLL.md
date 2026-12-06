@@ -15,6 +15,30 @@
 
 ---
 
+## 2026-12-06 – Erster Live-Lauf (Haiku 5.5, Aufgabe „editor“): zwei Befunde
+**Ergebnis:** FEHLGESCHLAGEN/CRASH nach 2 Schritten, Kosten 0,0005 $. Die API nimmt `x-api-key` an (Spezifikation Client, 10.5).
+
+**Befund 1:** Klick auf (640, 400) endete mit „xdotool: Zeitüberschreitung nach 10 s“.
+- Ursache: Bei Xvfb steht der Zeiger nach dem Start genau dort. `mousemove --sync` wartet dann ewig auf eine Bewegung.
+- Lösung: `--sync` entfällt (Spezifikation Sandbox 1.1).
+
+**Befund 2:** Danach kam 400 von der API.
+- Mit einer Probe des Hauptagenten (etwa 0,05 Cent) bestätigt: `all content must be type text if is_error is true`.
+- Damit ist die offene Frage aus Spezifikation Adapter, Abschnitt 6 geklärt.
+- Ansätze:
+  - Bild erst im nächsten erfolgreichen `tool_result`. Nachteil: Claude sieht den Bildschirm nach einem Fehler nicht.
+  - Bild als eigener Block hinter den `tool_result`s. Die Probe hat das als gültig bestätigt.
+- Gewählt: der eigene Block (Spezifikation Adapter 1.3). Grund: Claude sieht sofort, was nach dem Fehler auf dem Bildschirm ist.
+
+**Weiter:** Test-first-Korrektur (test-writer, dann developer), danach erneuter Lauf „editor“. Der Nutzer hat den ersten Lauf freigegeben.
+
+**Zweiter Lauf nach der Korrektur:**
+- Ergebnis: **ERFOLG/GOAL_MET** in 9 Schritten: Klick, Text tippen, Ctrl+S, Dialog bedienen, Pfad tippen, Finish.
+- Verbrauch: 105.274 Eingabe- und 1.021 Ausgabe-Tokens, Kosten **0,0035 $**.
+- `out/notiz.txt` enthält „Hallo BDS421“. Das Video `out/editor.mp4` ist 26,7 s lang.
+
+---
+
 ## 2026-12-06 – Planänderung: Demo-Video in etwa 4 Stunden
 **Problem:** Der Nutzer braucht noch heute ein Testvideo, in dem der Click Agent mit Claude ein Programm so bedient, wie es geplant ist. Mit dem bisherigen Prozess (eigene Spezifikation pro Baustein, getrennte Commits für Tests und Code, Mutation Testing) wäre das nicht zu schaffen.
 

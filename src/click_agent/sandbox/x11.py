@@ -82,7 +82,6 @@ def xdotool_commands(action: ExecutableAction) -> tuple[tuple[str, ...], ...]:
                 (
                     _XDOTOOL,
                     "mousemove",
-                    "--sync",
                     x,
                     y,
                     "click",
@@ -96,13 +95,11 @@ def xdotool_commands(action: ExecutableAction) -> tuple[tuple[str, ...], ...]:
                 (
                     _XDOTOOL,
                     "mousemove",
-                    "--sync",
                     str(action.start.x),
                     str(action.start.y),
                     "mousedown",
                     "1",
                     "mousemove",
-                    "--sync",
                     str(action.end.x),
                     str(action.end.y),
                     "mouseup",
@@ -110,7 +107,9 @@ def xdotool_commands(action: ExecutableAction) -> tuple[tuple[str, ...], ...]:
                 ),
             )
         case Scroll():
-            commands = [(_XDOTOOL, "mousemove", "--sync", str(action.point.x), str(action.point.y))]
+            commands: list[tuple[str, ...]] = [
+                (_XDOTOOL, "mousemove", str(action.point.x), str(action.point.y))
+            ]
             for amount, negative, positive in ((action.dy, "4", "5"), (action.dx, "6", "7")):
                 if amount != 0:
                     button = negative if amount < 0 else positive

@@ -1,6 +1,6 @@
 # Spezifikation: Claude-Adapter (Meilenstein 1, Baustein 3)
 
-**Stand:** 2026-12-06 · **Status:** Version 1.2 (Klarstellungen aus den Tests, Abschnitt 12); 1.1 (408 und 499 vorübergehend, Entscheidung des Nutzers 2026-12-06); 1.0 freigegeben am 2026-12-06 (einschließlich der drei Hauptagent-Entscheidungen: ImageScaler, refusal, Kontextfenster)
+**Stand:** 2026-12-06 · **Status:** Version 1.3 (is_error nur Text, Bild als eigener Block, Abschnitt 6); 1.2 (Klarstellungen aus den Tests, Abschnitt 12); 1.1 (408 und 499 vorübergehend, Entscheidung des Nutzers 2026-12-06); 1.0 freigegeben am 2026-12-06 (einschließlich der drei Hauptagent-Entscheidungen: ImageScaler, refusal, Kontextfenster)
 **Grundlage:**
 - [RECHERCHE-CLAUDE-ADAPTER.md](RECHERCHE-CLAUDE-ADAPTER.md) (Fakten zur API)
 - [RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md), Abschnitt F (Modellwahl)
@@ -118,11 +118,11 @@ Der Adapter wertet die Antwort in dieser Reihenfolge aus.
 - **Offene `tool_use`:** Jedes `tool_use` aus der letzten Antwort bekommt in der nächsten Nutzer-Nachricht genau ein `tool_result` mit `toolset_name: "computer"` (nur bei Toolset-Membern), in der Reihenfolge der Blöcke.
   - Das erste `tool_use` wird nach `ctx.history[-1]` beantwortet:
     - `executed`: Inhalt ist das neue Bild, kein `is_error`.
-    - `denied`, `rejected`, `execution_error`, `decision_error`, `goal_not_met`: `is_error: true`. Inhalt ist zuerst `detail` als Text, danach das neue Bild.
+    - `denied`, `rejected`, `execution_error`, `decision_error`, `goal_not_met`: `is_error: true`. Inhalt ist **nur** `detail` als Text. Das neue Bild steht als eigener `image`-Block in derselben Nutzer-Nachricht **hinter allen** `tool_result`-Blöcken (Version 1.3, Live-Befund).
   - Andere Ausgänge beenden den Lauf, es gibt also kein weiteres `decide`.
 - **Keine offenen `tool_use`:** Der Fall tritt etwa nach einer leeren Antwort auf. Die Nutzer-Nachricht enthält dann einen kurzen Hinweistext und das neue Bild. Damit wird eine leere Antwort nie unverändert wiederholt.
 - **Nach einem Fehler beim Abbilden** (zum Beispiel einer Koordinate außerhalb) steht der Grund in `detail` des StepRecord und erreicht Claude so beim nächsten Mal.
-- **Ob `is_error` ein Bild tragen darf, ist nicht dokumentiert** (Recherche, „Unsicher“). Das prüft der erste Live-Test mit Haiku 5.5. Bei Fehler 400 bekommt `is_error` nur Text, und das Bild folgt im nächsten erfolgreichen `tool_result`. Das wäre eine Änderung der Spezifikation.
+- **Live-Befund 2026-12-06 (Haiku 5.5, Version 1.3):** Die API lehnt `is_error` mit Bild ab (400, `all content must be type text if is_error is true`). Text im `tool_result` und das Bild als eigener Block dahinter wird angenommen (Probe des Hauptagenten). Deshalb gilt die Regel oben.
 
 ## 7. Kosten
 - `PRICES: Mapping[ClaudeModel, ...]` mit `Decimal`-Preisen in $ pro Million Tokens, Stand 2026-12-06:
