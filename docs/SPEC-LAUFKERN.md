@@ -1,6 +1,6 @@
 # Spezifikation: Laufkern (Meilenstein 1, Baustein 1)
 
-**Stand:** 2026-12-06 · **Status:** Version 3.2, freigegeben am 2026-12-06 (Version 2 nach Gegenlesen durch den `Plan`-Agenten; Version 3 schließt 9 Lücken, die der `test-writer` gemeldet hat, siehe Abschnitt 11)
+**Stand:** 2026-12-06 · **Status:** Version 3.3, freigegeben am 2026-12-06 (Version 2 nach Gegenlesen durch den `Plan`-Agenten; Version 3 schließt 9 Lücken, die der `test-writer` gemeldet hat, siehe Abschnitt 11)
 **Grundlage:** [RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md) (Abschnitt D), Entscheidungen vom 2026-12-04 in [PROTOKOLL.md](PROTOKOLL.md)
 
 ## 1. Ziel
@@ -83,7 +83,7 @@ Fakes (`ScriptedDecider`, `FakeEnvironment`, `FakeHumanGate`, `FakeGoalCheck`, `
 5. Eine `ConfirmRule` trifft → `Confirm`.
 6. Sonst `Allow()`.
 
-`reason` ist ein verständlicher deutscher Satz und wird in Tests nicht wörtlich geprüft.
+`reason` ist ein verständlicher deutscher Satz. Tests prüfen nicht den Wortlaut, sondern ein Schlüsselwort mit Aussage (Punkt 20).
 
 ## 6. Budget (`core/budget.py`) und Schleifenerkennung
 **`BudgetLimits`** (Entscheidung des Nutzers): `max_steps=30`, `max_cost_usd=Decimal("0.50")`, `max_seconds=300.0`, `max_tokens: int | None = None` (optional, weil das Kostenlimit die Tokens schon begrenzt).
@@ -104,7 +104,7 @@ Fakes (`ScriptedDecider`, `FakeEnvironment`, `FakeHumanGate`, `FakeGoalCheck`, `
 - `Decider`: `decide(ctx: DecisionContext) -> Decision`; wirft `DecisionError(message, usage: Usage | None = None)`, wenn keine gültige Aktion entsteht. Der Runner verbucht `usage` auch dann.
   - `DecisionContext(task, observation, history: tuple[StepRecord, ...])` mit allen StepRecords der vorherigen Schritte.
   - `Decision(action: Action, usage: Usage)`.
-- `StepRecord(step: int, action: Action | None, outcome: StepOutcome, detail: str)`. `step` zählt ab 1. **Jeder Schritt erzeugt genau einen StepRecord**, also gilt am Ende `len(history) == steps`. `detail` ist Freitext und wird nicht geprüft.
+- `StepRecord(step: int, action: Action | None, outcome: StepOutcome, detail: str)`. `step` zählt ab 1. **Jeder Schritt erzeugt genau einen StepRecord**, also gilt am Ende `len(history) == steps`. `detail` ist Freitext; Tests prüfen höchstens ein Schlüsselwort (Punkt 20).
 - `StepOutcome`: `executed`, `denied`, `execution_error`, `decision_error`, `rejected` (Bestätigung abgelehnt), `budget_exhausted` (Aktion wegen Budget verworfen), `request_input`, `claim_failure`, `goal_met`, `goal_not_met`, `loop_detected` (ersetzt `executed` beim auslösenden Schritt).
 - `HumanGate`: `confirm(action: ExecutableAction, reason: str) -> bool`.
 - `GoalCheck`: `check(task: Task) -> bool`.
@@ -153,7 +153,7 @@ Fakes (`ScriptedDecider`, `FakeEnvironment`, `FakeHumanGate`, `FakeGoalCheck`, `
 - `RunConfig(budget=BudgetLimits(), policy=PolicyLimits(), loop_threshold=3, max_consecutive_faults=3)`.
 - `RunResult(state: RunState, cause: EndCause, reason: str, steps: int, usage: Usage, question: str | None, history: tuple[StepRecord, ...])`.
 - `EndCause`: `goal_met`, `claim_failure`, `request_input`, `confirm_rejected`, `loop`, `too_many_faults`, `screen_mismatch`, `crash`, `budget_steps`, `budget_cost`, `budget_tokens`, `budget_time`.
-- `question`: bei `request_input` genau `RequestInput.question`; bei `confirm_rejected` und `loop` ein nicht leerer Text; sonst `None`. `reason` ist Freitext und wird nicht wörtlich geprüft.
+- `question`: bei `request_input` genau `RequestInput.question`; bei `confirm_rejected` und `loop` ein nicht leerer Text; sonst `None`. `reason` ist Freitext; Tests prüfen ein Schlüsselwort, nicht den Wortlaut (Punkt 20).
 
 **Ablauf:**
 1. **Beobachten:** `OBSERVE` ruft `observe()` auf, außer der vorige Zustand war `VERIFY`. Dann gilt die Beobachtung aus `VERIFY`, und `VERIFY` prüft das Budget wie `OBSERVE` vor dem Schritt. `observe()` wird also genau einmal pro ausgeführter Aktion aufgerufen, plus einmal am Anfang und nach jedem Fehler. Nach **jedem** `observe()` gilt: Weicht `observation.size` von `task.screen` ab → `SCREEN_MISMATCH` → `FEHLGESCHLAGEN` (Ursache `screen_mismatch`), vor der Budget-Prüfung.
@@ -195,6 +195,12 @@ Fakes (`ScriptedDecider`, `FakeEnvironment`, `FakeHumanGate`, `FakeGoalCheck`, `
 14. **Wann der Ausgang feststeht:** sobald der zuständige Baustein geantwortet hat (`decide` mit `DecisionError` → `decision_error`, `policy` mit `Deny` → `denied`, Mensch lehnt ab → `rejected`, `GoalCheck` → `goal_met` bzw. Zielprüfung negativ, `Finish(failure)`, `RequestInput`, Aktion ausgeführt → `executed`, Schleifenerkennung in `VERIFY` meldet Schleife → `loop_detected`; Budget-Vorrang nach Punkt 5 und 13 gilt weiter). Ein danach folgender Ausfall (z. B. `Recorder.append` beim Aufzeichnen von `FAULT`, `DENY`, `REJECTED`, `GOAL_MET`) ändert den Ausgang nicht mehr; der Lauf endet trotzdem in `CRASH`.
 15. **Fail closed beim Aufzeichnen:** Jeder Übergang wird aufgezeichnet, **bevor** der nächste Baustein aufgerufen wird. Fällt der Recorder beim Aufzeichnen von `DECIDED` oder `ALLOW` aus, wird die Aktion nicht ausgeführt (Ausgang `crash`, `action` = entschiedene Aktion).
 16. **Schleife ohne Fingerprint:** Stürzt `observe` in `VERIFY` ab, gibt es keinen Fingerprint danach und damit keine Schleifenerkennung: Der Schritt bleibt `executed`, auch bei der 3. gleichen Aktion; der Lauf endet in `CRASH`.
+
+### Version 3.3 (vom Nutzer freigegeben am 2026-12-06, Befunde aus dem Mutation Testing)
+17. **Usage in der Aufzeichnung:** Jede verbuchte `Usage` steht **genau einmal** im Feld `usage` eines `RecordedEvent`, und zwar beim Übergang aus `DECIDE`, der auf den `decide`-Aufruf folgt (`DECIDED`, `CLAIM_SUCCESS`, `CLAIM_FAILURE`, `REQUEST_INPUT`, `FAULT`, `TOO_MANY_FAULTS`, `BUDGET_EXHAUSTED`). Alle anderen Ereignisse tragen `usage=None`. `DecisionError` ohne `usage` → `usage=None` (keine Angabe, nicht `Usage()`). Folge: Die Summe aller `usage` der Aufzeichnung ist gleich `RunResult.usage`, die Kosten pro Aufgabe lassen sich aus der Aufzeichnung allein rekonstruieren. Diese Summen-Garantie gilt für Läufe ohne Ausfall des Recorders (ein Ausfall endet ohnehin in `CRASH`). Eine `Usage()` mit lauter Nullen gilt als verbucht und wird als `Usage()` aufgezeichnet. Stürzt `decide` ab (keine `DecisionError`), wird nichts verbucht; `CRASH` trägt `usage=None`.
+18. **Grund bei der Bestätigung:** Der Runner ruft `HumanGate.confirm(action, reason)` mit dem `reason` des `Confirm` der Policy auf, unverändert. So sieht der Mensch, welche Regel greift.
+19. **`fingerprint` und `action` im `RecordedEvent`:** `START` trägt beides als `None`. `fingerprint` ist der Fingerprint der zuletzt aufgenommenen Beobachtung (`OBSERVED`: die gerade aufgenommene; `VERIFIED`: die nach der Ausführung). Stürzt `observe` in `VERIFY` ab, trägt das folgende Ereignis `fingerprint=None` (es gibt kein Bild nach der Aktion). `action` ist die Aktion des laufenden Schritts, sobald `decide` sie geliefert hat (z. B. `DECIDED`, `CLAIM_SUCCESS`); Ereignisse aus `VERIFY` (`VERIFIED`, `LOOP_DETECTED`, `SCREEN_MISMATCH`, `BUDGET_EXHAUSTED`) tragen noch die ausgeführte Aktion. Ereignisse aus `OBSERVE` und alle anderen ohne gelieferte Aktion tragen `None`.
+20. **Texte in Tests:** `reason`, `detail` und Meldungen von Ausnahmen werden über ein Schlüsselwort mit Aussage geprüft (Regel, Grenzwert, Aktionsart, Zustand, Ereignis), nicht über den Wortlaut. Umformulieren bricht keine Tests; ein leerer oder ersetzter Text fällt auf.
 
 ## 10. Erwartete Tests (für den `test-writer`, Auswahl)
 - **Property-based (Hypothesis):** Für beliebige Folgen von Entscheidungen, `DecisionError`s, Ausführungsfehlern, Bestätigungs-Antworten, Fingerprints und Zielprüfungen gilt: `run` endet in genau einem Endzustand ohne Ausnahme; `steps <= max_steps`; `len(history) == steps`; nach erschöpftem Budget keine Ausführung; keine `Deny`-Aktion und keine nicht bestätigte `Confirm`-Aktion erreicht `execute`; die Recorder-Ereignisse bilden einen gültigen Pfad durch die Tabelle und enden in `RunResult.state`.

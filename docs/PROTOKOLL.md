@@ -15,6 +15,16 @@
 
 ---
 
+## 2026-12-06 – Tests gegen überlebende Mutanten
+**Ergebnis:** 51 neue Tests (2090 → 2141, alle grün; nur Ergänzungen, kein Produktionscode). mutmut danach: 626 getötet, 2 Timeout, 50 überlebt (Score 92,6 %). Die 50 sind bewertet: 26 bewusst akzeptiert (`XX`-Rahmen um unveränderten Text), 22 äquivalent (z. B. `None` statt `False`, Startwerte, die vor dem Lesen neu gesetzt werden, unerreichbare Schutzprüfungen), 2 unwichtig (Freitext `detail`). Kein echter Fehler im Produktionscode.
+**Offene Spezifikationsfragen (test-writer):** (1) Usage aus `DecisionError`, `RequestInput` und `Finish(failure)` wird verbucht, aber nicht aufgezeichnet – Kosten pro Lauf so nicht aus der Aufzeichnung rekonstruierbar. (2) Welchen `fingerprint`/`action` trägt ein `RecordedEvent` (getestet: aktuelle Beobachtung, Aktion des Schritts). (3) `HumanGate.confirm` bekommt einen festen Text statt `Confirm.reason` der Policy. (4) Spezifikation sagt noch „reason/detail nicht geprüft“ – Schlüsselwort-Prüfung nachtragen.
+**Gewählt (Nutzer):** (1) jede verbuchte Usage genau einmal aufzeichnen, ohne Angabe `None`; damit ist auch die alte Frage `None` vs. `Usage()` entschieden. (2) Der Mensch sieht bei der Bestätigung den Grund der Policy. (3) und (4) festgeschrieben. Alles als Spezifikation 3.3, Punkte 17–20; Umsetzung Test-first. Nachfragen des test-writer (Nutzer, alle Empfehlungen): `Usage()` wird aufgezeichnet; Absturz in `decide` verbucht nichts; Summen-Garantie nur ohne Recorder-Ausfall; Ereignisse aus VERIFY tragen die ausgeführte Aktion, aus OBSERVE `None`; nach Absturz von `observe` in VERIFY `fingerprint=None`.
+
+## 2026-12-06 – Erster voller mutmut-Lauf über den Laufkern
+**Ergebnis:** 678 Mutanten in 32 min (4 Prozesse): 533 getötet, 5 Timeout (gelten als erkannt), 140 überlebt, 0 „no tests“, 0 „suspicious“. Mutation-Score 79 %. Die Zuordnung Test → Funktion ist gesund (46 Funktionen); Sperre M1 in Commit `0625c26`.
+**Überlebende, gruppiert:** (1) Meldetexte (ca. 49: policy, normalize_chord, runner, state_machine) – geprüft wird die Ausnahme, nicht der Wortlaut. (2) Runner-Interna (ca. 85) – z. B. `goal_check(None)` statt Aufgabe, `observation = None` im aufgezeichneten Ereignis: Fakes ignorieren Argumente, Tests prüfen den Inhalt der Aufzeichnung nicht vollständig. (3) Budget (4): `add_human_wait` summiert nicht (`+=` → `=`) – echte Lücke. (4) Policy.check (3).
+**Gewählt (Nutzer):** Lücken bei Budget und Runner schließen (Summen, vollständiger Inhalt der Aufzeichnung, Fakes merken sich Argumente); Meldetexte nur im Kerninhalt prüfen (Schlüsselwort wie Regel oder Grenzwert, nicht der ganze Satz), damit Umformulierungen keine Tests brechen. Danach erneuter mutmut-Lauf.
+
 ## 2026-12-06 – Ursache „no tests“ bei mutmut gefunden
 **Problem:** mutmut zeigte „<no tests>“ für Funktionen hinter Pydantic-Validatoren und `record/memory.py`.
 **Ursache (researcher, am Code von mutmut 3.10.0 belegt, vom Hauptagenten nachgeprüft):** Ein Fehler in mutmut: `mutmut print-time-estimates` leert die Zuordnung Test → Funktion in `mutants/mutmut-stats.json` (`_cleanup_stale_stats`, `__main__.py:442`/`886`, weil `current_function_hashes` nur bei `mutmut run` gefüllt wird). Pydantic, `.pth`-Datei, Windows und Hypothesis sind nicht die Ursache. Der Probelauf selbst hatte Tests.
