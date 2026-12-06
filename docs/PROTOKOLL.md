@@ -15,6 +15,12 @@
 
 ---
 
+## 2026-12-06 – Spezifikation 3.3 umgesetzt, mutmut abgeschlossen
+**Ergebnis:** Tests `31a6495` (16 rot) → Runner `8e8596c` (2176 grün, Tests unverändert, Coverage 99 %, runner.py 98 %). Neuer voller mutmut-Lauf (leeres `mutants/`, 18 min): 679 Mutanten, 622 getötet, 2 Timeout, 55 überlebt, 0 „no tests“, 0 „suspicious“, Score 91,9 %.
+**Bewertung der Überlebenden:** Die 50 aus dem letzten Lauf sind unverändert eingeordnet (Meldetexte, `None` statt `False`, Startwerte, unerreichbare Schutzprüfungen wie `_decided_action` `or`→`and`). Die 5 neuen sind äquivalent: Startwerte von `_pending_usage`/`_confirm_reason` (werden vor dem Lesen gesetzt) und drei Mutanten in `_record` rund um das Zurücksetzen von `_pending_usage` (`_on_decide` setzt es zu Beginn jedes Schritts zurück, gelesen wird es nur im Zustand DECIDE). Score sinkt leicht, weil getötete Mutanten des entfernten festen Bestätigungstexts wegfallen. Kein echter Fehler.
+**Gewählt:** mutmut für den Laufkern abgeschlossen; keine `# pragma: no mutate`-Markierungen (die Bewertung steht hier).
+**Offen / Nächster Schritt:** Koordinaten (`domain/geometry.py`).
+
 ## 2026-12-06 – Tests gegen überlebende Mutanten
 **Ergebnis:** 51 neue Tests (2090 → 2141, alle grün; nur Ergänzungen, kein Produktionscode). mutmut danach: 626 getötet, 2 Timeout, 50 überlebt (Score 92,6 %). Die 50 sind bewertet: 26 bewusst akzeptiert (`XX`-Rahmen um unveränderten Text), 22 äquivalent (z. B. `None` statt `False`, Startwerte, die vor dem Lesen neu gesetzt werden, unerreichbare Schutzprüfungen), 2 unwichtig (Freitext `detail`). Kein echter Fehler im Produktionscode.
 **Offene Spezifikationsfragen (test-writer):** (1) Usage aus `DecisionError`, `RequestInput` und `Finish(failure)` wird verbucht, aber nicht aufgezeichnet – Kosten pro Lauf so nicht aus der Aufzeichnung rekonstruierbar. (2) Welchen `fingerprint`/`action` trägt ein `RecordedEvent` (getestet: aktuelle Beobachtung, Aktion des Schritts). (3) `HumanGate.confirm` bekommt einen festen Text statt `Confirm.reason` der Policy. (4) Spezifikation sagt noch „reason/detail nicht geprüft“ – Schlüsselwort-Prüfung nachtragen.
