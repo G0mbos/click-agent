@@ -331,11 +331,24 @@ class Harness:
     human: FakeHumanGate
     goal_check: FakeGoalCheck
     recorder: InMemoryRecorder
+    # docs/SPEC-DEMO-UI.md, Abschnitt 2. `None`: Feld nicht übergeben (Standard des Runners).
+    stop_requested: Callable[[], bool] | None = None
 
     def deps(
         self,
         policy: Callable[[Task, ExecutableAction, PolicyLimits], PolicyVerdict] | None = None,
     ) -> RunnerDeps:
+        if self.stop_requested is not None:
+            return RunnerDeps(
+                decider=self.decider,
+                environment=self.environment,
+                human=self.human,
+                goal_check=self.goal_check,
+                recorder=self.recorder,
+                clock=self.clock,
+                policy=policy if policy is not None else policy_check,
+                stop_requested=self.stop_requested,
+            )
         if policy is None:
             return RunnerDeps(
                 decider=self.decider,

@@ -1,0 +1,266 @@
+"""Freitext und Vorlagen (docs/SPEC-DEMO-UI.md, Abschnitte 4, 5 und 11.3).
+
+`build_run_plan` ist pur: übernimmt Programmstart, Bildschirm, Aktionsarten und Bestätigungsregeln
+aus der Vorlage, ersetzt Ziel (und bei Freitext die ID), begrenzt das Budget und entscheidet über
+die Zielprüfung. Ungültige Anfragen (die 422-Fälle) scheitern mit `ValueError` (auch
+`ValidationError`), egal ob schon `StartRequest` oder erst `build_run_plan` sie ablehnt.
+"""
+
+from __future__ import annotations
+
+import json
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+from pydantic import ValidationError
+from ui_fakes import (
+    EDITOR_GOAL,
+    WEB_GOAL,
+    repo_root,
+    start_request,
+    template,
+    template_data,
+)
+
+from click_agent.cli import TaskFile
+from click_agent.core.budget import BudgetLimits
+from click_agent.ui.plan import ClaimedGoalCheck, StartRequest, build_run_plan, load_templates
+
+
+def build(data: dict[str, object], name: str = "editor") -> None:
+    """Validiert und baut; wirft bei ungültiger Anfrage."""
+    build_run_plan(template(), name, StartRequest.model_validate(data))
+
+
+def request_data(**overrides: object) -> dict[str, object]:
+    data: dict[str, object] = {
+        "template": "editor",
+        "goal": "Öffne ein Fenster.",
+        "max_cost_usd": "0.10",
+    }
+    data.update(overrides)
+    return data
+
+
+# --- Vorlagenziel: geprüft ------------------------------------------------------------------------
+
+
+def test_template_goal_is_verified_with_goal_file() -> None:
+    tpl = template()
+    result = build_run_plan(tpl, "editor", start_request(EDITOR_GOAL))
+    assert result.verified is True
+    assert result.goal_file == Path("/out/notiz.txt")
+    assert result.task.id == "editor"
+    assert result.task.goal == EDITOR_GOAL
+
+
+def test_template_goal_with_surrounding_whitespace_counts_as_template() -> None:
+    result = build_run_plan(template(), "editor", start_request(f"  {EDITOR_GOAL}\n "))
+    assert result.verified is True
+    assert result.goal_file == Path("/out/notiz.txt")
+    assert result.task.id == "editor"
+
+
+def test_plan_takes_launch_screen_kinds_and_rules_from_template() -> None:
+    tpl = template()
+    for goal in (EDITOR_GOAL, "Etwas ganz anderes."):
+        result = build_run_plan(tpl, "editor", start_request(goal))
+        assert result.launch == tpl.launch
+        assert result.startup_seconds == tpl.startup_seconds
+        assert result.task.screen == tpl.task.screen
+        assert result.task.allowed_kinds == tpl.task.allowed_kinds
+        assert result.task.confirm_rules == tpl.task.confirm_rules
+
+
+# --- Freitext: ungeprüft --------------------------------------------------------------------------
+
+
+def test_free_text_is_not_verified_and_has_no_goal_file() -> None:
+    result = build_run_plan(template(), "editor", start_request("Öffne das Hilfe-Menü."))
+    assert result.verified is False
+    assert result.goal_file is None
+
+
+def test_free_text_replaces_goal_and_id() -> None:
+    result = build_run_plan(template(), "editor", start_request("Öffne das Hilfe-Menü."))
+    assert result.task.goal == "Öffne das Hilfe-Menü."
+    assert result.task.id == "editor-freitext"
+
+
+@pytest.mark.parametrize("name", ["editor", "notizen"])
+def test_plan_carries_the_template_name(name: str) -> None:
+    for goal in (EDITOR_GOAL, "Öffne das Hilfe-Menü."):
+        assert build_run_plan(template(), name, start_request(goal)).template_name == name
+
+
+def test_goal_is_stored_trimmed() -> None:
+    result = build_run_plan(template(), "editor", start_request("  Öffne das Menü.\t "))
+    assert result.task.goal == "Öffne das Menü."
+
+
+def test_free_text_id_uses_the_template_name() -> None:
+    result = build_run_plan(template(), "notizen", start_request("Öffne das Hilfe-Menü."))
+    assert result.task.id == "notizen-freitext"
+
+
+def test_goal_of_another_template_is_free_text() -> None:
+    result = build_run_plan(template(), "editor", start_request(WEB_GOAL))
+    assert result.verified is False
+    assert result.goal_file is None
+
+
+def test_claimed_goal_check_always_true() -> None:
+    plan = build_run_plan(template(), "editor", start_request("Öffne das Hilfe-Menü."))
+    assert ClaimedGoalCheck().check(plan.task) is True
+
+
+# --- Budget ---------------------------------------------------------------------------------------
+
+
+def test_budget_takes_cost_from_request() -> None:
+    result = build_run_plan(template(), "editor", start_request(cost="0.07"))
+    assert isinstance(result.budget, BudgetLimits)
+    assert result.budget.max_cost_usd == Decimal("0.07")
+
+
+@pytest.mark.parametrize(("template_steps", "expected"), [(25, 25), (30, 30), (31, 30), (100, 30)])
+def test_max_steps_is_capped_at_30(template_steps: int, expected: int) -> None:
+    result = build_run_plan(template(max_steps=template_steps), "editor", start_request())
+    assert result.budget.max_steps == expected
+
+
+@pytest.mark.parametrize(
+    ("template_seconds", "expected"), [(240, 240), (300, 300), (301, 300), (900, 300)]
+)
+def test_max_seconds_is_capped_at_300(template_seconds: float, expected: float) -> None:
+    result = build_run_plan(template(max_seconds=template_seconds), "editor", start_request())
+    assert result.budget.max_seconds == expected
+
+
+@pytest.mark.parametrize("cost", ["0.01", "0.10", "0.30", "0.3"])
+def test_cost_inside_limits_is_accepted(cost: str) -> None:
+    result = build_run_plan(template(), "editor", start_request(cost=cost))
+    assert result.budget.max_cost_usd == Decimal(cost)
+
+
+@settings(max_examples=50, deadline=None)
+@given(
+    steps=st.integers(min_value=1, max_value=500),
+    seconds=st.integers(min_value=1, max_value=5000),
+    cents=st.integers(min_value=1, max_value=30),
+)
+def test_budget_never_exceeds_server_limits(steps: int, seconds: int, cents: int) -> None:
+    cost = Decimal(cents) / 100
+    result = build_run_plan(
+        template(max_steps=steps, max_seconds=seconds), "editor", start_request(cost=str(cost))
+    )
+    assert result.budget.max_steps == min(steps, 30)
+    assert result.budget.max_seconds == min(seconds, 300)
+    assert result.budget.max_cost_usd == cost
+
+
+# --- 422-Fälle ------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("cost", ["0", "0.00", "-0.01", "0.31", "0.300001", "1", "abc"])
+def test_cost_outside_limits_is_rejected(cost: str) -> None:
+    with pytest.raises(ValueError):  # noqa: PT011  (ValidationError ist ein ValueError)
+        build(request_data(max_cost_usd=cost))
+
+
+@pytest.mark.parametrize("goal", ["", "   ", "\n\t "])
+def test_empty_goal_is_rejected(goal: str) -> None:
+    with pytest.raises(ValueError):  # noqa: PT011
+        build(request_data(goal=goal))
+
+
+def test_goal_with_500_characters_is_accepted() -> None:
+    result = build_run_plan(template(), "editor", start_request("a" * 500))
+    assert result.task.goal == "a" * 500
+
+
+def test_goal_with_500_characters_after_trimming_is_accepted() -> None:
+    result = build_run_plan(template(), "editor", start_request("  " + "a" * 500 + "  "))
+    assert result.task.goal == "a" * 500
+
+
+def test_goal_with_501_characters_is_rejected() -> None:
+    with pytest.raises(ValueError):  # noqa: PT011
+        build(request_data(goal="a" * 501))
+
+
+@pytest.mark.parametrize("cost", [0.1, 1, Decimal("0.10")])
+def test_cost_must_be_a_string(cost: object) -> None:
+    # Abschnitt 13.10: nur String (strict); als JSON-Zahl 422.
+    with pytest.raises(ValidationError):
+        StartRequest.model_validate(request_data(max_cost_usd=cost))
+
+
+def test_cost_as_json_number_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        StartRequest.model_validate_json(json.dumps(request_data(max_cost_usd=0.1)))
+
+
+def test_unknown_field_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        StartRequest.model_validate(request_data(max_steps=100))
+
+
+@pytest.mark.parametrize("missing", ["template", "goal", "max_cost_usd"])
+def test_missing_field_is_rejected(missing: str) -> None:
+    data = request_data()
+    del data[missing]
+    with pytest.raises(ValidationError):
+        StartRequest.model_validate(data)
+
+
+# --- Vorlagen laden -------------------------------------------------------------------------------
+
+
+def write(path: Path, data: dict[str, object]) -> None:
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_load_templates_uses_file_stem_as_name(tmp_path: Path) -> None:
+    write(tmp_path / "editor.json", template_data())
+    write(tmp_path / "web.json", template_data(task_id="web", goal_path="/out/bestellung.txt"))
+    loaded = load_templates(tmp_path)
+    assert set(loaded) == {"editor", "web"}
+    assert isinstance(loaded["editor"], TaskFile)
+    assert loaded["web"].task.id == "web"
+
+
+def test_load_templates_ignores_other_files(tmp_path: Path) -> None:
+    write(tmp_path / "editor.json", template_data())
+    (tmp_path / "liesmich.txt").write_text("kein JSON", encoding="utf-8")
+    assert set(load_templates(tmp_path)) == {"editor"}
+
+
+@pytest.mark.parametrize(
+    "goal_path",
+    ["/tmp/notiz.txt", "/outside/notiz.txt", "/out", "/out/../etc/passwd", "notiz.txt", "out/x"],  # noqa: S108
+)
+def test_template_with_goal_outside_out_is_rejected(tmp_path: Path, goal_path: str) -> None:
+    write(tmp_path / "editor.json", template_data(goal_path=goal_path))
+    with pytest.raises(ValueError):  # noqa: PT011
+        load_templates(tmp_path)
+
+
+def test_template_goal_in_subfolder_of_out_is_accepted(tmp_path: Path) -> None:
+    write(tmp_path / "editor.json", template_data(goal_path="/out/sub/notiz.txt"))
+    assert set(load_templates(tmp_path)) == {"editor"}
+
+
+def test_task_file_title_is_optional() -> None:
+    assert TaskFile.model_validate(template_data(title="Mousepad")).title == "Mousepad"
+    TaskFile.model_validate(template_data(title=None))
+
+
+def test_sandbox_templates_load_with_titles() -> None:
+    loaded = load_templates(repo_root() / "sandbox" / "tasks")
+    assert set(loaded) == {"web", "editor"}
+    assert loaded["web"].title == "Bestellformular (Firefox)"
+    assert loaded["editor"].title == "Mousepad"

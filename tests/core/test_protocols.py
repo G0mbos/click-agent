@@ -79,6 +79,7 @@ def test_end_cause_has_exactly_the_specified_values() -> None:
         "budget_cost",
         "budget_tokens",
         "budget_time",
+        "stopped_by_human",  # docs/SPEC-DEMO-UI.md, Abschnitt 2
     }
     for c in EndCause:
         assert c.value == c.name.lower()

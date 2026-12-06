@@ -46,6 +46,7 @@ class EndCause(StrEnum):
     BUDGET_COST = "budget_cost"
     BUDGET_TOKENS = "budget_tokens"
     BUDGET_TIME = "budget_time"
+    STOPPED_BY_HUMAN = "stopped_by_human"
 
 
 class RunConfig(BaseModel):
@@ -55,6 +56,10 @@ class RunConfig(BaseModel):
     policy: PolicyLimits = Field(default_factory=PolicyLimits)
     loop_threshold: int = 3
     max_consecutive_faults: int = 3
+
+
+def _never_stop() -> bool:
+    return False
 
 
 @dataclass(frozen=True)
@@ -68,6 +73,8 @@ class RunnerDeps:
     recorder: Recorder
     clock: Clock
     policy: Callable[[Task, ExecutableAction, PolicyLimits], PolicyVerdict] = check
+    # Stopp durch den Menschen (docs/SPEC-DEMO-UI.md, Abschnitt 2); Standard: nie.
+    stop_requested: Callable[[], bool] = _never_stop
 
 
 class RunResult(BaseModel):
@@ -120,6 +127,7 @@ class _Runner:
         self._reason = ""
         self._question: str | None = None
         self._pending_usage: Usage | None = None  # verbucht, noch nicht aufgezeichnet
+        self._pending_rationale = ""  # Begründung der Entscheidung, gehört zu `_pending_usage`
         self._confirm_reason = ""  # Grund der Policy für die Bestätigung
 
     # --- Hauptschleife ---------------------------------------------------------------------
@@ -176,6 +184,7 @@ class _Runner:
         """
         target = transition(self._state, event)
         usage = self._pending_usage if self._state is RunState.DECIDE else None
+        rationale = self._pending_rationale if self._state is RunState.DECIDE else ""
         observation = self._observation
         recorded = RecordedEvent(
             seq=self._seq,
@@ -188,6 +197,7 @@ class _Runner:
             fingerprint=observation.fingerprint if observation is not None else None,
             usage=usage,
             detail=detail,
+            rationale=rationale,
         )
         try:
             self._deps.recorder.append(recorded)
@@ -199,6 +209,8 @@ class _Runner:
         self._state = target
         if usage is not None:
             self._pending_usage = None
+        if rationale:
+            self._pending_rationale = ""
 
     def _close_step(self, outcome: StepOutcome, detail: str) -> None:
         """Hält den Ausgang des laufenden Schritts fest (genau ein StepRecord pro Schritt)."""
@@ -264,16 +276,28 @@ class _Runner:
         self._action = None
         if self._observe() is None:
             return
+        if self._stop_requested():
+            return
         limit = self._budget.check_before_step(self._deps.clock.now())
         if limit is not None:
             self._finish_budget(limit)
         else:
             self._record(RunEvent.OBSERVED)
 
+    def _stop_requested(self) -> bool:
+        """Beendet den Lauf auf Wunsch des Menschen; eine Ausnahme dort wird zu CRASH."""
+        if not self._deps.stop_requested():
+            return False
+        self._finish(RunEvent.STOPPED, EndCause.STOPPED_BY_HUMAN, "Vom Menschen gestoppt.")
+        return True
+
     def _on_decide(self) -> None:
         self._action = None
+        if self._stop_requested():
+            return  # vor `count_step`: kein offener Schritt, kein StepRecord
         self._over_budget = None
         self._pending_usage = None
+        self._pending_rationale = ""
         self._step_open = True
         self._budget.count_step()
         context = DecisionContext(
@@ -288,6 +312,7 @@ class _Runner:
             return
         self._budget.add_usage(decision.usage)
         self._pending_usage = decision.usage
+        self._pending_rationale = decision.rationale
         self._action = decision.action
         self._over_budget = self._budget.check_after_decision(self._deps.clock.now())
         self._dispatch_decision(decision.action)
@@ -406,7 +431,9 @@ class _Runner:
             )
             return
         limit = self._budget.check_before_step(self._deps.clock.now())
-        if limit is not None:
+        # Der Stopp hat Vorrang vor dem Budget: Es gibt kein (VERIFY, STOPPED), also geht es
+        # nach DECIDE weiter, und dort wird der Stopp wirksam (Spezifikation 2 und 13.1).
+        if limit is not None and not self._deps.stop_requested():
             self._finish_budget(limit)
         else:
             self._record(RunEvent.VERIFIED)

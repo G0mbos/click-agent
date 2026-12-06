@@ -15,6 +15,44 @@
 
 ---
 
+## 2026-12-06 – Klicks im Demo-Video sichtbar machen, Einordnung im Markt
+**Problem:**
+- Im Video `editor.mp4` sind die Klicks kaum zu erkennen.
+- Der Nutzer will den Click Agent „wie eine Demo für andere, wie es die großen Anbieter machen“ zeigen.
+- Seine Frage: Sind wir die Ersten?
+
+**Recherche:** `researcher`, abgelegt in `docs/RECHERCHE-HARNESS.md`, Abschnitt G. Wir sind nicht die Ersten. Unterscheidend ist die Kombination aus vorhersagbarem Harness, fairem Vergleich lokal gegen Claude und Test-first.
+
+**Besprochene Ansätze:**
+- (a) Mauszeiger im Video: nur als Zusatz
+- (b) Live-Overlay auf dem X-Display: **verworfen**, weil es die Screenshots des Agenten verfälscht
+- (c) Nachbearbeitung aus `events.jsonl` (so macht es Warp)
+- Live-Demo wie bei Anthropic: noVNC plus Bedienfläche
+
+**Gewählt:** Demo-Oberfläche „wie bei Anthropic, mit Extras“:
+- im Browser auf localhost
+- links Aufgabe (Freitext, dazu Vorlagen für Bestellformular und Mousepad), Programmauswahl, Start und Stopp, Schritt-Log mit Begründung, Kosten und Budget, Ja/Nein-Knöpfe für Rückfragen
+- rechts der Live-Bildschirm per noVNC, **nur ansehen**
+- Klick-Ringe als Overlay in der Webseite, damit sie nicht in den Screenshots des Agenten landen
+
+**Verworfen:**
+- „Übernehmen“ wie bei OpenAI: Der Agent sähe fremde Änderungen, das widerspricht „vorhersagbar und begrenzt“. Kommt eventuell später als eigener Baustein.
+- nur Vorlagen: weniger überzeugend in der Demo
+
+Bei Freitext prüft der Harness kein Ziel, das Modell meldet „fertig“. Das Log kennzeichnet solche Läufe.
+
+**Technik:** Laut Recherche fällt die Wahl auf x11vnc mit `-viewonly`, noVNC 1.7.0 als Tarball und Starlette mit uvicorn auf einem Port, inklusive WebSocket-Proxy. Die Seite ist nur über 127.0.0.1 erreichbar, dazu kommen eine Host- und Origin-Prüfung.
+
+**Weitere Entscheidungen des Nutzers (AskUserQuestion):**
+- **Begründung:** Der System-Prompt verlangt einen Satz pro Aktion, ersatzweise gilt die Thinking-Zusammenfassung. Verworfen wurde, nur Thinking zu nutzen, weil es bei Haiku oft leer ist.
+- **Stopp:** eigene Endursache `stopped_by_human`. Verworfen wurde, den Container hart zu beenden, weil es dann keinen sauberen Endzustand gibt.
+- **Freitext:** Ergebnis „ungeprüft“ (`verified=false`). Verworfen wurde, das wie Erfolg zu behandeln, weil die Anzeige dann nicht ehrlich wäre.
+- **Budget:** in der UI einstellbar, hart begrenzt auf höchstens 0,30 $.
+
+**Spezifikation:** `docs/SPEC-DEMO-UI.md` 1.0. **Nächster Schritt:** test-writer, dann developer, dann verifier.
+
+---
+
 ## 2026-12-06 – Erster Live-Lauf (Haiku 5.5, Aufgabe „editor“): zwei Befunde
 **Ergebnis:** FEHLGESCHLAGEN/CRASH nach 2 Schritten, Kosten 0,0005 $. Die API nimmt `x-api-key` an (Spezifikation Client, 10.5).
 

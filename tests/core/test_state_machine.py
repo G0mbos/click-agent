@@ -69,6 +69,7 @@ def test_run_event_has_exactly_the_specified_values() -> None:
         "goal_met",
         "goal_not_met",
         "crash",
+        "stopped",  # docs/SPEC-DEMO-UI.md, Abschnitt 2
     }
     for event in RunEvent:
         assert event.value == event.name.lower()

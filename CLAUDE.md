@@ -24,6 +24,7 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Spezifikation Pillow-ImageScaler (M1, Baustein 4) | [docs/SPEC-IMAGE-SCALER.md](docs/SPEC-IMAGE-SCALER.md) |
 | Spezifikation echter Claude-Client und Live-Test (M1, Baustein 5) | [docs/SPEC-CLAUDE-CLIENT.md](docs/SPEC-CLAUDE-CLIENT.md) |
 | Spezifikation Sandbox, CLI und Demo-Video (M1, Baustein 6; Docker unter `sandbox/`) | [docs/SPEC-SANDBOX.md](docs/SPEC-SANDBOX.md) |
+| Spezifikation Demo-Oberfläche mit Live-Bildschirm, Stopp, Begründung (M1, Baustein 7) | [docs/SPEC-DEMO-UI.md](docs/SPEC-DEMO-UI.md) |
 | Kontextgröße, Subagent-Limits, Übergaben (`.claude/handoffs/`) | [docs/RECHERCHE-KONTEXT.md](docs/RECHERCHE-KONTEXT.md) |
 | Teststrategie (Test-first, Testarten, keine Typfehler) | [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md) |
 | Code-Regeln (laden automatisch bei Code-Dateien) | [.claude/rules/code.md](.claude/rules/code.md) |

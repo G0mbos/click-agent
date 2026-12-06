@@ -1,4 +1,5 @@
 {
+  "title": "Bestellformular (Firefox)",
   "task": {
     "id": "web",
     "goal": "Gib im Bestellformular den Namen Max Muster und die E-Mail max@example.com ein, wähle das Produkt Kaffee, setze die Menge auf 2, akzeptiere die AGB und sende die Bestellung ab.",

@@ -60,6 +60,7 @@ class DecisionContext(_Model):
 class Decision(_Model):
     action: Action
     usage: Usage
+    rationale: str = ""
 
 
 class RecordedEvent(_Model):
@@ -73,6 +74,7 @@ class RecordedEvent(_Model):
     fingerprint: str | None = None
     usage: Usage | None = None
     detail: str = ""
+    rationale: str = ""  # nur auf dem Übergang, der DECIDE verlässt (docs/SPEC-DEMO-UI.md, 3)
 
 
 class DecisionError(Exception):

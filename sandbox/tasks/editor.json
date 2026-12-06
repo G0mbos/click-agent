@@ -1,4 +1,5 @@
 {
+  "title": "Mousepad",
   "task": {
     "id": "editor",
     "goal": "Schreibe den Text Hallo BDS421 und speichere die Datei als /out/notiz.txt.",

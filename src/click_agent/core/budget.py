@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from click_agent.core.protocols import Usage
 
@@ -17,6 +17,18 @@ class BudgetLimits(BaseModel):
     max_cost_usd: Decimal = Field(default=Decimal("0.50"), strict=True)  # strict: kein float
     max_seconds: float = 300.0
     max_tokens: int | None = None
+
+    @field_validator("max_cost_usd", mode="before")
+    @classmethod
+    def _decimal_from_string(cls, value: object) -> object:
+        """Ein Text wie "0.30" gilt auch aus einem Dict (wie aus JSON); float und int nicht."""
+        if not isinstance(value, str):
+            return value
+        try:
+            return Decimal(value)
+        except InvalidOperation:
+            msg = "max_cost_usd ist keine Dezimalzahl"
+            raise ValueError(msg) from None
 
 
 class BudgetLimit(StrEnum):

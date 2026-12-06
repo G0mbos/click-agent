@@ -25,7 +25,12 @@ from fakes import (
     make_task,
     request_input,
 )
-from spec_tables import CAUSE_TO_STATE, TRANSITIONS, TRANSITIONS_WITHOUT_CRASH
+from spec_tables import (
+    CAUSE_TO_STATE,
+    STOPPED_EVENT,
+    TRANSITIONS,
+    TRANSITIONS_WITHOUT_CRASH,
+)
 
 from click_agent.core.budget import BudgetLimits
 from click_agent.core.policy import Confirm, Deny, PolicyLimits, PolicyVerdict
@@ -479,6 +484,17 @@ def _simple(h: Harness) -> tuple[Harness, Task, RunConfig | None]:
     return h, make_task(), None
 
 
+def _stopped(h: Harness) -> Harness:
+    h.stop_requested = lambda: True
+    return h
+
+
+def _stopped_after_execute(h: Harness) -> Harness:
+    """Stopp, sobald eine Aktion ausgeführt ist: greift in DECIDE (Spezifikation 13.1)."""
+    h.stop_requested = lambda: len(h.environment.executed) >= 1
+    return h
+
+
 SCENARIOS: dict[str, Scenario] = {
     "click-finish": lambda: _simple(harness([decision(click(1, 1)), decision(finish_success())])),
     "request-input": lambda: _simple(harness([decision(request_input())])),
@@ -529,6 +545,10 @@ SCENARIOS: dict[str, Scenario] = {
     "goal-not-met-thrice": lambda: _simple(
         harness(default=decision(finish_success()), goal_default=False)
     ),
+    "stop-at-start": lambda: _simple(_stopped(harness())),  # docs/SPEC-DEMO-UI.md, 2
+    "stop-after-execute": lambda: _simple(  # docs/SPEC-DEMO-UI.md, 13.1
+        _stopped_after_execute(harness(default=decision(click(1, 1))))
+    ),
 }
 
 ROW_SCENARIO: dict[tuple[RunState, RunEvent], str] = {
@@ -560,6 +580,15 @@ ROW_SCENARIO: dict[tuple[RunState, RunEvent], str] = {
     (S.GOAL_CHECK, E.GOAL_NOT_MET): "goal-not-met-then-met",
     (S.GOAL_CHECK, E.BUDGET_EXHAUSTED): "goal-not-met-over-budget",
     (S.GOAL_CHECK, E.TOO_MANY_FAULTS): "goal-not-met-thrice",
+    # docs/SPEC-DEMO-UI.md, Abschnitte 2 und 13.1
+    **(
+        {}
+        if STOPPED_EVENT is None
+        else {
+            (S.OBSERVE, STOPPED_EVENT): "stop-at-start",
+            (S.DECIDE, STOPPED_EVENT): "stop-after-execute",
+        }
+    ),
 }
 
 

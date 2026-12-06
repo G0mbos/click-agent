@@ -43,6 +43,7 @@ class GoalSpec(BaseModel):
 class TaskFile(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    title: str | None = None  # Anzeigename in der Demo-Oberfläche; sonst gilt `task.id`
     task: Task
     goal: GoalSpec
     launch: tuple[str, ...] = Field(min_length=1)
@@ -118,6 +119,12 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     run_parser = sub.add_parser("run", help="Eine Aufgabe ausführen")
     run_parser.add_argument("task_file", type=Path)
     run_parser.add_argument("--out", type=Path, required=True)
+    ui_parser = sub.add_parser("ui", help="Demo-Oberfläche mit Live-Bildschirm starten")
+    ui_parser.add_argument("--port", type=int, default=8080)
+    ui_parser.add_argument("--host", default="0.0.0.0")  # noqa: S104  (im Container, Port nur lokal)
+    ui_parser.add_argument("--tasks", type=Path, default=Path("/app/sandbox/tasks"))
+    ui_parser.add_argument("--out", type=Path, default=Path("/out"))
+    ui_parser.add_argument("--novnc", type=Path, default=Path("/opt/novnc"))
     return parser.parse_args(argv)
 
 
@@ -140,6 +147,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+    if args.command == "ui":
+        from click_agent.ui.live import serve
+
+        return serve(  # pragma: no cover
+            settings,
+            host=args.host,
+            port=args.port,
+            tasks=args.tasks,
+            out=args.out,
+            novnc=args.novnc,
+        )
     try:
         taskfile = load_task_file(args.task_file)
     except ValueError as error:

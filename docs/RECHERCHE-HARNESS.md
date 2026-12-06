@@ -234,6 +234,59 @@ Das widerspricht der LESELISTE („rollender Puffer mit den letzten 3 Screenshot
 
 ---
 
+## G) Klick-Darstellung im Demo-Video und Markteinordnung (Nachtrag 2026-12-06, `researcher`)
+**Klicks sichtbar machen:**
+- **Warp:** Das Video wird aus einem Ereignisprotokoll nachbearbeitet. Es zeigt „click ripples“ (sich ausbreitende Kreise) und Bewegungsspuren, Tastenkürzel als kleine Beschriftung („Pill“), bei Texteingabe nur „typing…“. Leerlauf wird herausgeschnitten. Quelle: https://docs.warp.dev/agent-platform/capabilities/computer-use/testing-and-recordings/ (belegt).
+- **Anthropic computer-use-demo, e2b, UI-TARS-desktop, Agent S, trycua:** Live-Bildschirm per noVNC bzw. Stream, keine dokumentierte Klick-Hervorhebung (Einschätzung, nicht jeder Quelltext geprüft).
+- **browser-use:** Hebt Elemente im DOM hervor. Das ist eine reine Web-Technik und für uns nicht übertragbar.
+- **Für uns:**
+  - **Kein Overlay auf dem X-Display**, also weder ein eigenes Fenster noch screenkey. Es erscheint in den Screenshots des Agenten und verfälscht Verhalten und Messung.
+  - Geeignet sind die Nachbearbeitung aus `events.jsonl` oder ein Overlay im Browser über der noVNC-Ansicht.
+  - Stolperfallen:
+    - den Startzeitpunkt der Aufnahme mitloggen, für den Zeitabgleich
+    - Koordinaten im Bildschirmmaß 1280×800 angeben
+    - Text von sensiblen Eingaben ausblenden
+- **x11grab:** `-draw_mouse 1` zeichnet den Cursor über XFixes. Ob er in unserem Container sichtbar ist, ist ungeprüft. Ein Klick selbst ist daran nie zu sehen.
+
+**Markt (Stand Ende 2026, Details in Abschnitt B):**
+- **Kommerziell:**
+  - Anthropic Computer Use
+  - OpenAI Computer-Use-Tool bzw. ChatGPT agent
+  - Google Gemini Computer Use (nur Browser)
+  - Microsoft Copilot Studio „computer-using agents“ (Web und Desktop, Allowlist)
+  - Warp Computer Use
+- **Open Source:**
+  - browser-use (MIT)
+  - Skyvern (AGPL)
+  - Agent S (Apache-2.0)
+  - trycua
+  - UI-TARS-desktop (archiviert 2026-11-09)
+  - GUI-Owl-1.5 (MIT)
+- **Benchmarks (unsicher, nur Aggregatoren):**
+  - OSWorld-Verified: Spitze etwa 85–86 % (Okt. 2026), Mensch etwa 72 %
+  - OSWorld-V2 (lange Aufgaben): etwa 20 %
+  - ScreenSpot-Pro: etwa 79–93 %
+  - GUI-Owl-1.5-8B: etwa 52 % auf OSWorld-Verified
+
+**Einordnung (ehrlich):**
+- **Üblich:**
+  - die Schleife aus Screenshot, Modell und Aktion
+  - Docker mit Xvfb
+  - Video und Trajektorien-Logs
+  - Bestätigung kritischer Aktionen
+  - Allowlists
+  - lokale GUI-Modelle über vLLM
+- **Eher unterscheidend, als Kombination:**
+  1. Policy, Budgets und genau ein Endzustand als geprüfter Code statt im Prompt
+  2. derselbe Harness für das lokale Modell und Claude, also ein fairer Vergleich mit 6 Messwerten
+  3. konsequent test-first, mit Mutation Testing
+- **Nicht:**
+  - die Ersten
+  - besser in Benchmarks
+  - ein Produkt (der PoC deckt 1–2 Programme ab)
+
+**Positionierungssatz für BDS421:** „Neu ist nicht das Klicken an sich, sondern wie man so einen Agenten verlässlich und erklärbar betreibt: Regeln, Budgets und Bestätigungen sind geprüfter Code, jeder Lauf endet in genau einem Endzustand, und weil lokales Modell und Claude im selben Harness laufen, können wir ehrlich messen, wann sich welches lohnt.“
+
 ## Unsicher oder widersprüchlich
 - OSWorld-Verified-Spitzenwerte (Aggregatoren widersprechen sich).
 - VeriGUI, VPI-Bench, RedTeamCUA: nur Snippets gelesen.

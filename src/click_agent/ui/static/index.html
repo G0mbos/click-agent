@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Click Agent – Live-Demo</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main class="layout">
+    <aside class="panel" aria-label="Steuerung">
+      <header class="brand">
+        <h1>Click Agent</h1>
+        <p>Live-Demo: Der Agent bedient ein Programm nur über Screenshots.</p>
+      </header>
+
+      <form id="start-form" class="card" autocomplete="off">
+        <label for="template">Programm</label>
+        <select id="template" name="template" required></select>
+
+        <label for="goal">Aufgabe</label>
+        <textarea id="goal" name="goal" rows="5" maxlength="500" required></textarea>
+        <div class="hint-row">
+          <span id="goal-kind" class="hint"></span>
+          <span id="goal-count" class="hint">0 / 500</span>
+        </div>
+
+        <label for="budget">Kostenlimit in US-Dollar (höchstens 0,30)</label>
+        <input id="budget" name="budget" type="number" min="0.01" max="0.30" step="0.01"
+               value="0.10" required>
+
+        <div class="buttons">
+          <button id="start" type="submit" class="primary">Start</button>
+          <button id="stop" type="button" class="danger" disabled>Stopp</button>
+        </div>
+        <p id="form-message" class="message" role="status"></p>
+      </form>
+
+      <section class="card" aria-label="Status">
+        <div class="status-row">
+          <span id="state" class="badge badge-idle">Bereit</span>
+          <span class="stat"><span class="stat-label">Schritt</span> <b id="step">0</b></span>
+          <span class="stat"><span class="stat-label">Tokens</span> <b id="tokens">0</b></span>
+          <span class="stat"><span class="stat-label">Kosten</span> <b id="cost">$0.0000</b></span>
+        </div>
+        <div class="meter" aria-hidden="true"><div id="meter-fill" class="meter-fill"></div></div>
+        <div class="meter-caption"><span id="meter-text">Kosten gegen Budget</span></div>
+      </section>
+
+      <section id="confirm-box" class="card confirm" hidden aria-live="assertive">
+        <h2>Rückfrage: Soll der Agent das tun?</h2>
+        <p id="confirm-action" class="mono"></p>
+        <p id="confirm-reason"></p>
+        <div class="buttons">
+          <button id="confirm-yes" type="button" class="primary">Ja, ausführen</button>
+          <button id="confirm-no" type="button" class="danger">Nein</button>
+        </div>
+      </section>
+
+      <section id="end-card" class="card end" hidden aria-live="polite">
+        <h2 id="end-title"></h2>
+        <p id="end-cause" class="mono"></p>
+        <p id="end-reason"></p>
+        <p id="end-note" class="note" hidden></p>
+      </section>
+
+      <section class="card log-card" aria-label="Schritte">
+        <h2>Schritte</h2>
+        <ol id="log" class="log"></ol>
+        <p id="log-empty" class="hint">Noch kein Lauf.</p>
+      </section>
+    </aside>
+
+    <section class="stage-wrap" aria-label="Live-Bildschirm">
+      <div class="stage" id="stage">
+        <div id="screen" class="screen"></div>
+        <div id="overlay" class="overlay"></div>
+        <div id="screen-status" class="screen-status">Verbinde mit dem Bildschirm …</div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

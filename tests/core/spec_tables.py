@@ -60,12 +60,34 @@ NON_TERMINAL_STATES: tuple[RunState, ...] = (
     S.GOAL_CHECK,
 )
 
+# docs/SPEC-DEMO-UI.md, Abschnitte 2 und 13.1: Stopp durch den Menschen, nur aus OBSERVE und DECIDE.
+# Test-first: Solange `RunEvent.STOPPED` noch fehlt, bleibt die Zeile weg, damit die bestehenden
+# Tests weiter gegen den alten Stand laufen. `test_runner_stop.py` prüft das Mitglied direkt und ist
+# bis zur Umsetzung rot.
+STOPPED_EVENT: RunEvent | None = RunEvent.__members__.get("STOPPED")
+STOPPED_CAUSE: EndCause | None = EndCause.__members__.get("STOPPED_BY_HUMAN")
+STOP_ROWS: dict[tuple[RunState, RunEvent], RunState] = (
+    {}
+    if STOPPED_EVENT is None
+    else {
+        (S.OBSERVE, STOPPED_EVENT): S.ABGEBROCHEN,
+        (S.DECIDE, STOPPED_EVENT): S.ABGEBROCHEN,
+    }
+)
+
 CRASH_ROWS: dict[tuple[RunState, RunEvent], RunState] = {
     (state, E.CRASH): S.FEHLGESCHLAGEN for state in NON_TERMINAL_STATES if state is not S.INIT
 }
 
-TRANSITIONS: dict[tuple[RunState, RunEvent], RunState] = {**_TABLE_WITHOUT_CRASH, **CRASH_ROWS}
-TRANSITIONS_WITHOUT_CRASH: dict[tuple[RunState, RunEvent], RunState] = dict(_TABLE_WITHOUT_CRASH)
+TRANSITIONS: dict[tuple[RunState, RunEvent], RunState] = {
+    **_TABLE_WITHOUT_CRASH,
+    **STOP_ROWS,
+    **CRASH_ROWS,
+}
+TRANSITIONS_WITHOUT_CRASH: dict[tuple[RunState, RunEvent], RunState] = {
+    **_TABLE_WITHOUT_CRASH,
+    **STOP_ROWS,
+}
 
 # Abschnitt 8: welche Endursache zu welchem Endzustand gehört (abgeleitet aus Tabelle und Ablauf).
 CAUSE_TO_STATE: dict[EndCause, RunState] = {
@@ -82,3 +104,5 @@ CAUSE_TO_STATE: dict[EndCause, RunState] = {
     EndCause.BUDGET_TOKENS: S.ABGEBROCHEN,
     EndCause.BUDGET_TIME: S.ABGEBROCHEN,
 }
+if STOPPED_CAUSE is not None:  # docs/SPEC-DEMO-UI.md, Abschnitt 2
+    CAUSE_TO_STATE[STOPPED_CAUSE] = S.ABGEBROCHEN

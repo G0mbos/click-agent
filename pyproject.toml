@@ -10,6 +10,9 @@ dependencies = [
     "pillow>=13.0.0,<14",
     "pydantic>=2",
     "pydantic-settings>=2.16,<3",
+    "starlette==1.10.0",
+    "uvicorn==0.55.0",
+    "websockets==17.4",
 ]
 
 [dependency-groups]
@@ -86,3 +89,7 @@ do_not_mutate = ["src/click_agent/core/protocols.py"]
 pytest_add_cli_args_test_selection = ["tests/core", "tests/domain", "tests/record", "tests/deciders"]
 # Coverage pro Mutant aus (addopts enthält --cov; "-p no:cov" würde mit Exit 4 abbrechen).
 pytest_add_cli_args = ["--no-cov"]
+
+[tool.coverage.run]
+# Läuft nur im Container (Bildschirm, Modell, Netzwerk); geprüft durch die Container-Checks.
+omit = ["src/click_agent/ui/live.py"]

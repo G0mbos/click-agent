@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Startet Xvfb, openbox, Demo-Server und Aufnahme, dann den Lauf (oder den Smoke-Test).
-# Aufruf: entrypoint.sh <aufgabe>   (web | editor | smoke)
+# Aufruf: entrypoint.sh <aufgabe>   (web | editor | smoke | ui)
 set -euo pipefail
 
-TASK="${1:?Aufgabe fehlt (web, editor oder smoke)}"
+TASK="${1:?Aufgabe fehlt (web, editor, smoke oder ui)}"
 OUT=/out
 export DISPLAY=:99
 
@@ -58,9 +58,21 @@ smoke() {
     sleep 1
 }
 
+# Nur Ansicht: x11vnc reicht den Bildschirm an die Demo-Oberflaeche (Watchdog startet neu).
+vnc_watchdog() {
+    while true; do
+        x11vnc -display :99 -rfbport 5900 -localhost -viewonly -shared -forever -nopw -quiet             -nocursorshape -nocursorpos -cursor most >/dev/null 2>&1 || true
+        sleep 1
+    done
+}
+
 rc=0
 if [ "$TASK" = "smoke" ]; then
     smoke || rc=$?
+elif [ "$TASK" = "ui" ]; then
+    vnc_watchdog &
+    pids+=("$!")
+    python -m click_agent ui --out "$OUT" || rc=$?
 else
     python -m click_agent run "/app/sandbox/tasks/$TASK.json" --out "$OUT" || rc=$?
 fi
