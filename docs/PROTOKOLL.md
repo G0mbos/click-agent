@@ -58,6 +58,13 @@
   - `refusal` → `RequestInput`
   - `model_context_window_exceeded` → Absturz
 - **Freigabe:** Der Nutzer hat die Spezifikation 1.0 am 2026-12-06 freigegeben („Ja mach weiter“).
+- **Nachtrag 1.1 (2026-12-06):** Beim Platzhalter fiel auf, dass das SDK auch 408 (`RequestTimeoutError`) und 499 (`ClientClosedRequestError`) kennt; die Spezifikation hätte sie als dauerhaft gewertet. Entscheidung des Nutzers: **vorübergehend** (`DecisionError`), weil es Zeitüberschreitungen bzw. Abbrüche sind wie der eigene Timeout. Verworfen: Lauf beenden (ein kurzer Netzhänger würde die Aufgabe abbrechen).
+- **Nachtrag 1.2 (2026-12-06), offene Stellen aus den Tests:** Der Nutzer hat jeweils die Empfehlung gewählt.
+  - Ein zweiter Screenshot verbucht die Kosten beider Requests. Verworfen: nur den letzten verbuchen, weil das Budget sonst zu niedrig geschätzt wird.
+  - Eine leere Antwort kommt nicht in den Verlauf, und Leerraum gilt als leer. Verworfen: im Verlauf behalten, weil das Risiko eines Fehlers 400 besteht.
+  - Koordinaten müssen ganze Zahlen sein; `10.0` ist erlaubt, `10.5` ist ein Fehler. Die Wartezeit darf eine Kommazahl sein. Verworfen: runden, weil der Klick dann an einer anderen Stelle landet.
+  - Fehlertyp: der Klassenname aus dem SDK.
+  - Details: Spezifikation, Abschnitt 12.
 
 ## 2026-12-06 – Koordinaten umgesetzt
 **Ergebnis:** Tests + typisierter Platzhalter `bab3764` (93 Tests, 75 rot) → Umsetzung `28b0db9` (2269 grün, Tests unverändert, `geometry.py` 100 % Coverage). mutmut nur für `geometry`: 107 Mutanten, 103 getötet, 4 überlebt (96,3 %). Überlebende: 2 äquivalent (`<=` → `<` in `fit_image`, bei Gleichheit gleiches Ergebnis), 2 Meldetext des Validators (Spezifikation verlangt dort keinen Inhalt). Kein echter Fehler.

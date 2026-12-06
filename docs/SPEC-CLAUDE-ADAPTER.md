@@ -1,6 +1,6 @@
 # Spezifikation: Claude-Adapter (Meilenstein 1, Baustein 3)
 
-**Stand:** 2026-12-06 · **Status:** Version 1.0, freigegeben am 2026-12-06 (einschließlich der drei Hauptagent-Entscheidungen: ImageScaler, refusal, Kontextfenster)
+**Stand:** 2026-12-06 · **Status:** Version 1.2 (Klarstellungen aus den Tests, Abschnitt 12); 1.1 (408 und 499 vorübergehend, Entscheidung des Nutzers 2026-12-06); 1.0 freigegeben am 2026-12-06 (einschließlich der drei Hauptagent-Entscheidungen: ImageScaler, refusal, Kontextfenster)
 **Grundlage:**
 - [RECHERCHE-CLAUDE-ADAPTER.md](RECHERCHE-CLAUDE-ADAPTER.md) (Fakten zur API)
 - [RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md), Abschnitt F (Modellwahl)
@@ -147,9 +147,10 @@ Der Adapter wertet die Antwort in dieser Reihenfolge aus.
 
 | Fehler aus dem SDK | Ergebnis |
 |---|---|
-| `RateLimitError` (429), `OverloadedError` (529), `InternalServerError` (5xx), `APIConnectionError` inkl. `APITimeoutError` | `DecisionError(usage=None)`. Der Laufkern zählt ihn, wiederholt wird über seinen Fehlerzähler. |
+| `RateLimitError` (429), `OverloadedError` (529), `InternalServerError` (5xx, inkl. Unterklassen wie 503/504), `RequestTimeoutError` (408), `ClientClosedRequestError` (499), `APIConnectionError` inkl. `APITimeoutError` | `DecisionError(usage=None)`. Der Laufkern zählt ihn, wiederholt wird über seinen Fehlerzähler. |
 | `AuthenticationError` (401), `PermissionDeniedError` (403), `BadRequestError` (400), `ContentTooLargeError` (413), jeder andere `APIStatusError` | `ClaudeFatalError`. Der Laufkern meldet `CRASH` und damit `FEHLGESCHLAGEN`. Eine Wiederholung brächte nichts (fail closed). |
 
+- **Reihenfolge beachten:** `OverloadedError` und 5xx-Unterklassen erben von `InternalServerError`, `APITimeoutError` von `APIConnectionError`. Erst die vorübergehenden Klassen prüfen, dann `APIStatusError` als Rest.
 - Meldungen enthalten Statuscode und Fehlertyp, **nie** den API-Key oder Request-Inhalte wie Bilder.
 
 ## 9. Garantien (Tests)
@@ -190,3 +191,16 @@ Der Adapter wertet die Antwort in dieser Reihenfolge aus.
   - ob die Injection-Klassifikatoren auch in der eigenen Schleife greifen
   - tatsächliche Thinking-Tokens bei `medium`
 - Thinking-Text in die Aufzeichnung übernehmen (Erklärbarkeit).
+
+## 12. Klarstellungen 1.2 (Entscheidungen des Nutzers, 2026-12-06)
+Beim Schreiben der Tests fielen offene Stellen auf:
+1. **Zweiter `screenshot` in einem `decide`:** Der `DecisionError` trägt die **Summe** der Usage beider Requests, wie Garantie 6.
+2. **Leere Antwort:** Eine Antwort ohne Blöcke oder nur mit leerem Text kommt **nicht** in den Verlauf. Der nächste Request bringt Hinweistext und neues Bild (Abschnitt 6). Text, der nur aus Leerraum besteht, gilt als leer und ist ein `DecisionError`.
+3. **Zahlen:**
+   - Koordinaten müssen ganze Zahlen sein. Eine Kommazahl mit ganzem Wert wie `10.0` gilt als `10`. Andere Kommazahlen wie `10.5` sind ein `DecisionError`, ebenso `bool`.
+   - `wait.duration` darf eine ganze oder eine Kommazahl sein, die Grenzen prüft die Policy.
+4. **Fehlertyp in Meldungen:** der Klassenname aus dem SDK, zum Beispiel „RateLimitError“, zusammen mit dem Statuscode, sofern vorhanden.
+5. **Vom Hauptagent nach Empfehlung festgelegt:**
+   - `finish.status` steht im Schema als `enum`.
+   - `end_turn` mit `tool_use` wird normal abgebildet.
+   - `stop_reason` `compaction` lässt sich mit SDK 2.17.0 nicht darstellen und wird nicht getestet.
