@@ -15,6 +15,53 @@
 
 ---
 
+## 2026-12-06 – ImageScaler: Spezifikation 1.1 (Rückfragen aus den Tests)
+**Problem:** Beim Schreiben der 162 Tests hat der `test-writer` Lücken gefunden.
+- Pillow 13 prüft die IDAT-CRC nicht.
+- Ein PNG ohne `IEND` lädt fehlerfrei.
+- Riesige Kopfdaten scheitern schon in `Image.open`.
+- Offen war außerdem, ob jeder Fehler eine `__cause__` trägt.
+**Gewählt (alles nach Empfehlung):**
+- Keine eigene CRC-Prüfung. Die Spezifikation spricht jetzt von „kaputten komprimierten Daten“.
+- Ein PNG ohne `IEND` wird akzeptiert, weil die Pixel vollständig sind.
+- Bei der Bombengrenze von Pillow reicht `ImageScaleError`, ein eigener Leser für die Kopfdaten ist nicht nötig.
+- Jeder Fehler trägt immer die Pillow-Ursache, außer bei der eigenen 8K-Grenze.
+- Festlegung des Hauptagenten: Das Format der Maße in der Meldung ist frei, eine Testlaufzeit bis etwa 15 s ist in Ordnung.
+**Verworfen:** eigene CRC- oder Chunk-Prüfung bzw. eigener IHDR-Leser, weil das mehr Logik bedeutet, ohne Nutzen für eigene Screenshots.
+**Offen / Nächster Schritt:** Der `test-writer` ergänzt einen Test für ein PNG ohne `IEND`, danach folgt der `Tests:`-Commit.
+
+## 2026-12-06 – Property-Test des Adapters rot (Testfehler)
+**Problem:** Der Test `test_any_answer_yields_valid_action_or_expected_error` wurde nach der Pillow-Installation rot. Hypothesis hat zufällig eine Antwort mit `tool_use` `screenshot` gefunden. Der Adapter beantwortet sie laut Spezifikation intern und stellt einen zweiten Request. Der Test hatte aber nur eine Antwort vorbereitet. Der Fehler liegt im Test, nicht im Adapter. Hypothesis speichert den Fall, deshalb ist er seitdem jedes Mal rot.
+**Gewählt:** Der `test-writer` gibt dem Test Füll-Antworten, wie es der Nachbartest bereits tut. Das geschieht zusammen mit den Scaler-Tests im `Tests:`-Commit.
+
+## 2026-12-06 – Pillow-ImageScaler: Spezifikation 1.0
+**Problem:** Der Adapter braucht eine echte Umsetzung von `ImageScaler`. Sie soll deterministisch, sicher gegenüber kaputten oder bösartigen PNGs und mypy-sauber sein.
+**Recherche (`researcher`):**
+- Pillow 13.0.0 vom 2026-10-16 schließt Sicherheitslücken, darunter GHSA-wqgw-9xfh-qf2g (eXIf-DoS in PNG), und bringt eigene Typen mit.
+- Beim Speichern übernimmt Pillow still `icc_profile` und `transparency` aus `info`.
+- Die Wheels nutzen seit 11.1 zlib-ng. Deshalb sind gleiche Bytes nur in derselben Umgebung belegbar.
+- Die Computer-Use-Referenz von Anthropic skaliert mit ImageMagick, was Lanczos entspricht.
+**Gewählt (alles nach Empfehlung):**
+- Filter LANCZOS. Verworfen: MKS2021, zu neu; BICUBIC, weicher.
+- Alpha wird verworfen. Verworfen: auf Weiß oder Schwarz legen, weil Screenshots ohnehin deckend sind.
+- Bei abweichendem Seitenverhältnis wird gestreckt. Verworfen: einen Fehler werfen, weil `fit_image` für das Verhältnis zuständig ist und Rundung eine Toleranzregel bräuchte.
+- Eigene Pixelgrenze 8K (7680 × 4320 Pixel als Produkt). Verworfen: Pillow-Standard, weil er nur warnt und schwer zu testen ist.
+- Kaputtes Bild führt zu eigenem `ImageScaleError` und damit zu CRASH. Verworfen: `DecisionError`, weil dafür der Adapter geändert werden müsste und der Fehler in unserer Kette liegt, nicht beim Modell.
+- Bei gleicher Größe wird trotzdem neu kodiert. Verworfen: Durchreichen, weil dann Metadaten und Modus von der Quelle abhängen.
+- Determinismus wird nur für dieselbe Umgebung zugesagt. Verworfen: plattformübergreifend, weil das nicht belegbar ist.
+- `compress_level` 6 (Standard). Das beeinflusst nur die Dateigröße, nicht die Tokens.
+**Offen / Nächster Schritt:** [SPEC-IMAGE-SCALER.md](SPEC-IMAGE-SCALER.md) 1.0. Platzhalter und Abhängigkeit durch den `developer`, danach Tests durch den `test-writer`.
+
+## 2026-12-06 – Nach dem Adapter: Reihenfolge und API-Key
+**Problem:** Für den ersten Live-Test fehlen noch drei Teile: der Pillow-`ImageScaler`, der echte Client und der Live-Test selbst. Außerdem ist offen, wie der `ANTHROPIC_API_KEY` bereitgestellt wird.
+**Besprochene Ansätze:**
+- Reihenfolge: (a) Scaler → Client → Live-Test, (b) Client und Live-Test zuerst, damit wir früh echte API-Fakten haben, (c) nur den Scaler bauen und dann neu entscheiden.
+- Key: `.env`-Datei, Windows-Umgebungsvariable oder später entscheiden.
+**Gewählt:** (a), weil Geld erst ganz am Ende fließt und jeder Schritt vorher ohne Kosten mit Fakes getestet wird. Key in `D:\bsd421\.env`: Die Datei steht in `.gitignore` und wird von gitleaks geprüft. Der Code liest den Key nur aus der Umgebung des Aufrufers.
+**Verworfen:** (b), weil der Live-Test ohne Scaler nur unskalierte Bilder schicken könnte. Umgebungsvariable, weil danach ein Neustart nötig ist und der Key systemweit sichtbar wäre.
+**Offen / Nächster Schritt:** erledigt, siehe nächster Eintrag.
+
+
 ## 2026-12-06 – Claude-Adapter umgesetzt
 - **Commits:** `bf76b4d` (Doku Spezifikation 1.0), `e097e0a` (Tests und Platzhalter, Abhängigkeit `anthropic==2.17.0`), `ca6500b` (Spezifikation 1.2), `1f4a84b` (Umsetzung `deciders/claude.py`).
 - **Tests:** 241 neue Tests, insgesamt 2510 grün. Die Coverage von `claude.py` liegt bei 98 %.
