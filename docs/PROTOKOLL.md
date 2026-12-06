@@ -15,6 +15,18 @@
 
 ---
 
+## 2026-12-06 – Pillow-ImageScaler umgesetzt
+- **Commits:**
+  - `1ab30f2`: Doku, Spezifikation 1.1
+  - `a6e5738`: Tests, Platzhalter und `pillow` 13.0.0, außerdem die Füll-Antwort im Property-Test des Adapters
+  - `aee6fa0`: Umsetzung, Spezifikation 1.2
+- **Eigene Festlegung des `developer`, übernommen:** Der Scaler prüft die Chunk-Längen selbst. Grund: Pillow liest bei einer zu großen Längenangabe einfach bis zum Dateiende und würde ein kaputtes PNG annehmen. Das steht als Spezifikation 7.7 drin. Die Warnungen werden nur lokal unterdrückt (7.8).
+- **Tests:** 164 Tests für den Scaler, Coverage von `image_scaler.py` 100 %, Laufzeit etwa 9 s.
+- **mutmut, erster Lauf:** 46 von 67 getötet (68,7 %). Der wichtigste Fund: Ohne `formats=["PNG"]` blieben die Tests grün, denn JPEG und andere Formate scheiterten nur zufällig an der Prüfung der Chunk-Längen. Es gab 8 echte Lücken: Formatbeschränkung, Grenzen der Chunk-Längen einschließlich einer Länge ≥ 2³¹ und Kompressionsstufe bzw. `optimize`. Der `test-writer` hat sie mit Tests geschlossen: ein winziges PPM bzw. PGM, Grenzfälle der Chunk-Längen und ein Byte-Vergleich mit einer Pillow-Referenz im selben Prozess.
+- **mutmut, zweiter Lauf:** 54 von 67 getötet (**80,6 %**). Die restlichen 13 Mutanten sind äquivalent, nämlich `"png"` statt `"PNG"` und weggelassene Parameter, deren Standardwert gleich ist, oder sie betreffen nur Meldungstexte.
+- **Entscheidung des Hauptagenten:** Für `ImageScaleError(None)` gibt es keinen eigenen Test, weil Meldungstexte wie beim Adapter ausgenommen sind. Ein größeres BMP- oder GIF-Testbild kommt nicht dazu, weil es keinen weiteren Mutanten tötet.
+- Insgesamt sind 2736 Tests grün.
+
 ## 2026-12-06 – ImageScaler: Spezifikation 1.1 (Rückfragen aus den Tests)
 **Problem:** Beim Schreiben der 162 Tests hat der `test-writer` Lücken gefunden.
 - Pillow 13 prüft die IDAT-CRC nicht.

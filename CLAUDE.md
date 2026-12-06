@@ -31,8 +31,8 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 ## Als Nächstes
 1. Laufkern fertig inkl. Spezifikation 3.3 und Mutation Testing (2026-12-06, Score 91,9 %, Rest bewertet in `docs/PROTOKOLL.md`).
 1a. Später: Live-Test Subagents (Kompaktier-Hooks, Vererbung der 200k-Grenze, `maxTurns`), siehe `docs/RECHERCHE-KONTEXT.md`; danach `SubagentStop`-Hook zur Berichtsprüfung (Test-first).
-2. Koordinaten (`domain/geometry.py`) fertig (2026-12-06, mutmut 96,3 %). Claude-Adapter (`deciders/claude.py`) fertig (2026-12-06, mutmut 98,6 %). Danach: Pillow-`ImageScaler`, echter Client, erster Live-Test mit Haiku 5.5 (Spezifikation Adapter, Abschnitt 11). Eskalation erst in M3.
-3. Vorbereitung: API-Key als `ANTHROPIC_API_KEY` verfügbar machen (am 2026-12-04 weder `.env` noch Umgebungsvariable gefunden), Docker starten.
+2. Koordinaten (`domain/geometry.py`) fertig (2026-12-06, mutmut 96,3 %). Claude-Adapter (`deciders/claude.py`) fertig (2026-12-06, mutmut 98,6 %). Pillow-`ImageScaler` (`deciders/image_scaler.py`) fertig (2026-12-06, mutmut 80,6 %, Rest äquivalent oder Texte). Danach: echter Client, erster Live-Test mit Haiku 5.5 (Spezifikation Adapter, Abschnitt 11). Eskalation erst in M3.
+3. Vorbereitung: API-Key als `ANTHROPIC_API_KEY` in `.env` im Projektordner (Entscheidung des Nutzers 2026-12-06, gitignored), Docker starten.
 
 ## Harte Regeln
 **Sicherheit**
