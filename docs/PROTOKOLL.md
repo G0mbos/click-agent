@@ -17,6 +17,12 @@
 
 ---
 
+## 2026-12-07 – Security Gate: PR zu groß, Befund Hook-Start, Gate nur auf Label
+**Problem:**
+1. **PR #3 zu groß.** Die GitHub-Diff-API liefert 406, sobald ein Diff mehr als 20.000 Zeilen hat; dieser hatte etwa 36.000. Gewählt: Teilung in 3 gestapelte PRs, PR #4 als Teil 1. Verworfen: den Workflow auf lokalen Diff umbauen (Gate-Änderung, Review zu groß) und das Gate überspringen.
+2. **Befund MEDIUM auf PR #4: Hook-Start fail open.** Laut Recherche ist `onFailure: "block"` laut Doku ab v2.1.295 schon fail closed; der Befund war also größtenteils unbegründet. Gewählt: zusätzlich eine Startprüfung in `guard.py` und die Mindestversion dokumentieren, für klare Meldungen. Verworfen: uv als Starter (langsamer Start, neue Abhängigkeit im PATH) und ein Shell-Wrapper `|| exit 2` (deckt Timeout nicht ab).
+3. **Gate nur noch mit Label** (Entscheidung des Nutzers: Kosten zu hoch). Daraus folgt: Die Teilung entfällt, PR #4 wird geschlossen, alles geht über PR #3. Verworfen: den Gate-Job entfernen (schwer wieder einzuschalten) und den ganzen Workflow deaktivieren (dann laufen auch die kostenlosen Checks nicht).
+
 ## 2026-12-07 – Übergabe an BDS421 vorbereiten
 **Problem:** Das Repo soll an BDS421 gehen. Die Doku enthielt persönliche Notizen, Lern-Fragen und veraltete Statusangaben, die README war veraltet, die Commits trugen eine Schuladresse.
 **Gewählt (Entscheidungen des Nutzers):**

@@ -8,24 +8,54 @@ Aufbau:
     main()    Ein- und Ausgabe: JSON von stdin, Entscheidung auf stdout, Log, Exit-Code
     shell_parser.py, shell_analysis.py (daneben): zerlegen Shell-Befehle und finden git-Aufrufe,
     auch in verschachtelten Shells
+
+Fail closed in drei Schichten (ein kaputter Guard darf nie erlauben):
+    1. `onFailure: "block"` in `.claude/settings.json`. Laut offizieller Doku
+       (https://code.claude.com/docs/en/hooks, ab Claude Code v2.1.295) macht ein Fehler
+       dasselbe wie Exit-Code 2: "a failure does what exit code 2 does". Das gilt bei
+       Startfehler, Exit-Code ungleich 0 und ungleich 2 sowie bei Timeout.
+    2. Die Startprüfung unten (Python-Version, fehlende Module): Meldung, Exit 2.
+    3. `main()` gibt bei jeder Exception 2 zurück.
 """
 
 from __future__ import annotations
 
-import json
-import os
-import re
-import shutil
-import subprocess
 import sys
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from datetime import UTC, datetime
-from pathlib import Path
-from typing import Literal
 
-from shell_analysis import GitCall, scan_command
-from shell_parser import POSIX, POWERSHELL, Dialect, UnverifiableCommandError
+MIN_PYTHON: tuple[int, int] = (3, 12)
+
+
+def python_too_old(version: tuple[int, ...]) -> str | None:
+    """Meldung, wenn die Python-Version unter `MIN_PYTHON` liegt, sonst None."""
+    if version >= MIN_PYTHON:
+        return None
+    found = ".".join(str(part) for part in version[:2])
+    needed = f"{MIN_PYTHON[0]}.{MIN_PYTHON[1]}"
+    return f"Guard: Python {needed} oder neuer erforderlich, gefunden {found}."
+
+
+_startup_error = python_too_old(tuple(sys.version_info[:2]))
+if _startup_error is not None:
+    print(_startup_error, file=sys.stderr)
+    sys.exit(2)
+
+try:
+    import json
+    import os
+    import re
+    import shutil
+    import subprocess
+    from collections.abc import Mapping, Sequence
+    from dataclasses import dataclass
+    from datetime import UTC, datetime
+    from pathlib import Path
+    from typing import Literal
+
+    from shell_analysis import GitCall, scan_command
+    from shell_parser import POSIX, POWERSHELL, Dialect, UnverifiableCommandError
+except ImportError as error:
+    print(f"Guard: Import fehlgeschlagen, Modul '{error.name}' fehlt.", file=sys.stderr)
+    sys.exit(2)
 
 RULE_G1 = "G1"  # kein Commit/Push auf main, kein Push nach main
 RULE_G2 = "G2"  # Hooks nicht umgehen

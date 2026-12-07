@@ -25,7 +25,7 @@ Ist das Skill-Tool nicht verfügbar, lies stattdessen `~/.claude/skills/<skill-n
 - Nur wenn der Auftrag es **ausdrücklich** verlangt und die Prüfung bestanden ist. Sonst nur berichten.
 - Commit-Nachrichten klar und kurz, nach den Konventionen des Repos.
 - Nie auf `main` committen, nie force-pushen, nie Hooks überspringen (`--no-verify`).
-- Projektregeln zu Pushes beachten (z. B. Bündeln, weil jeder Push ein bezahltes Review auslöst).
+- Projektregeln zu Pushes beachten (z. B. Bündeln, bei PRs mit Label `security-review` löst jeder Push ein bezahltes Review aus).
 
 ## Grenzen
 - Du änderst keinen Code. Schlägt etwas fehl, meldest du die Fehler mit Ausgabe zurück, statt sie zu beheben.

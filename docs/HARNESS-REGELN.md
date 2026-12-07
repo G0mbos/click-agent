@@ -38,6 +38,11 @@ Ein Skript für alle Claude-Code-Hooks vom Typ `PreToolUse`, registriert in `.cl
   5. schreibt jedes `deny`/`ask` als eine JSON-Zeile nach `<project>/.claude/hook-log.jsonl` (Zeitstempel, Regel, `agent_type`, `tool_name`, gekürzter Befehl bzw. Pfad),
   6. **fail closed:** ungültiges JSON, fehlende Pflichtfelder oder jede Exception → Meldung auf stderr, Exit 2.
 
+### Start fail closed
+- Mindestversion Claude Code v2.1.295 für `onFailure: "block"`. Laut offizieller Doku (https://code.claude.com/docs/en/hooks): „a failure does what exit code 2 does“, also bei Startfehler, Exit-Code ungleich 0 und ungleich 2 sowie bei Timeout.
+- Python ≥ 3.12 wird beim Start geprüft (`python_too_old`, `MIN_PYTHON`); ein zu altes Python oder ein `ImportError` (z. B. fehlendes Nachbarmodul) → Meldung auf stderr, Exit 2.
+- Grund: Befund des Security Gates auf PR #4, 2026-12-07 (Hook-Start fail open).
+
 ### Eingabe (laut Claude-Code-Doku)
 - `tool_name`: `Bash`, `PowerShell`, `Edit`, `Write`, `NotebookEdit`.
 - `tool_input.command` bei Shell-Tools; `tool_input.file_path` (absolut, unter Windows mit Backslashes) bei Edit/Write; bei NotebookEdit `file_path` oder `notebook_path`.

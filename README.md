@@ -107,7 +107,7 @@ Outputs go to `out/`: the video (`<task>.mp4`), one event file per run (`events-
 - **Static checks:** `mypy --strict`, `ruff` (including security rules), formatting check.
 - **Mutation testing** with mutmut: run core 91.9 %, coordinates 96.3 %, Claude adapter 98.6 %, image scaler 80.6 %. The surviving mutants were reviewed; they are equivalent mutants or message texts (see [docs/PROTOKOLL.md](docs/PROTOKOLL.md)).
 - **Secrets:** gitleaks in pre-commit and in CI.
-- **CI** on pull requests: checks (ruff, mypy, pytest), then a Claude security gate that runs only if the free checks pass.
+- **CI** on pull requests: checks (ruff, mypy, pytest), then an optional Claude security gate that runs only on PRs with the label `security-review` and only if the free checks pass.
 
 ```bash
 uv run pytest                       # tests without e2e

@@ -39,7 +39,7 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Security-Guide-Notizen | [docs/SECURITY-GUIDE-NOTIZEN.md](docs/SECURITY-GUIDE-NOTIZEN.md) |
 
 ## Als Nächstes
-1. Übergabe: PR `feat/m1-basis` → `main` mergen (nach grünem Security-Gate), BDS421 einladen. Historie ist bereinigt (siehe `docs/PROTOKOLL.md`, 2026-12-07).
+1. Übergabe: PR `feat/m1-basis` → `main` mergen (nach grünen Checks), BDS421 einladen. Historie ist bereinigt (siehe `docs/PROTOKOLL.md`, 2026-12-07).
 2. Doku-Agent tunen: Persönliches, Lern-Fragen und Sitzungsnotizen automatisch aus der versionierten Doku heraushalten (Entscheidung des Nutzers 2026-12-07, statt pre-commit-Sperrliste).
 3. Später: Live-Test Subagents (Kompaktier-Hooks, 200k-Grenze, `maxTurns`), siehe `docs/RECHERCHE-KONTEXT.md`; danach `SubagentStop`-Hook zur Berichtsprüfung (Test-first).
 4. Meilenstein 2 und 3 laut `docs/PROJEKT.md` (Eskalation zu GUI-Owl und Sonnet in M3).
@@ -52,7 +52,7 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 
 **Git und Kosten**
 - Nie auf `main` committen oder pushen, kein Force-Push, kein `--no-verify` (erzwungen: `guard.py`, pre-commit).
-- Jeder Push auf einen Branch mit offenem PR löst ein **bezahltes** Claude-Review aus: in einem Branch pro Meilenstein bündeln, erst pushen, wenn das Paket fertig ist, Fixes gesammelt in einem Push.
+- Das bezahlte Claude-Review (Security Gate) läuft nur mit dem PR-Label `security-review` (Entscheidung des Nutzers 2026-12-07, Kosten). Pushes trotzdem bündeln, Label nur bei Bedarf setzen.
 - API-Kosten: zuerst ohne Modell testen (Fakes), für Fehlersuche Haiku 5.5, für Messungen Sonnet 5.5; Kosten größerer Messreihen vorher mit dem Nutzer abstimmen.
 
 **Arbeitsweise (Rollen erzwungen durch `guard.py`)**
@@ -84,7 +84,7 @@ uv run mypy                      # strikte Typprüfung
 uv run ruff check; uv run ruff format --check
 uv run pre-commit run --all-files
 ```
-- Git-Workflow: Feature-Branch → `gh pr create` → CI: „Checks“ (kostenlos) → „Security Gate (Claude)“ (bezahlt, nur wenn Checks grün). ✅ mergen, ❌ Befunde beheben, gesammelt pushen.
+- Git-Workflow: Feature-Branch → `gh pr create` → CI: „Checks“ und gitleaks (kostenlos); „Security Gate (Claude)“ (bezahlt) nur mit Label `security-review` und nach grünen Checks. ✅ mergen, ❌ Befunde beheben, gesammelt pushen.
 - GitHub Free, privates Repo: Das Gate blockiert den Merge-Button **nicht technisch**.
 
 ## Projektstruktur
@@ -98,7 +98,7 @@ scripts/                  ← Prüfskripte (Tests unverändert, Doku-Verweise)
 .claude/hooks/guard.py    ← Claude-Code-Hook: erzwingt Git-, Test- und Rollenregeln
 .claude/rules/            ← Regeln, die nur bei passenden Dateien laden
 .claude/agents/           ← researcher, test-writer, developer, verifier, security-reviewer
-.github/workflows/        ← pr-security-gate.yml (Checks + gitleaks + Claude-Gate), secret-scan.yml
+.github/workflows/        ← pr-security-gate.yml (Checks + gitleaks + Claude-Gate nur mit Label `security-review`), secret-scan.yml
 docs/                     ← Projekt, Protokoll, Regeln, Strategie, Recherchen
 ```
 

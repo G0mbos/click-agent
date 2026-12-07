@@ -1,5 +1,5 @@
 # Security-Gate für Pull Requests nach main.
-# Claude analysiert jeden PR und entscheidet über den Status-Check
+# Claude analysiert PRs mit dem Label `security-review` und entscheidet über den Status-Check
 # "Security Gate (Claude)": grün = darf gemergt werden, rot = abgelehnt.
 #
 # Basis: anthropics/claude-code-security-review, zusätzlich gehärtet nach dem
@@ -11,6 +11,9 @@
 #   - Prüfanweisungen werden aus main geladen, nicht aus dem PR-Branch
 #   - fail closed: Fehler oder fehlende Ergebnisse gelten als "abgelehnt"
 #
+# Kosten: Das bezahlte Claude-Gate läuft nur mit dem Label `security-review`. Ohne das Label
+# wird es übersprungen und kostet nichts; Checks und gitleaks laufen immer.
+#
 # Voraussetzung: Repo-Secret ANTHROPIC_API_KEY.
 
 name: PR Security Gate
@@ -18,7 +21,7 @@ name: PR Security Gate
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 
 permissions:
   contents: read
@@ -67,7 +70,7 @@ jobs:
     name: Security Gate (Claude)
     needs: checks
     # Nur PRs aus diesem Repository: Fork-Code bekommt nie Zugriff auf Secrets.
-    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft && contains(github.event.pull_request.labels.*.name, 'security-review')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
