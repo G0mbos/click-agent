@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from click_agent.domain.actions import ActionKind, normalize_chord
+from click_agent.domain.actions import ActionKind, normalize_chord, normalize_element_name
 
 _NON_EXECUTABLE = frozenset({ActionKind.REQUEST_INPUT, ActionKind.FINISH})
 
@@ -54,7 +54,17 @@ class ConfirmKind(_Model):
         return _only_executable(kind)
 
 
-type ConfirmRule = ConfirmKey | ConfirmRegion | ConfirmKind
+class ConfirmElement(_Model):
+    role: str
+    name: str
+
+    @field_validator("name")
+    @classmethod
+    def _normalize(cls, name: str) -> str:
+        return normalize_element_name(name)
+
+
+type ConfirmRule = ConfirmKey | ConfirmRegion | ConfirmKind | ConfirmElement
 
 
 class Task(_Model):

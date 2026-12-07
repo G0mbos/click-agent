@@ -77,6 +77,7 @@ EXPECTED_KNOWN_KEYS = frozenset(
 
 
 def test_action_kind_has_exactly_the_specified_values() -> None:
+    # docs/SPEC-BROWSER-TOOLSET.md, Abschnitt 2: `click_ref` und `fill_ref` kommen dazu.
     assert {kind.value for kind in ActionKind} == {
         "click",
         "drag",
@@ -86,6 +87,8 @@ def test_action_kind_has_exactly_the_specified_values() -> None:
         "wait",
         "request_input",
         "finish",
+        "click_ref",
+        "fill_ref",
     }
 
 

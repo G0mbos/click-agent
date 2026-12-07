@@ -12,7 +12,7 @@ from pathlib import Path
 
 import uvicorn
 
-from click_agent.cli import _MonotonicClock, _stop
+from click_agent.cli import _MonotonicClock, _stop, make_environment
 from click_agent.core.protocols import GoalCheck, RecordedEvent, Recorder
 from click_agent.core.runner import RunConfig, RunnerDeps, RunResult, run
 from click_agent.deciders.claude import ClaudeConfig, ClaudeDecider
@@ -25,7 +25,6 @@ from click_agent.deciders.image_scaler import PillowImageScaler
 from click_agent.record.jsonl import JsonlRecorder
 from click_agent.sandbox.commands import SubprocessRunner
 from click_agent.sandbox.goal import build_goal_check
-from click_agent.sandbox.x11 import X11Environment
 from click_agent.ui.app import create_app
 from click_agent.ui.plan import ClaimedGoalCheck, RunPlan, load_templates
 from click_agent.ui.session import RunnerFactory, RunnerHooks, RunSession
@@ -45,7 +44,7 @@ class _Tee:
 
 def _make_runner(settings: ClaudeSettings, out: Path) -> RunnerFactory:
     def factory(plan: RunPlan, hooks: RunnerHooks) -> RunResult:
-        config = ClaudeConfig(model="claude-haiku-5-5")
+        config = ClaudeConfig(model="claude-haiku-5-5", toolset=plan.toolset)
         goal_check: GoalCheck = (
             build_goal_check(plan.goal, SubprocessRunner())
             if plan.goal is not None
@@ -57,7 +56,7 @@ def _make_runner(settings: ClaudeSettings, out: Path) -> RunnerFactory:
                 AnthropicMessagesClient(build_anthropic(settings, config)),
                 PillowImageScaler(),
             ),
-            environment=X11Environment(SubprocessRunner(), plan.task.screen),
+            environment=make_environment(plan.toolset, plan.cdp_url, plan.task.screen),
             human=hooks.human,
             goal_check=goal_check,
             recorder=_Tee(JsonlRecorder(out / "events.jsonl"), hooks.recorder),

@@ -15,6 +15,45 @@
 
 ---
 
+## 2026-12-07 – Zuschnitt von `browser_toolset` (Baustein 11)
+**Problem:** Vor der Spezifikation waren vier Punkte offen: Woher kommt der Baum, welche Befehle gibt es, wie wird „Bestellen“ geschützt, wie wird umgeschaltet.
+**Entscheidungen des Nutzers:**
+- **Der Baum ist Teil der Beobachtung.** Die Umgebung liefert Screenshot und Baum, der Adapter beantwortet `read_page` daraus. Lesen kostet keinen Schritt. Verworfen: `read_page` als eigener Schritt im Laufkern (mehr Umbau, verbraucht Schrittbudget).
+- **Befehle: minimal plus Koordinaten.** `read_page`, `get_page_text`, `screenshot`, `left_click` (Ref **oder** Koordinate), `form_input`, `type`, `key`, `wait`. Verworfen: nur Refs.
+- **„Bestellen“ wird über eine Regel mit Rolle und Name geschützt** (Klick über Ref). Für Klicks auf Koordinaten bleibt die bestehende Region, die Enter-Regel bleibt auch. Verworfen: zusätzliche Netzwerk-Sperre (mehr Code) und das Element unter dem Punkt bestimmen (mehr Code).
+- **Grundsatz:** Im Web zuerst der Baum. Reichen DOM und Baum nicht, nimmt Claude Screenshots. Desktop-Programme bekommen Screenshots.
+- **Kein A/B-Vergleich mehr.** Das ersetzt die Entscheidung „Umschaltbar“ aus dem Eintrag unten. Gemessen wird stattdessen, wie oft Claude auf Koordinaten ausweicht. Grund: einfacher, eine Vorlage, keine doppelten Messkosten.
+**Nächster Schritt:** Spezifikation `docs/SPEC-BROWSER-TOOLSET.md`, danach test-writer.
+**Umsetzung (2026-12-07):**
+- Der test-writer hat 15 Lücken in der Spezifikation gefunden. Sie sind konservativ entschieden in Version 1.1, Abschnitt 12, darunter: Freitext behält `cdp_url`, ein `FillRef` mit Zeilenumbruch zählt als Enter, nach Fehlern kein Bild.
+- Ein Property-Test war nicht erfüllbar, weil ein leerer Text kein gültiges `TypeText` ist. Der test-writer hat ihn korrigiert.
+- Container-Smoke ohne API-Kosten:
+  - Der Baum bekommt Refs für alle Felder.
+  - Das Formular lässt sich über Refs ausfüllen und abschicken, danach meldet `DomGoalCheck` True.
+  - Der Viewport ist 1280×800, die Region passt also weiter.
+- Offen: der erste echte Lauf mit Haiku (startet der Nutzer). Eine Zahl wie 3.0 im `form_input` wird zu „3.0“. Das ist bewusst offen gelassen, weil Claude ganze Zahlen schickt.
+
+## 2026-12-07 – Claude bekommt auf der Website den Accessibility Tree
+**Problem:** Der Nutzer fragte, ob wir DOM und Accessibility Tree nutzen.
+- **Stand:** Den DOM-Text liest nur der Harness, und das nur zur Zielprüfung. Das Modell sieht nur Screenshots.
+- **Widerspruch:** Unsere Leitlinie „Struktur vor Pixeln“ (`docs/PROJEKT.md`) und Anthropics Doku („read the tree before you screenshot“) bevorzugen beide den Baum.
+- **Abgrenzung:** Das Modell bekommt den Accessibility Tree, nicht das rohe HTML, damit versteckter Text keine Anweisungen einschleust.
+
+**Entscheidungen des Nutzers:**
+- **Anthropics `browser_toolset`.** Claude liest den Baum und handelt über Element-Refs.
+  - Verworfen: den Baum als Text neben dem Screenshot mitzuschicken. Dann blieben Klicks per Koordinate, und jeder Schritt kostet Tokens.
+- **Umschaltbar.** Der Weg „nur Screenshots“ bleibt für den A/B-Vergleich. Die Messkosten werden vorher abgestimmt.
+  - Verworfen: ersetzen, denn dann ist kein Vergleich möglich.
+
+- **Abgleich mit der Angabe (BDS421):** Für das Web nennt die Angabe „Playwright mit Accessibility Tree statt reiner Screenshots“. Für den Desktop sind Screenshots vorgesehen, denn GUI-Owl arbeitet auf Screenshots. Daraus folgt: Für das Bestellformular nutzen wir den Baum, für galculator Screenshots.
+- **Für beide Modelle (Entscheidung des Nutzers):** Lesen und Handeln über den Baum (Playwright-Executor, Aktionen über Refs) bauen wir modellunabhängig.
+  - Claude bekommt den Baum jetzt über `browser_toolset`.
+  - GUI-Owl bekommt den Baum in M2 als Text im Prompt.
+  - Grund: Nur so ist der Vergleich zwischen lokalem Modell und Sonnet fair.
+  - Verworfen: nur Claude, weil der Vergleich dann unfair wäre.
+
+**Nächster Schritt:** Der `researcher` klärt die genaue API von `browser_toolset`. Danach folgt die Spezifikation (Baustein 11).
+
 ## 2026-12-07 – Kein Chat; Web-Ziel über den DOM prüfen
 **Problem:** Der Nutzer fand das Vorgehen zu kompliziert und fragte nach dem Stand. Den Chat braucht er nicht. Wichtig ist ihm ein Web-Ziel, das über den DOM geprüft wird.
 **Entscheidungen des Nutzers:**

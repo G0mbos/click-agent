@@ -29,6 +29,8 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Spezifikation Robustheit: Wartezeit nach Aktionen, SDK-Retries, Prompt (M1, Baustein 8) | [docs/SPEC-ROBUSTHEIT.md](docs/SPEC-ROBUSTHEIT.md) |
 | Spezifikation Taschenrechner galculator mit Zwischenablage-Prüfung (M1, Baustein 9) | [docs/SPEC-RECHNER.md](docs/SPEC-RECHNER.md) |
 | Spezifikation Web-Ziel über den DOM (Chromium, Playwright über CDP; M1, Baustein 10) | [docs/SPEC-WEB-DOM.md](docs/SPEC-WEB-DOM.md) |
+| Fakten zu Anthropics `browser_toolset` (Member, Refs, Results, Playwright, Policy) für Baustein 11 | [docs/RECHERCHE-BROWSER-TOOLSET.md](docs/RECHERCHE-BROWSER-TOOLSET.md) |
+| Spezifikation Website über den Accessibility Tree, `browser_toolset` (M1, Baustein 11) | [docs/SPEC-BROWSER-TOOLSET.md](docs/SPEC-BROWSER-TOOLSET.md) |
 | Chat mit dem Agenten (verworfen 2026-12-07, nur Archiv) | [docs/SPEC-CHAT.md](docs/SPEC-CHAT.md) |
 | Kontextgröße, Subagent-Limits, Übergaben (`.claude/handoffs/`) | [docs/RECHERCHE-KONTEXT.md](docs/RECHERCHE-KONTEXT.md) |
 | Teststrategie (Test-first, Testarten, keine Typfehler) | [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md) |

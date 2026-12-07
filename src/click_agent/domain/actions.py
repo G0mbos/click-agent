@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import string
+import unicodedata
 from enum import StrEnum
 from typing import Annotated, Literal
 
@@ -18,6 +19,8 @@ class ActionKind(StrEnum):
     WAIT = "wait"
     REQUEST_INPUT = "request_input"
     FINISH = "finish"
+    CLICK_REF = "click_ref"
+    FILL_REF = "fill_ref"
 
 
 type MouseButton = Literal["left", "right", "middle"]
@@ -76,6 +79,15 @@ def normalize_chord(keys: tuple[str, ...]) -> tuple[str, ...]:
         msg = "Eine Taste kommt im Akkord doppelt vor."
         raise ValueError(msg)
     return tuple(sorted(normalized))
+
+
+def normalize_element_name(name: str) -> str:
+    """Normalisiert einen Elementnamen: NFKC, casefold, Leerraum zusammengefasst und getrimmt.
+
+    Wird von `ConfirmElement` und der Policy gemeinsam genutzt, damit beide gleich vergleichen.
+    """
+    folded = unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", name).casefold())
+    return " ".join(folded.split())
 
 
 class _Model(BaseModel):
@@ -153,10 +165,31 @@ class Finish(_Model):
     reason: str
 
 
+class _ElementTarget(_Model):
+    """Ziel über den Accessibility Tree (docs/SPEC-BROWSER-TOOLSET.md, Abschnitt 2)."""
+
+    ref: str = Field(pattern=r"^ref_[1-9][0-9]{0,5}$")
+    role: str = Field(pattern=r"^[a-z]{1,30}$")
+    name: str = Field(max_length=200)
+    nth: int = Field(ge=0)
+
+
+class ClickRef(_ElementTarget):
+    kind: Literal[ActionKind.CLICK_REF] = ActionKind.CLICK_REF
+    expectation: str | None = None
+
+
+class FillRef(_ElementTarget):
+    kind: Literal[ActionKind.FILL_REF] = ActionKind.FILL_REF
+    value: str | bool
+    expectation: str | None = None
+
+
 type ExecutableAction = Annotated[
-    Click | Drag | Scroll | TypeText | Key | Wait, Field(discriminator="kind")
+    Click | Drag | Scroll | TypeText | Key | Wait | ClickRef | FillRef,
+    Field(discriminator="kind"),
 ]
 type Action = Annotated[
-    Click | Drag | Scroll | TypeText | Key | Wait | RequestInput | Finish,
+    Click | Drag | Scroll | TypeText | Key | Wait | ClickRef | FillRef | RequestInput | Finish,
     Field(discriminator="kind"),
 ]

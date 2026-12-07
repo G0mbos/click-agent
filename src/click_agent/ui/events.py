@@ -5,11 +5,20 @@ Pure Funktionen, ohne Netzwerk und ohne Zustand.
 
 from __future__ import annotations
 
-from click_agent.cli import _shorten
+from click_agent.cli import _shorten, describe_element
 from click_agent.core.protocols import RecordedEvent, Usage
 from click_agent.core.runner import RunResult
 from click_agent.core.state_machine import RunEvent, RunState
-from click_agent.domain.actions import Action, Click, Drag, Key, Scroll, TypeText
+from click_agent.domain.actions import (
+    Action,
+    Click,
+    ClickRef,
+    Drag,
+    FillRef,
+    Key,
+    Scroll,
+    TypeText,
+)
 
 _PROBLEMS = frozenset(
     {
@@ -34,6 +43,8 @@ def short_action(action: Action) -> dict[str, object]:
         short.update(x=action.start.x, y=action.start.y, to_x=action.end.x, to_y=action.end.y)
     elif isinstance(action, TypeText):
         short["text"] = _shorten(action.text)
+    elif isinstance(action, ClickRef | FillRef):
+        short["text"] = describe_element(action)  # ohne Wert
     elif isinstance(action, Key):
         short["keys"] = list(action.keys)
     return short

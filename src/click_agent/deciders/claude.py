@@ -18,19 +18,21 @@ from __future__ import annotations
 import base64
 import re
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from decimal import Decimal
 from typing import Literal, Protocol
 
 import anthropic
 from anthropic.types import Message, TextBlock, ThinkingBlock, ToolUseBlock
 from anthropic.types import Usage as SdkUsage
+from anthropic.types.browser_member_name import BROWSER_MEMBER_NAME_VALUES
 from pydantic import BaseModel, ConfigDict, Field
 
 from click_agent.core.protocols import (
     Decision,
     DecisionContext,
     DecisionError,
+    PageSnapshot,
     StepOutcome,
     StepRecord,
     Usage,
@@ -39,7 +41,9 @@ from click_agent.domain.actions import (
     KNOWN_KEYS,
     Action,
     Click,
+    ClickRef,
     Drag,
+    FillRef,
     Finish,
     Key,
     MouseButton,
@@ -65,6 +69,7 @@ class ClaudeConfig(BaseModel):
     max_tokens: int = Field(default=16000, gt=0)
     effort: Literal["medium"] = "medium"
     timeout_seconds: float = Field(default=90.0, gt=0)
+    toolset: Literal["computer", "browser"] = "computer"
 
 
 class MessagesClient(Protocol):
@@ -335,6 +340,74 @@ def _to_action(name: str, raw_input: object, geometry: ScreenGeometry) -> Action
     raise _MappingError(msg)
 
 
+# Browser-Modus (docs/SPEC-BROWSER-TOOLSET.md, Abschnitt 7): nur diese Member bleiben aktiv.
+_BROWSER_ENABLED = (
+    "read_page",
+    "get_page_text",
+    "screenshot",
+    "left_click",
+    "form_input",
+    "type",
+    "key",
+    "wait",
+)
+# Neue Member des SDK sind damit automatisch abgeschaltet (fail closed).
+_BROWSER_DISABLED = tuple(m for m in BROWSER_MEMBER_NAME_VALUES if m not in _BROWSER_ENABLED)
+# Diese Namen gelten wie im Computer-Modus (Eingaben gleich).
+_SHARED_NAMES = ("type", "key", "wait", "finish", "ask_human")
+
+_STALE = "is stale or not found on the current page. Re-read the page to get fresh references."
+
+
+def _ref_target(
+    tool_input: Mapping[str, object], page: PageSnapshot | None
+) -> tuple[str, str, str, int]:
+    """Löst `target` vom Typ `ref` in der aktuellen Beobachtung auf (nie im Baumtext)."""
+    target = _require(tool_input, "target")
+    if not isinstance(target, Mapping) or target.get("type") != "ref":
+        msg = "target muss vom Typ ref sein"
+        raise _MappingError(msg)
+    value = _as_str(target.get("ref"), "ref")
+    for element in page.elements if page is not None else ():
+        if element.ref == value:
+            return element.ref, element.role, element.name, element.nth
+    msg = f"{value} {_STALE}"
+    raise _MappingError(msg)
+
+
+def _to_browser_action(
+    name: str, raw_input: object, geometry: ScreenGeometry, page: PageSnapshot | None
+) -> Action:
+    """Browser-Modus: `left_click` und `form_input` neu, die übrigen wie im Computer-Modus."""
+    if name in _SHARED_NAMES:
+        return _to_action(name, raw_input, geometry)
+    if not isinstance(raw_input, Mapping) or name not in ("left_click", "form_input"):
+        msg = f"Unbekanntes oder abgeschaltetes Werkzeug {name!r}"
+        raise _MappingError(msg)
+    tool_input: Mapping[str, object] = raw_input
+    if name == "form_input":
+        ref, role, element_name, nth = _ref_target(tool_input, page)
+        value = _require(tool_input, "value")
+        if isinstance(value, bool | str):
+            fill: str | bool = value
+        elif isinstance(value, int | float):
+            fill = str(value)
+        else:
+            msg = "value muss ein Text, eine Zahl oder bool sein"
+            raise _MappingError(msg)
+        return FillRef(ref=ref, role=role, name=element_name, nth=nth, value=fill)
+    modifiers = tool_input.get("modifiers")
+    if modifiers is not None and modifiers != "":
+        msg = "modifiers (gedrückte Tasten) sind nicht erlaubt"
+        raise _MappingError(msg)
+    target = _require(tool_input, "target")
+    if isinstance(target, Mapping) and target.get("type") == "coordinate":
+        point = ImagePoint(x=_as_int(target.get("x"), "x"), y=_as_int(target.get("y"), "y"))
+        return Click(point=geometry.to_display(point), button="left", count=1)
+    ref, role, element_name, nth = _ref_target(tool_input, page)
+    return ClickRef(ref=ref, role=role, name=element_name, nth=nth)
+
+
 # --- 4. Request und Nutzer-Nachrichten --------------------------------------------------------
 
 type Block = dict[str, object]
@@ -354,6 +427,10 @@ _SYSTEM_PROMPT = (
     "Schreibe vor jeder Aktion genau einen kurzen Satz auf Deutsch: was du auf dem Bildschirm "
     "siehst und was du als Nächstes tust."
 )
+_BROWSER_PROMPT = (
+    " Lies die Webseite zuerst mit `read_page` und handle über Refs. "
+    "Nutze `screenshot` und Koordinaten nur, wenn der Baum nicht reicht."
+)
 
 _DISABLED_MEMBERS = (
     "zoom",
@@ -365,18 +442,33 @@ _DISABLED_MEMBERS = (
 )
 
 _NOT_EXECUTED = "Not executed: an earlier computer action in this turn failed."
+_BROWSER_NOT_EXECUTED = "Not executed: an earlier action in this turn failed."
+_READ_FAILED = "Die Seite konnte nicht gelesen werden."
+_EXECUTED_TEXTS: Mapping[type, str] = {
+    Click: "Clicked.",
+    TypeText: "Typed.",
+    Key: "Pressed key.",
+    Wait: "Waited.",
+}
 _NO_ACTION_HINT = (
     "Deine letzte Antwort enthielt keine Aktion. Hier ist der aktuelle Bildschirm. "
     "Wähle die nächste Aktion mit einem Werkzeug."
 )
 
 
-def _tools() -> list[Block]:
-    return [
-        {
+def _tools(toolset: Literal["computer", "browser"]) -> list[Block]:
+    if toolset == "browser":
+        members: Block = {
+            "type": "browser_toolset_20260801",
+            "configs": {member: {"enabled": False} for member in _BROWSER_DISABLED},
+        }
+    else:
+        members = {
             "type": "computer_toolset_20260801",
             "configs": {member: {"enabled": False} for member in _DISABLED_MEMBERS},
-        },
+        }
+    return [
+        members,
         {
             "name": "finish",
             "description": "Beendet die Aufgabe: erledigt (success) oder gescheitert (failure)",
@@ -402,13 +494,12 @@ def _tools() -> list[Block]:
 
 
 def _build_request(config: ClaudeConfig, messages: Sequence[Block]) -> Block:
+    prompt = _SYSTEM_PROMPT + (_BROWSER_PROMPT if config.toolset == "browser" else "")
     return {
         "model": config.model,
         "max_tokens": config.max_tokens,
-        "system": [
-            {"type": "text", "text": _SYSTEM_PROMPT, "cache_control": {"type": "ephemeral"}}
-        ],
-        "tools": _tools(),
+        "system": [{"type": "text", "text": prompt, "cache_control": {"type": "ephemeral"}}],
+        "tools": _tools(config.toolset),
         "tool_choice": {"type": "auto", "disable_parallel_tool_use": True},
         "thinking": {"type": "adaptive", "display": "summarized"},
         "output_config": {"effort": config.effort},
@@ -432,25 +523,29 @@ class _OpenToolUse(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     id: str
-    in_toolset: bool  # nur Member des Toolsets tragen `toolset_name: "computer"`
+    toolset_name: str | None  # nur Member eines Toolsets tragen `toolset_name` (eigene Tools nicht)
 
 
 def _tool_result(use: _OpenToolUse, content: list[Block], *, is_error: bool) -> Block:
     result: Block = {"type": "tool_result", "tool_use_id": use.id, "content": content}
-    if use.in_toolset:
-        result["toolset_name"] = "computer"
+    if use.toolset_name is not None:
+        result["toolset_name"] = use.toolset_name
     if is_error:
         result["is_error"] = True
     return result
 
 
 def _tool_results(
-    open_uses: Sequence[_OpenToolUse], first_content: list[Block], *, first_is_error: bool
+    open_uses: Sequence[_OpenToolUse],
+    first_content: list[Block],
+    *,
+    first_is_error: bool,
+    not_executed: str = _NOT_EXECUTED,
 ) -> list[Block]:
     """Das erste `tool_use` bekommt `first_content`, alle weiteren „Not executed“."""
     results = [_tool_result(open_uses[0], first_content, is_error=first_is_error)]
     results.extend(
-        _tool_result(use, [_text_block(_NOT_EXECUTED)], is_error=True) for use in open_uses[1:]
+        _tool_result(use, [_text_block(not_executed)], is_error=True) for use in open_uses[1:]
     )
     return results
 
@@ -463,9 +558,23 @@ def _step_result(record: StepRecord, image: Block) -> tuple[list[Block], bool]:
     return [_text_block(text)], True
 
 
+def _browser_step_result(record: StepRecord) -> tuple[list[Block], bool]:
+    """Browser-Modus: nach einer Aktion nur kurzer Text, bei Fehlern der Fehlertext (kein Bild)."""
+    if record.outcome != StepOutcome.EXECUTED:
+        text = f"{record.outcome.value}: {record.detail}" if record.detail else record.outcome.value
+        return [_text_block(text)], True
+    action = record.action
+    if isinstance(action, ClickRef):
+        return [_text_block(f"Clicked element {action.ref}.")], False
+    if isinstance(action, FillRef):
+        return [_text_block(f"Set {action.ref}.")], False
+    short = _EXECUTED_TEXTS.get(type(action), "Done.")
+    return [_text_block(short)], False
+
+
 def _open_tool_uses(reply: Message) -> list[_OpenToolUse]:
     return [
-        _OpenToolUse(id=block.id, in_toolset=block.toolset_name is not None)
+        _OpenToolUse(id=block.id, toolset_name=block.toolset_name)
         for block in reply.content
         if isinstance(block, ToolUseBlock)
     ]
@@ -509,6 +618,10 @@ def _rationale_of(reply: Message) -> str:
 # --- 5. Der Decider ---------------------------------------------------------------------------
 
 _CONTINUING_STOP_REASONS = ("tool_use", "end_turn")
+_READS_COMPUTER = frozenset({"screenshot"})
+_READS_BROWSER = frozenset({"read_page", "get_page_text", "screenshot"})
+_MAX_READS_COMPUTER = 1
+_MAX_READS_BROWSER = 3
 
 
 class ClaudeDecider:
@@ -526,35 +639,76 @@ class ClaudeDecider:
         if ctx.observation.size != ctx.task.screen:
             msg = "Die Größe der Beobachtung weicht vom Bildschirm der Aufgabe ab"
             raise DecisionError(msg)
-        png = self._scaler.scale(ctx.observation.image, geometry.image)
-        image = _image_block(png)
+        browser = self._config.toolset == "browser"
+        cache: list[Block] = []
 
+        def image() -> Block:
+            """Skaliert erst, wenn ein Bild wirklich gesendet wird (einmal pro decide)."""
+            if not cache:
+                png = self._scaler.scale(ctx.observation.image, geometry.image)
+                cache.append(_image_block(png))
+            return cache[0]
+
+        if not browser:
+            image()  # Computer-Modus: in jedem Schritt ein Bild, Fehler beim Skalieren sofort
         reply, usage = self._ask(self._next_user_content(ctx, image))
-        if self._asks_for_screenshot(reply):
-            # Höchstens einmal pro decide: Bild liefern und Claude erneut fragen.
-            content = _tool_results(self._open, [image], first_is_error=False)
-            reply, second_usage = self._ask(content)
-            usage = _add_usage(usage, second_usage)
-            if self._asks_for_screenshot(reply):
-                msg = "Claude verlangt im selben Schritt ein zweites Mal einen Screenshot"
+        # Lesen ist kein Schritt: Computer höchstens 1 Screenshot, Browser höchstens 3 Lesungen.
+        limit = _MAX_READS_BROWSER if browser else _MAX_READS_COMPUTER
+        reads = 0
+        while (name := self._read_request(reply)) is not None:
+            if reads >= limit:
+                msg = (
+                    "Claude verlangt im selben Schritt zu oft Lesezugriffe"
+                    if browser
+                    else "Claude verlangt im selben Schritt ein zweites Mal einen Screenshot"
+                )
                 raise DecisionError(msg, usage)
-        action = self._action_from(reply, geometry, usage)
+            reads += 1
+            content, is_error = self._read_result(name, ctx.observation.page, image)
+            reply, more = self._ask(
+                _tool_results(
+                    self._open,
+                    content,
+                    first_is_error=is_error,
+                    not_executed=_BROWSER_NOT_EXECUTED if browser else _NOT_EXECUTED,
+                )
+            )
+            usage = _add_usage(usage, more)
+        action = self._action_from(reply, geometry, usage, ctx.observation.page)
         return Decision(action=action, usage=usage, rationale=_rationale_of(reply))
 
-    def _next_user_content(self, ctx: DecisionContext, image: Block) -> list[Block]:
+    def _next_user_content(self, ctx: DecisionContext, image: Callable[[], Block]) -> list[Block]:
         """Neues Gespräch, Antwort auf offene `tool_use` oder Hinweis nach leerer Antwort."""
+        browser = self._config.toolset == "browser"
+        extra = [] if browser else [image()]  # Browser: Claude liest selbst nach
         if not ctx.history or not self._messages:
             self._messages = []
             self._open = []
-            return [_text_block(ctx.task.goal), image]
+            return [_text_block(ctx.task.goal), *extra]
         if not self._open:
-            return [_text_block(_NO_ACTION_HINT), image]
-        content, is_error = _step_result(ctx.history[-1], image)
+            return [_text_block(_NO_ACTION_HINT), *extra]
+        if browser:
+            content, is_error = _browser_step_result(ctx.history[-1])
+            return _tool_results(
+                self._open, content, first_is_error=is_error, not_executed=_BROWSER_NOT_EXECUTED
+            )
+        content, is_error = _step_result(ctx.history[-1], image())
         results = _tool_results(self._open, content, first_is_error=is_error)
         if is_error:
             # Fehlerergebnisse tragen nur Text; das neue Bild folgt hinter allen tool_result.
-            results.append(image)
+            results.append(image())
         return results
+
+    @staticmethod
+    def _read_result(
+        name: str, page: PageSnapshot | None, image: Callable[[], Block]
+    ) -> tuple[list[Block], bool]:
+        """Ergebnis eines Lese-Aufrufs; ohne Seite ein Fehlertext (Abschnitt 7)."""
+        if name == "screenshot":
+            return [image()], False
+        if page is None:
+            return [_text_block(_READ_FAILED)], True
+        return [_text_block(page.tree if name == "read_page" else page.text)], False
 
     def _ask(self, user_content: list[Block]) -> tuple[Message, Usage]:
         """Ein Request. Erst nach einer Antwort wird der Verlauf verlängert (nie vorher)."""
@@ -570,15 +724,17 @@ class ClaudeDecider:
         self._open = _open_tool_uses(reply)
         return reply, cost_of(self._config.model, reply.usage)
 
-    def _asks_for_screenshot(self, reply: Message) -> bool:
+    def _read_request(self, reply: Message) -> str | None:
+        """Name des Lese-Aufrufs, wenn Claude als Nächstes nur lesen will, sonst `None`."""
         first = _first_tool_use(reply)
-        return (
-            reply.stop_reason in _CONTINUING_STOP_REASONS
-            and first is not None
-            and first.name == "screenshot"
-        )
+        readable = _READS_BROWSER if self._config.toolset == "browser" else _READS_COMPUTER
+        if reply.stop_reason in _CONTINUING_STOP_REASONS and first is not None:
+            return first.name if first.name in readable else None
+        return None
 
-    def _action_from(self, reply: Message, geometry: ScreenGeometry, usage: Usage) -> Action:
+    def _action_from(
+        self, reply: Message, geometry: ScreenGeometry, usage: Usage, page: PageSnapshot | None
+    ) -> Action:
         """Wertet `stop_reason`, dann das erste `tool_use` bzw. den Text aus (Abschnitt 5)."""
         reason = reply.stop_reason
         if reason == "refusal":
@@ -599,6 +755,8 @@ class ClaudeDecider:
         if use is None:
             return self._text_action(reply, usage)
         try:
+            if self._config.toolset == "browser":
+                return _to_browser_action(use.name, use.input, geometry, page)
             return _to_action(use.name, use.input, geometry)
         except ValueError as error:  # ValidationError, OutOfImageError und _MappingError
             msg = f"Ungültige Eingabe für {use.name!r}: {error}"

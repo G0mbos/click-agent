@@ -10,10 +10,17 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    ValidationError,
+    model_validator,
+)
 
 from click_agent.core.budget import BudgetLimits
-from click_agent.core.protocols import RecordedEvent
+from click_agent.core.protocols import Environment, RecordedEvent
 from click_agent.core.runner import RunConfig, RunnerDeps, RunResult, run
 from click_agent.core.state_machine import RunState
 from click_agent.deciders.claude import ClaudeConfig, ClaudeDecider
@@ -23,9 +30,10 @@ from click_agent.deciders.claude_client import (
     build_anthropic,
 )
 from click_agent.deciders.image_scaler import PillowImageScaler
-from click_agent.domain.actions import TypeText
-from click_agent.domain.task import Task
+from click_agent.domain.actions import ClickRef, FillRef, TypeText
+from click_agent.domain.task import ScreenSize, Task
 from click_agent.record.jsonl import JsonlRecorder
+from click_agent.sandbox.browser import BrowserEnvironment, CdpPageDriver
 from click_agent.sandbox.commands import SubprocessRunner
 from click_agent.sandbox.goal import build_goal_check
 from click_agent.sandbox.human import ConsoleHumanGate
@@ -66,6 +74,8 @@ class DomGoal(BaseModel):
 
 GoalSpec = FileGoal | ClipboardGoal | DomGoal
 
+type Toolset = Literal["computer", "browser"]
+
 
 class TaskFile(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -73,9 +83,17 @@ class TaskFile(BaseModel):
     title: str | None = None  # Anzeigename in der Demo-Oberfläche; sonst gilt `task.id`
     task: Task
     goal: GoalSpec
+    toolset: Toolset = "computer"  # "browser": Baum und Refs im Web (docs/SPEC-BROWSER-TOOLSET.md)
     launch: tuple[str, ...] = Field(min_length=1)
     startup_seconds: float = Field(default=5.0, gt=0, le=60)
     budget: BudgetLimits = Field(default_factory=BudgetLimits)
+
+    @model_validator(mode="after")
+    def _browser_needs_dom_goal(self) -> TaskFile:
+        if self.toolset == "browser" and not isinstance(self.goal, DomGoal):
+            msg = "toolset 'browser' verlangt ein Ziel vom Typ 'dom'."
+            raise ValueError(msg)
+        return self
 
 
 def load_task_file(path: Path) -> TaskFile:
@@ -96,7 +114,15 @@ def _shorten(text: str) -> str:
     return text if len(text) <= _MAX_TEXT else text[:_MAX_TEXT] + "…"
 
 
+def describe_element(action: ClickRef | FillRef) -> str:
+    """Darstellung für Ablauf und UI; den Wert eines `FillRef` zeigt sie nie (Abschnitt 12.12)."""
+    target = f'{action.ref} ({action.role} "{_shorten(action.name)}")'
+    return f"Klick auf {target}" if isinstance(action, ClickRef) else f"Wert für {target}"
+
+
 def _describe(action: object) -> str:
+    if isinstance(action, ClickRef | FillRef):
+        return describe_element(action)
     kind = getattr(action, "kind", None)
     name = str(kind.value) if kind is not None else "-"
     if isinstance(action, TypeText):
@@ -193,17 +219,28 @@ def main(argv: Sequence[str] | None = None) -> int:
     return _run_task(args.out, settings, taskfile)  # pragma: no cover
 
 
+def make_environment(
+    toolset: Toolset, cdp_url: str | None, screen: ScreenSize
+) -> Environment:  # pragma: no cover  (verbindet echte Prozesse; läuft nur im Container)
+    """Computer: X11. Browser: X11 für Eingaben und Bild, dazu der Baum über CDP (Abschnitt 8)."""
+    x11 = X11Environment(SubprocessRunner(), screen)
+    if toolset == "browser" and cdp_url is not None:
+        return BrowserEnvironment(x11, CdpPageDriver(cdp_url))
+    return x11
+
+
 # Nicht testbar: startet ein Programm, nutzt Netzwerk und wartet; läuft nur im Container (e2e).
 def _run_task(  # pragma: no cover
     out: Path, settings: ClaudeSettings, taskfile: TaskFile
 ) -> int:
     out.mkdir(parents=True, exist_ok=True)
-    config = ClaudeConfig(model="claude-haiku-5-5")
+    config = ClaudeConfig(model="claude-haiku-5-5", toolset=taskfile.toolset)
+    cdp_url = taskfile.goal.cdp_url if isinstance(taskfile.goal, DomGoal) else None
     deps = RunnerDeps(
         decider=ClaudeDecider(
             config, AnthropicMessagesClient(build_anthropic(settings, config)), PillowImageScaler()
         ),
-        environment=X11Environment(SubprocessRunner(), taskfile.task.screen),
+        environment=make_environment(taskfile.toolset, cdp_url, taskfile.task.screen),
         human=ConsoleHumanGate(),
         goal_check=build_goal_check(taskfile.goal, SubprocessRunner()),
         recorder=_LiveRecorder(JsonlRecorder(out / "events.jsonl")),

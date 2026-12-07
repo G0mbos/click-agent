@@ -9,15 +9,19 @@ from pydantic import BaseModel, ConfigDict
 from click_agent.domain.actions import (
     KNOWN_KEYS,
     Click,
+    ClickRef,
     Drag,
     ExecutableAction,
+    FillRef,
     Key,
     Point,
     Scroll,
     TypeText,
     Wait,
+    normalize_element_name,
 )
 from click_agent.domain.task import (
+    ConfirmElement,
     ConfirmKind,
     ConfirmRegion,
     ConfirmRule,
@@ -84,6 +88,15 @@ def _has_forbidden_control_char(text: str) -> bool:
     )
 
 
+def _text_of(action: ExecutableAction) -> str | None:
+    """Der Text, den eine Aktion eintippt (`TypeText` und `FillRef` mit Text), sonst `None`."""
+    if isinstance(action, TypeText):
+        return action.text
+    if isinstance(action, FillRef) and isinstance(action.value, str):
+        return action.value
+    return None
+
+
 def _deny_reason(task: Task, action: ExecutableAction, limits: PolicyLimits) -> str | None:
     """Gibt den Grund für ein Deny zurück oder `None`; die Reihenfolge ist die der Spezifikation."""
     if action.kind not in task.allowed_kinds:
@@ -92,7 +105,8 @@ def _deny_reason(task: Task, action: ExecutableAction, limits: PolicyLimits) -> 
         return "Die Aktion zielt außerhalb des Bildschirms."
     if isinstance(action, Key) and not set(action.keys) <= KNOWN_KEYS:
         return "Die Tastenkombination enthält eine unbekannte Taste."
-    if isinstance(action, TypeText) and _has_forbidden_control_char(action.text):
+    text = _text_of(action)
+    if text is not None and _has_forbidden_control_char(text):
         return "Der Text enthält ein verbotenes Steuerzeichen."
     return _limit_violation(action, limits)
 
@@ -101,7 +115,8 @@ def _limit_violation(action: ExecutableAction, limits: PolicyLimits) -> str | No
     """Wertgrenzen (Regel 4)."""
     if isinstance(action, Wait) and action.seconds > limits.max_wait_seconds:
         return "Die Wartezeit ist zu lang."
-    if isinstance(action, TypeText) and len(action.text) > limits.max_text_length:
+    text = _text_of(action)
+    if text is not None and len(text) > limits.max_text_length:
         return "Der Text ist zu lang."
     if isinstance(action, Scroll) and max(abs(action.dx), abs(action.dy)) > limits.max_scroll:
         return "Die Scroll-Bewegung ist zu groß."
@@ -110,14 +125,17 @@ def _limit_violation(action: ExecutableAction, limits: PolicyLimits) -> str | No
     return None
 
 
-def _pressed_keys(action: Key | TypeText) -> frozenset[str]:
+def _pressed_keys(action: Key | TypeText | FillRef) -> frozenset[str]:
     """Tasten, die eine Aktion drückt; Text zählt als Folge einzelner Tastendrücke."""
     if isinstance(action, Key):
         return frozenset(action.keys)
+    text = _text_of(action)
+    if text is None:
+        return frozenset()
     pressed: set[str] = set()
-    if "\n" in action.text or "\r" in action.text:
+    if "\n" in text or "\r" in text:
         pressed.add("enter")
-    if "\t" in action.text:
+    if "\t" in text:
         pressed.add("tab")
     return frozenset(pressed)
 
@@ -127,10 +145,16 @@ def _rule_matches(rule: ConfirmRule, action: ExecutableAction) -> bool:
         return action.kind == rule.kind
     if isinstance(rule, ConfirmRegion):
         return any(_in_region(point, rule.region) for point in _points(action))
-    # ConfirmKey: nur Key- und TypeText-Aktionen drücken Tasten.
-    if not isinstance(action, Key | TypeText):
+    if isinstance(rule, ConfirmElement):
+        return (
+            isinstance(action, ClickRef | FillRef)
+            and action.role == rule.role
+            and normalize_element_name(action.name) == rule.name
+        )
+    # ConfirmKey: nur Key-, TypeText- und FillRef-Aktionen drücken Tasten.
+    if not isinstance(action, Key | TypeText | FillRef):
         return False
-    if isinstance(action, TypeText) and len(rule.keys) != 1:
+    if not isinstance(action, Key) and len(rule.keys) != 1:
         return False
     return set(rule.keys) <= _pressed_keys(action)
 

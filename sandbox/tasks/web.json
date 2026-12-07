@@ -1,5 +1,6 @@
 {
   "title": "Bestellformular (Chromium)",
+  "toolset": "browser",
   "task": {
     "id": "web",
     "goal": "Gib im Bestellformular den Namen Max Muster und die E-Mail max@example.com ein, wähle das Produkt Kaffee, setze die Menge auf 2, akzeptiere die AGB und sende die Bestellung ab.",
@@ -9,12 +10,18 @@
     },
     "allowed_kinds": [
       "click",
+      "click_ref",
+      "fill_ref",
       "scroll",
       "type_text",
       "key",
       "wait"
     ],
     "confirm_rules": [
+      {
+        "role": "button",
+        "name": "Bestellen"
+      },
       {
         "region": {
           "x": 50,

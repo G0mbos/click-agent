@@ -178,7 +178,7 @@ class X11Environment:
         png = self._runner.run(SCREENSHOT_COMMAND, timeout=self._command_timeout)
         return _screen_state(png)[0]
 
-    def _settle(self) -> None:
+    def settle(self) -> None:
         """Wartet auf einen ruhigen Bildschirm (Spezifikation Robustheit, Abschnitt 2)."""
         self._sleep(self._settle_delay)
         if self._settle_timeout <= 0:
@@ -209,4 +209,4 @@ class X11Environment:
                 self._runner.run(argv, timeout=self._command_timeout)
             except CommandError as error:
                 raise ExecutionError(str(error)) from error
-        self._settle()
+        self.settle()

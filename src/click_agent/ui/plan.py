@@ -19,7 +19,7 @@ from pydantic import (
     field_validator,
 )
 
-from click_agent.cli import FileGoal, GoalSpec, TaskFile, load_task_file
+from click_agent.cli import DomGoal, FileGoal, GoalSpec, TaskFile, Toolset, load_task_file
 from click_agent.core.budget import BudgetLimits
 from click_agent.domain.task import Task
 
@@ -58,6 +58,8 @@ class RunPlan(BaseModel):
     startup_seconds: float
     goal: GoalSpec | None  # None: Freitext, ungeprüft
     verified: bool
+    toolset: Toolset = "computer"
+    cdp_url: str | None = None  # nur im Browser-Modus, aus dem `DomGoal` der Vorlage
 
 
 class ClaimedGoalCheck:
@@ -77,6 +79,11 @@ def build_run_plan(template: TaskFile, template_name: str, request: StartRequest
         max_seconds=min(template.budget.max_seconds, MAX_SECONDS),
         max_tokens=template.budget.max_tokens,
     )
+    cdp_url = (
+        template.goal.cdp_url
+        if template.toolset == "browser" and isinstance(template.goal, DomGoal)
+        else None
+    )
     return RunPlan(
         template_name=template_name,
         task=task,
@@ -85,6 +92,8 @@ def build_run_plan(template: TaskFile, template_name: str, request: StartRequest
         startup_seconds=template.startup_seconds,
         goal=template.goal if verified else None,
         verified=verified,
+        toolset=template.toolset,
+        cdp_url=cdp_url,
     )
 
 

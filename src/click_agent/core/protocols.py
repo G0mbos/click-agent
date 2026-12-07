@@ -23,10 +23,26 @@ class Usage(_Model):
     cost_usd: Decimal = Field(default=Decimal(0), ge=0, strict=True)  # strict: kein float
 
 
+class PageElement(_Model):
+    ref: str
+    role: str
+    name: str
+    nth: int
+
+
+class PageSnapshot(_Model):
+    """Der Accessibility Tree einer Webseite (docs/SPEC-BROWSER-TOOLSET.md, Abschnitt 4)."""
+
+    tree: str
+    text: str
+    elements: tuple[PageElement, ...]
+
+
 class Observation(_Model):
     fingerprint: str
     size: ScreenSize
     image: bytes
+    page: PageSnapshot | None = None
 
 
 class StepOutcome(StrEnum):
