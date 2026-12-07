@@ -25,7 +25,10 @@
 - `LERNPLAN.md` und `LESELISTE.md` aus Git genommen (bleiben lokal), `SPEC-CHAT.md` gelöscht (Chat verworfen).
 - Subagent-Definitionen (researcher, test-writer, developer, verifier) und Delegationsregeln ins Repo, damit die Arbeitsweise nachvollziehbar und wiederholbar ist.
 - README auf Englisch, ohne Lizenz (privates Repo, alle Rechte vorbehalten).
-- Commit-Adresse auf die private Adresse umgestellt; die Historie wird einmalig umgeschrieben (einmalige Ausnahme für den Force-Push auf `main`, Regel und Guard bleiben unverändert).
+- **Historie bereinigt nachgebaut** (Entscheidung des Nutzers): Jeder Commit bleibt einzeln erhalten, mit gleicher Reihenfolge, gleichem Datum und gleicher Nachricht. Mit git-filter-repo werden die Autor-Adresse vereinheitlicht, `Claude-Session`-Zeilen aus den Nachrichten entfernt, Lernplan, Leseliste und SPEC-CHAT aus allen Commits genommen und private Textstellen früher Doku-Stände ersetzt.
+  - Absicherung: Backup als git-Bundle, ein Prüfskript über jeden Commit (Sperrliste, Adressen), identischer Endstand (`git diff` leer), gleiche Struktur (Anzahl, Datum, Betreff). Hash-Verweise in diesem Protokoll wurden auf die neuen Hashes umgeschrieben.
+  - Bestehendes Repo mit einmaligem Force-Push auf `main`, ausgeführt vom Nutzer selbst. Regel und Guard bleiben unverändert.
+  - Verworfen: ein neues Repo. Damit wären die alten Commits, die über die PR-Seiten #1 und #2 weiter abrufbar bleiben, wirklich weg gewesen. Der Nutzer nimmt diesen Rest bewusst in Kauf.
 - Bereinigung einmalig von Hand.
 **Verworfen:** Sperrliste privater Begriffe per pre-commit. Grund: Ein Doku-Agent soll später so eingestellt werden, dass er Persönliches, Lern-Fragen und Sitzungsnotizen automatisch aus der versionierten Doku heraushält.
 
@@ -151,7 +154,7 @@
 
 **Prüfung des test-writers:** Das SDK begrenzt `retry-after` laut Code nicht auf 60 s. Die Spezifikation wurde deshalb auf 1.1 korrigiert.
 
-**Nachtrag zu Commit `5c05c80`:** Tests und Code der Demo-Oberfläche stehen in einem gemeinsamen Commit. Grund: Der mypy-Hook in pre-commit stasht ungestagten Code. Ein Commit nur mit Tests scheitert deshalb an den fehlenden Namen. Das entspricht der Entscheidung „schlank, aber Test-first“.
+**Nachtrag zu Commit `ba468db`:** Tests und Code der Demo-Oberfläche stehen in einem gemeinsamen Commit. Grund: Der mypy-Hook in pre-commit stasht ungestagten Code. Ein Commit nur mit Tests scheitert deshalb an den fehlenden Namen. Das entspricht der Entscheidung „schlank, aber Test-first“.
 
 **Ergebnis:** 3348 Tests grün, Coverage 97 %.
 
@@ -298,9 +301,9 @@ Bei Freitext prüft der Harness kein Ziel, das Modell meldet „fertig“. Das L
 ## 2026-12-06 – Pillow-ImageScaler umgesetzt
 **Problem:** Umsetzung der Spezifikation und Bewertung der Mutanten.
 - **Commits:**
-  - `1ab30f2`: Doku, Spezifikation 1.1
-  - `a6e5738`: Tests, Platzhalter und `pillow` 13.0.0, außerdem die Füll-Antwort im Property-Test des Adapters
-  - `aee6fa0`: Umsetzung, Spezifikation 1.2
+  - `ee83319`: Doku, Spezifikation 1.1
+  - `9fcedca`: Tests, Platzhalter und `pillow` 13.0.0, außerdem die Füll-Antwort im Property-Test des Adapters
+  - `92d7e0a`: Umsetzung, Spezifikation 1.2
 - **Eigene Festlegung des `developer`, übernommen:** Der Scaler prüft die Chunk-Längen selbst. Grund: Pillow liest bei einer zu großen Längenangabe einfach bis zum Dateiende und würde ein kaputtes PNG annehmen. Das steht als Spezifikation 7.7 drin. Die Warnungen werden nur lokal unterdrückt (7.8).
 - **mutmut, erster Lauf:** 46 von 67 getötet (68,7 %). Der wichtigste Fund: Ohne `formats=["PNG"]` blieben die Tests grün, denn JPEG und andere Formate scheiterten nur zufällig an der Prüfung der Chunk-Längen. Es gab 8 echte Lücken: Formatbeschränkung, Grenzen der Chunk-Längen einschließlich einer Länge ≥ 2³¹ und Kompressionsstufe bzw. `optimize`. Der `test-writer` hat sie mit Tests geschlossen: ein winziges PPM bzw. PGM, Grenzfälle der Chunk-Längen und ein Byte-Vergleich mit einer Pillow-Referenz im selben Prozess.
 - **mutmut, zweiter Lauf:** 54 von 67 getötet (**80,6 %**). Die restlichen 13 Mutanten sind äquivalent, nämlich `"png"` statt `"PNG"` und weggelassene Parameter, deren Standardwert gleich ist, oder sie betreffen nur Meldungstexte.
@@ -354,7 +357,7 @@ Bei Freitext prüft der Harness kein Ziel, das Modell meldet „fertig“. Das L
 
 ## 2026-12-06 – Claude-Adapter umgesetzt
 **Problem:** Umsetzung der Spezifikation und Bewertung der Mutanten.
-- **Commits:** `bf76b4d` (Doku Spezifikation 1.0), `e097e0a` (Tests und Platzhalter, Abhängigkeit `anthropic==2.17.0`), `ca6500b` (Spezifikation 1.2), `1f4a84b` (Umsetzung `deciders/claude.py`).
+- **Commits:** `1630b5e` (Doku Spezifikation 1.0), `c856156` (Tests und Platzhalter, Abhängigkeit `anthropic==2.17.0`), `d69accd` (Spezifikation 1.2), `69886be` (Umsetzung `deciders/claude.py`).
 - **mutmut:** 754 von 765 Mutanten getötet. Es gab weder Timeouts noch Mutanten mit dem Status „no tests“ oder „suspicious“. Die 11 Überlebenden:
   - **Echte Lücke (1):** Kein Test prüft, dass `bool` in `wait.duration` abgelehnt wird. Die Umsetzung macht das schon. Die Spezifikation wurde in Abschnitt 12.3 ergänzt, und der `test-writer` schließt die Lücke.
   - **Kleine Lücken (2):** ein leeres `detail` im Fehlerergebnis und eine riesige Zahl, bei der `float` überläuft. Diese Tests kommen mit dazu.
@@ -420,8 +423,8 @@ Bei Freitext prüft der Harness kein Ziel, das Modell meldet „fertig“. Das L
   - Details: Spezifikation, Abschnitt 12.
 
 ## 2026-12-06 – Koordinaten umgesetzt
-**Ergebnis:** Tests + typisierter Platzhalter `bab3764` (93 Tests, 75 rot) → Umsetzung `28b0db9` (2269 grün, Tests unverändert, `geometry.py` 100 % Coverage). mutmut nur für `geometry`: 107 Mutanten, 103 getötet, 4 überlebt (96,3 %). Überlebende: 2 äquivalent (`<=` → `<` in `fit_image`, bei Gleichheit gleiches Ergebnis), 2 Meldetext des Validators (Spezifikation verlangt dort keinen Inhalt). Kein echter Fehler.
-**Problem unterwegs:** Der Tests-Commit scheiterte am mypy-Hook, weil das neue Modul fehlte. **Gewählt:** typisierter Platzhalter wie beim Laufkern (`cdad7a5`), Regel jetzt in `docs/TEST-STRATEGIE.md`. **Verworfen:** den Hook zu umgehen. Dabei fielen 3 mypy-Fehler in den Tests auf (Zuweisung auf frozen-Modelle), vom test-writer mit `# type: ignore[misc]` samt Begründung markiert.
+**Ergebnis:** Tests + typisierter Platzhalter `01d3df6` (93 Tests, 75 rot) → Umsetzung `26d13d0` (2269 grün, Tests unverändert, `geometry.py` 100 % Coverage). mutmut nur für `geometry`: 107 Mutanten, 103 getötet, 4 überlebt (96,3 %). Überlebende: 2 äquivalent (`<=` → `<` in `fit_image`, bei Gleichheit gleiches Ergebnis), 2 Meldetext des Validators (Spezifikation verlangt dort keinen Inhalt). Kein echter Fehler.
+**Problem unterwegs:** Der Tests-Commit scheiterte am mypy-Hook, weil das neue Modul fehlte. **Gewählt:** typisierter Platzhalter wie beim Laufkern (`91656d7`), Regel jetzt in `docs/TEST-STRATEGIE.md`. **Verworfen:** den Hook zu umgehen. Dabei fielen 3 mypy-Fehler in den Tests auf (Zuweisung auf frozen-Modelle), vom test-writer mit `# type: ignore[misc]` samt Begründung markiert.
 **Nächster Schritt:** nächster Baustein laut `docs/RECHERCHE-HARNESS.md`, Abschnitt D: Eskalation und Adapter.
 
 ## 2026-12-06 – Koordinaten (Baustein 2): Grundentscheidungen
@@ -432,7 +435,7 @@ Bei Freitext prüft der Harness kein Ziel, das Modell meldet „fertig“. Das L
 **Nächster Schritt:** Test-first: test-writer → Tests-Commit → developer → verifier.
 
 ## 2026-12-06 – Spezifikation 3.3 umgesetzt, mutmut abgeschlossen
-**Ergebnis:** Tests `31a6495` (16 rot) → Runner `8e8596c` (2176 grün, Tests unverändert, Coverage 99 %, runner.py 98 %). Neuer voller mutmut-Lauf (leeres `mutants/`, 18 min): 679 Mutanten, 622 getötet, 2 Timeout, 55 überlebt, 0 „no tests“, 0 „suspicious“, Score 91,9 %.
+**Ergebnis:** Tests `9bad8dc` (16 rot) → Runner `a357c27` (2176 grün, Tests unverändert, Coverage 99 %, runner.py 98 %). Neuer voller mutmut-Lauf (leeres `mutants/`, 18 min): 679 Mutanten, 622 getötet, 2 Timeout, 55 überlebt, 0 „no tests“, 0 „suspicious“, Score 91,9 %.
 **Bewertung der Überlebenden:** Die 50 aus dem letzten Lauf sind unverändert eingeordnet (Meldetexte, `None` statt `False`, Startwerte, unerreichbare Schutzprüfungen wie `_decided_action` `or`→`and`). Die 5 neuen sind äquivalent: Startwerte von `_pending_usage`/`_confirm_reason` (werden vor dem Lesen gesetzt) und drei Mutanten in `_record` rund um das Zurücksetzen von `_pending_usage` (`_on_decide` setzt es zu Beginn jedes Schritts zurück, gelesen wird es nur im Zustand DECIDE). Score sinkt leicht, weil getötete Mutanten des entfernten festen Bestätigungstexts wegfallen. Kein echter Fehler.
 **Gewählt:** mutmut für den Laufkern abgeschlossen; keine `# pragma: no mutate`-Markierungen (die Bewertung steht hier).
 **Nächster Schritt:** Koordinaten (`domain/geometry.py`).
@@ -443,7 +446,7 @@ Bei Freitext prüft der Harness kein Ziel, das Modell meldet „fertig“. Das L
 **Gewählt (Nutzer):** (1) jede verbuchte Usage genau einmal aufzeichnen, ohne Angabe `None`; damit ist auch die alte Frage `None` vs. `Usage()` entschieden. (2) Der Mensch sieht bei der Bestätigung den Grund der Policy. (3) und (4) festgeschrieben. Alles als Spezifikation 3.3, Punkte 17–20; Umsetzung Test-first. Nachfragen des test-writer (Nutzer, alle Empfehlungen): `Usage()` wird aufgezeichnet; Absturz in `decide` verbucht nichts; Summen-Garantie nur ohne Recorder-Ausfall; Ereignisse aus VERIFY tragen die ausgeführte Aktion, aus OBSERVE `None`; nach Absturz von `observe` in VERIFY `fingerprint=None`.
 
 ## 2026-12-06 – Erster voller mutmut-Lauf über den Laufkern
-**Ergebnis:** 678 Mutanten in 32 min (4 Prozesse): 533 getötet, 5 Timeout (gelten als erkannt), 140 überlebt, 0 „no tests“, 0 „suspicious“. Mutation-Score 79 %. Die Zuordnung Test → Funktion ist gesund (46 Funktionen); Sperre M1 in Commit `0625c26`.
+**Ergebnis:** 678 Mutanten in 32 min (4 Prozesse): 533 getötet, 5 Timeout (gelten als erkannt), 140 überlebt, 0 „no tests“, 0 „suspicious“. Mutation-Score 79 %. Die Zuordnung Test → Funktion ist gesund (46 Funktionen); Sperre M1 in Commit `60faf31`.
 **Überlebende, gruppiert:** (1) Meldetexte (ca. 49: policy, normalize_chord, runner, state_machine) – geprüft wird die Ausnahme, nicht der Wortlaut. (2) Runner-Interna (ca. 85) – z. B. `goal_check(None)` statt Aufgabe, `observation = None` im aufgezeichneten Ereignis: Fakes ignorieren Argumente, Tests prüfen den Inhalt der Aufzeichnung nicht vollständig. (3) Budget (4): `add_human_wait` summiert nicht (`+=` → `=`) – echte Lücke. (4) Policy.check (3).
 **Gewählt (Nutzer):** Lücken bei Budget und Runner schließen (Summen, vollständiger Inhalt der Aufzeichnung, Fakes merken sich Argumente); Meldetexte nur im Kerninhalt prüfen (Schlüsselwort wie Regel oder Grenzwert, nicht der ganze Satz), damit Umformulierungen keine Tests brechen. Danach erneuter mutmut-Lauf.
 
@@ -466,7 +469,7 @@ Bei Freitext prüft der Harness kein Ziel, das Modell meldet „fertig“. Das L
 **Außerdem erledigt:** Kommentare an den 5 `except Exception` in `core/runner.py`; 2 Tests für `DecisionError` ohne `usage` (Zweig jetzt abgedeckt). Offen aus dem Test: Welche `usage` trägt das `RecordedEvent` bei `DecisionError` ohne `usage` (`None` oder `Usage()`)? Spezifikation legt es nicht fest. (Entschieden im Eintrag „Tests gegen überlebende Mutanten“.)
 
 ## 2026-12-06 – Laufkern grün und committet
-**Ablauf:** `test-writer` (3.1, dann 3.2) → `developer` Platzhalter → `verifier` „Tests:“-Commit `cdad7a5` → `developer` Implementierung → `verifier` Commit `c6854f6`. Tests unverändert (`check_tests_unchanged.py` Exit 0).
+**Ablauf:** `test-writer` (3.1, dann 3.2) → `developer` Platzhalter → `verifier` „Tests:“-Commit `91656d7` → `developer` Implementierung → `verifier` Commit `9327fbd`. Tests unverändert (`check_tests_unchanged.py` Exit 0).
 **Entwurf:** Übergangstabelle als Daten; Runner mit einer Methode pro Zustand; Ereignis wird aufgezeichnet, bevor der Zustand wechselt (fail closed, 11.15); Ausgang wird vor dem Aufzeichnen festgehalten (11.14); Schleifenerkennung intern in `core/_loop.py`.
 **Problem Mutation Testing:** mutmut 3.10 läuft auf nativem Windows nicht (kein `os.fork`; Statistiklauf bricht an `tests/hooks/test_guard.py` ab). Nicht umgangen, Weg siehe Eintrag „Mutation Testing unter Windows“.
 **Ergebnis:** 1946 Tests grün, Coverage `src/click_agent` 99 % (runner.py 98 %: zwei unerreichbare Schutzpfade, ein erreichbarer Zweig `DecisionError` ohne `usage` ungetestet).
@@ -477,7 +480,7 @@ Bei Freitext prüft der Harness kein Ziel, das Modell meldet „fertig“. Das L
 **Gewählt (Nutzer):** Dataclass, in der Spezifikation (Abschnitt 2, Typ-Konventionen) als Ausnahme festgehalten. Grund: Bausteine sind Objekte mit Verhalten, keine Daten; die Typprüfung übernimmt mypy. **Verworfen:** die beiden Pydantic-Varianten (Validierung ohne echten Nutzen).
 
 ## 2026-12-06 – Commit „Tests:“ scheitert an Import-Sortierung und Zeilenenden
-**Problem:** Doku-Commit `3c95270` ging durch, der Commit mit Tests und Platzhaltern scheiterte im pre-commit an `ruff check` (I001 in 9 Testdateien) und `mixed-line-ending` (6 Dateien mit CRLF, vom Hook auf LF korrigiert).
+**Problem:** Doku-Commit `7f1f8f5` ging durch, der Commit mit Tests und Platzhaltern scheiterte im pre-commit an `ruff check` (I001 in 9 Testdateien) und `mixed-line-ending` (6 Dateien mit CRLF, vom Hook auf LF korrigiert).
 **Ursache:** ruff erkennt eigene Pakete daran, ob das Modul existiert. Beim Schreiben der Tests fehlten `click_agent.core`/`.domain`, also wurden ihre Imports als Drittanbieter sortiert; mit den Platzhaltern kippte die Einstufung. Ein Test-first-Problem, das sich jeden Zyklus wiederholt hätte.
 **Gewählt (Hauptagent, mechanisch):** `known-first-party = ["click_agent"]` in `pyproject.toml` (erzwingt eine stabile Sortierung), Tests einmal per `ruff --fix --select I` durch den `test-writer` neu sortiert (nur Import-Zeilen). **Verworfen:** Tests per Hand durch den Hauptagenten ändern (Rollenregel).
 **Zeilenenden:** `.gitattributes` erzwingt bereits `* text=auto eol=lf` (Repo bekommt immer LF). Der Hook `mixed-line-ending` bemängelt nur die Arbeitskopie (vom `developer` mit CRLF geschrieben) und korrigiert sie selbst; danach neu stagen. Keine neue Regel nötig.
@@ -509,9 +512,9 @@ Bei Freitext prüft der Harness kein Ziel, das Modell meldet „fertig“. Das L
 **Laufkern geklärt (Nutzer):** erster Baustein ohne Eskalation; irreversible Aktionen werden pro Aufgabe festgelegt (Bestätigungsregeln); Schleife → `BRAUCHT_INPUT`; Code-Regel zum Screenshot-Verlauf auf „pro Modell im Adapter“ geändert.
 **Gegenlesen durch den `Plan`-Agenten:** 8 kritische, 11 wichtige, 8 kleine Befunde, u. a. Schrittgrenze doppeldeutig, Strg+Enter umgeht eine Enter-Regel, Ausgänge der History fehlen. Klarstellungen eingearbeitet (Version 2).
 **Entscheidungen des Nutzers dazu:** strenge Tastenregeln (Teilmenge, feste Liste) ja; `Finish(success)` darf trotz Budget-Überschreitung noch geprüft werden (Abweichung von der Empfehlung); Fehler im Bestätigungsdialog = Ablehnung; Token-Limit optional (code.md angepasst), fehlerhafte Antworten zählen ins Kostenbudget. **Nicht angekreuzt:** Steuerzeichen sperren, Scrollen in Zonen bestätigen, Bildschirmgröße prüfen. Nach Rückfrage: alle drei aufgenommen.
-**Freigabe:** Spezifikation Version 2 vom Nutzer freigegeben, Doku-Commit `78fbff1`.
+**Freigabe:** Spezifikation Version 2 vom Nutzer freigegeben, Doku-Commit `86cf260`.
 **`test-writer`:** 870 Tests in 10 Dateien, rot nur wegen fehlender Module. Zur Kontrolle hat er eine Referenzimplementierung im Scratchpad gebaut (870 grün, 12 eingebaute Fehler erkannt). Sie wurde auf Wunsch des Nutzers gelöscht, damit der `developer` sie nicht sieht.
-**Problem:** pre-commit (mypy über tests/) blockiert den Commit roter Tests, weil die Module fehlen. **Gewählt (Nutzer):** Der `developer` legt typisierte Platzhalter-Module an (nur Signaturen, `NotImplementedError`), Commit zusammen mit den Tests wie in Runde 1 (`2a1ad20`). **Verworfen:** `SKIP=mypy` (weicht die erzwungene Regel auf).
+**Problem:** pre-commit (mypy über tests/) blockiert den Commit roter Tests, weil die Module fehlen. **Gewählt (Nutzer):** Der `developer` legt typisierte Platzhalter-Module an (nur Signaturen, `NotImplementedError`), Commit zusammen mit den Tests wie in Runde 1 (`330fbf8`). **Verworfen:** `SKIP=mypy` (weicht die erzwungene Regel auf).
 **Spezifikation Version 3 (Nutzer: alle 9 Vorschläge übernehmen):** 9 Lücken aus dem Bericht des `test-writer` geklärt (Abschnitt 11). Nächster Schritt: kurze Nachrunde des `test-writer`, dann Platzhalter durch den `developer`, dann Commit über den `verifier`.
 
 ## 2026-12-04 – Keine dritte Guard-Runde, weiter mit Harness-Recherche
@@ -524,9 +527,9 @@ Bei Freitext prüft der Harness kein Ziel, das Modell meldet „fertig“. Das L
 **Ablauf:**
 1. Spezifikation `docs/HARNESS-REGELN.md` (Hauptagent).
 2. `test-writer` (Opus) schreibt 564 Tests, rot.
-3. `verifier` committet die Tests (`2a1ad20`).
+3. `verifier` committet die Tests (`330fbf8`).
 4. `developer` implementiert, alle Tests grün, Tests unverändert.
-5. `verifier` prüft und committet (`0b5df32`).
+5. `verifier` prüft und committet (`eef1bd3`).
 
 **Live geprüft:**
 - Ein Write des Hauptagenten nach `src/` wird mit D1 blockiert.
@@ -536,7 +539,7 @@ Bei Freitext prüft der Harness kein Ziel, das Modell meldet „fertig“. Das L
 **Problem unterwegs:** Der pre-commit-Hook verlangte grüne Tests schon beim Commit, Test-first braucht aber einen Commit mit roten Tests. **Gewählt:** pytest läuft jetzt beim Push (`pre-push`), ruff und mypy weiter beim Commit.
 **Befunde des `verifier`:** Verschachtelte Shells (`bash -c`, `eval` usw.), die Abkürzungen `--ha` und `--for` und ein Fehlalarm bei Heredocs waren nicht abgedeckt.
 **Runde 2 (Entscheidung des Nutzers):**
-- Ablauf: Spezifikation, 405 Tests (`b7d70a7`), Implementierung in drei Modulen (`8357696`).
+- Ablauf: Spezifikation, 405 Tests (`d2e4b81`), Implementierung in drei Modulen (`c99af51`).
 - Alle Lücken aus Runde 1 sind geschlossen. Neu ist G4: Unprüfbare Befehle wie kodierte Befehle, `curl | bash` oder offene Anführungszeichen werden blockiert. Heredocs gelten als Daten.
 - Der Guard-Code liegt jetzt in drei Dateien, deshalb musste der Nutzer die Änderungen am Guard bestätigen (C1).
 - Noch offen (Gegenprobe des `verifier`): `timeout`, Backticks, `{ }`, Funktionen, `source`, `Start-Process`. Sie stehen als bekannte Grenze in `docs/HARNESS-REGELN.md`.
@@ -624,7 +627,7 @@ Bei Freitext prüft der Harness kein Ziel, das Modell meldet „fertig“. Das L
 **Nächster Schritt:** Doku-Server ab Meilenstein 1, falls veraltete Doku stört. Playwright-MCP ab Meilenstein 2 beim Erkunden der Testprogramme. Idee für den Bericht: den Click Agent selbst als MCP-Server anbieten.
 
 ## 2026-12-01 – PR #1 gemergt, Kostenregel für Branches
-**Gemergt:** PR #1 (Security-Gate, gitleaks 8.30.1, Doku) als Merge-Commit `aff8c0a`, Branch gelöscht. Das Gate war im letzten Lauf grün.
+**Gemergt:** PR #1 (Security-Gate, gitleaks 8.30.1, Doku) als Merge-Commit `a89e934`, Branch gelöscht. Das Gate war im letzten Lauf grün.
 **Vorgabe (Nutzer):** Damit die Kosten nicht steigen, so viel wie möglich in **einem Branch** erledigen.
 **Regel:** ein Branch pro Meilenstein bzw. Arbeitspaket. Lokal committen, erst pushen bzw. den PR öffnen, wenn das Paket fertig ist. Fixes nach dem Review gesammelt in einem Push. Keine Einzel-Pushes nur für Doku. Steht in der CLAUDE.md unter „Harte Regeln“.
 **Nächster Branch:** `feat/m1-basis` für Meilenstein 1 (Projektgerüst und Basis mit Claude).
