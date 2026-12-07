@@ -3,7 +3,7 @@
 > Einstieg für jede Sitzung: Inhaltsverzeichnis, harte Regeln, Befehle. Details stehen in `docs/`.
 > Diese Datei bleibt unter 200 Zeilen (erzwungen durch `scripts/check_doc_refs.py`). Neues Wissen kommt in die passende Datei in `docs/`, hier nur ein Verweis.
 
-**Stand:** 2026-12-07 · **Status:** Meilenstein 1: Bausteine 1–12 fertig, Übergabe an BDS421 in Vorbereitung · **Deadline:** keine · **Branch:** `feat/m1-basis`
+**Stand:** 2026-12-07 · **Status:** Meilenstein 1: Bausteine 1–12 fertig, Übergabe an BDS421 per PR · **Deadline:** keine · **Branch:** `feat/m1-basis`
 
 ## Worum es geht
 Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) über Screenshots bedient, innerhalb eines eigenen **Agent Harness** (Schleife beobachten → entscheiden → ausführen → prüfen). Lokal mit GUI-Owl-1.5-8B (vLLM), Referenz und Fallback Claude Sonnet 5.5. Proof of Concept an 1–2 Programmen, gemessen mit 6 Messwerten (lokal, Sonnet, hybrid). Gleichzeitig Code-Probe für BDS421: professioneller Code, effizienter KI-Einsatz, der Nutzer muss jede Entscheidung erklären können.
@@ -39,7 +39,7 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Security-Guide-Notizen | [docs/SECURITY-GUIDE-NOTIZEN.md](docs/SECURITY-GUIDE-NOTIZEN.md) |
 
 ## Als Nächstes
-1. Übergabe: Historie umschreiben (Commit-Adresse), Push, PR, BDS421 einladen.
+1. Übergabe: PR `feat/m1-basis` → `main` mergen (nach grünem Security-Gate), BDS421 einladen. Historie ist bereinigt (siehe `docs/PROTOKOLL.md`, 2026-12-07).
 2. Doku-Agent tunen: Persönliches, Lern-Fragen und Sitzungsnotizen automatisch aus der versionierten Doku heraushalten (Entscheidung des Nutzers 2026-12-07, statt pre-commit-Sperrliste).
 3. Später: Live-Test Subagents (Kompaktier-Hooks, 200k-Grenze, `maxTurns`), siehe `docs/RECHERCHE-KONTEXT.md`; danach `SubagentStop`-Hook zur Berichtsprüfung (Test-first).
 4. Meilenstein 2 und 3 laut `docs/PROJEKT.md` (Eskalation zu GUI-Owl und Sonnet in M3).
