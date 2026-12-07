@@ -1,0 +1,96 @@
+[project]
+name = "click-agent"
+version = "0.1.0"
+description = "KI-Agent, der Programme über Screenshots bedient (Click Agent für BDS421)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "anthropic==2.17.0",
+    "httpx2==2.18.0",
+    "pillow>=13.0.0,<14",
+    "playwright==1.65.3",
+    "pydantic>=2",
+    "pydantic-settings>=2.16,<3",
+    "starlette==1.10.0",
+    "uvicorn==0.55.0",
+    "websockets==17.4",
+]
+
+[dependency-groups]
+dev = [
+    "hypothesis",
+    "mutmut",
+    "mypy",
+    "pre-commit",
+    "pytest",
+    "pytest-cov",
+    "ruff",
+]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "ANN", "S", "N", "RUF", "PT"]
+
+[tool.ruff.lint.isort]
+# Fest eintragen: sonst stuft ruff click_agent.* als Drittanbieter ein, solange ein Modul noch fehlt (Test-first).
+known-first-party = ["click_agent"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+python_version = "3.12"
+files = ["src", "tests", ".claude/hooks", "scripts"]
+mypy_path = [".claude/hooks", "scripts"]
+
+[tool.pydantic-mypy]
+init_typed = true
+init_forbid_extra = true
+warn_required_dynamic_aliases = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".claude/hooks", "scripts"]
+addopts = [
+    "--strict-markers",
+    "-m", "not e2e",
+    "--cov=click_agent",
+    "--cov-branch",
+    "--cov-report=term-missing",
+]
+markers = [
+    "e2e: echte API-Aufrufe bzw. Docker-Sandbox (standardmäßig ausgeschlossen)",
+]
+
+[tool.mutmut]
+# Nativ unter Windows seit mutmut 3.9 (spawn statt fork), siehe docs/TEST-STRATEGIE.md, Abschnitt Mutation.
+# Ganzes src kopieren, damit click_agent/__init__.py in mutants/src liegt; mutiert wird nur only_mutate.
+source_paths = ["src/"]
+only_mutate = [
+    "src/click_agent/domain/*",
+    "src/click_agent/core/*",
+    "src/click_agent/record/*",
+    "src/click_agent/deciders/*",
+]
+# Protocols enthalten keine Logik.
+do_not_mutate = ["src/click_agent/core/protocols.py"]
+# Nur die Laufkern-Tests: tests/hooks braucht .claude/hooks, das mutmut nicht mitkopiert.
+pytest_add_cli_args_test_selection = ["tests/core", "tests/domain", "tests/record", "tests/deciders"]
+# Coverage pro Mutant aus (addopts enthält --cov; "-p no:cov" würde mit Exit 4 abbrechen).
+pytest_add_cli_args = ["--no-cov"]
+
+[tool.coverage.run]
+# Läuft nur im Container (Bildschirm, Modell, Netzwerk); geprüft durch die Container-Checks.
+omit = ["src/click_agent/ui/live.py"]

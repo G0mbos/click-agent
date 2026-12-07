@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard.py"],
+            "timeout": 20,
+            "onFailure": "block",
+            "statusMessage": "Guard prüft Regeln (docs/HARNESS-REGELN.md)"
+          }
+        ]
+      }
+    ]
+  }
+}

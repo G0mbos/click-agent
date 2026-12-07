@@ -1,0 +1,115 @@
+"""Freitext und Vorlagen (Spezifikation: docs/SPEC-DEMO-UI.md, Abschnitt 4 und 13).
+
+`build_run_plan` ist pur: Es nimmt Programmstart, Bildschirm, Aktionsarten und Bestätigungsregeln
+aus der Vorlage, ersetzt das Ziel und begrenzt das Budget serverseitig.
+"""
+
+from __future__ import annotations
+
+import posixpath
+from decimal import Decimal
+from pathlib import Path
+from typing import Annotated
+
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+)
+
+from click_agent.cli import DomGoal, FileGoal, GoalSpec, TaskFile, Toolset, load_task_file
+from click_agent.core.budget import BudgetLimits
+from click_agent.domain.task import Task
+
+MAX_COST_USD = Decimal("0.30")
+MAX_STEPS = 30
+MAX_SECONDS = 300.0
+_OUT_PREFIX = "/out/"
+
+
+class StartRequest(BaseModel):
+    """Start-Anfrage der Seite; alles von außen, deshalb streng validiert."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    template: str
+    goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    max_cost_usd: Decimal = Field(gt=0, le=MAX_COST_USD, allow_inf_nan=False)
+
+    @field_validator("max_cost_usd", mode="before")
+    @classmethod
+    def _only_string(cls, value: object) -> object:
+        # Abschnitt 13.10: nur ein String, keine JSON-Zahl (kein float, kein int).
+        if not isinstance(value, str):
+            msg = "max_cost_usd muss ein Text sein"
+            raise ValueError(msg)
+        return value
+
+
+class RunPlan(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    template_name: str
+    task: Task
+    budget: BudgetLimits
+    launch: tuple[str, ...]
+    startup_seconds: float
+    goal: GoalSpec | None  # None: Freitext, ungeprüft
+    verified: bool
+    toolset: Toolset = "computer"
+    cdp_url: str | None = None  # nur im Browser-Modus, aus dem `DomGoal` der Vorlage
+
+
+class ClaimedGoalCheck:
+    """Freitext-Lauf: Es gibt keine automatische Prüfung, die Meldung des Modells zählt."""
+
+    def check(self, task: Task) -> bool:
+        return True
+
+
+def build_run_plan(template: TaskFile, template_name: str, request: StartRequest) -> RunPlan:
+    verified = request.goal == template.task.goal.strip()
+    task_id = template.task.id if verified else f"{template_name}-freitext"
+    task = template.task.model_copy(update={"id": task_id, "goal": request.goal})
+    budget = BudgetLimits(
+        max_steps=min(template.budget.max_steps, MAX_STEPS),
+        max_cost_usd=request.max_cost_usd,
+        max_seconds=min(template.budget.max_seconds, MAX_SECONDS),
+        max_tokens=template.budget.max_tokens,
+    )
+    cdp_url = (
+        template.goal.cdp_url
+        if template.toolset == "browser" and isinstance(template.goal, DomGoal)
+        else None
+    )
+    return RunPlan(
+        template_name=template_name,
+        task=task,
+        budget=budget,
+        launch=template.launch,
+        startup_seconds=template.startup_seconds,
+        goal=template.goal if verified else None,
+        verified=verified,
+        toolset=template.toolset,
+        cdp_url=cdp_url,
+    )
+
+
+def _check_goal_path(name: str, path: str) -> None:
+    normalized = posixpath.normpath(path)
+    if not normalized.startswith(_OUT_PREFIX) or normalized == _OUT_PREFIX.rstrip("/"):
+        msg = f"Vorlage {name}: Die Zieldatei muss unter /out/ liegen."
+        raise ValueError(msg)
+
+
+def load_templates(directory: Path) -> dict[str, TaskFile]:
+    """Lädt alle `*.json` im Ordner; der Dateiname ohne Endung ist der Name der Vorlage."""
+    templates: dict[str, TaskFile] = {}
+    for path in sorted(directory.glob("*.json")):
+        template = load_task_file(path)
+        if isinstance(template.goal, FileGoal):
+            _check_goal_path(path.stem, template.goal.path)
+        templates[path.stem] = template
+    return templates

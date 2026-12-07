@@ -1,5 +1,5 @@
 # Security-Gate für Pull Requests nach main.
-# Claude analysiert jeden PR und entscheidet über den Status-Check
+# Claude analysiert PRs mit dem Label `security-review` und entscheidet über den Status-Check
 # "Security Gate (Claude)": grün = darf gemergt werden, rot = abgelehnt.
 #
 # Basis: anthropics/claude-code-security-review, zusätzlich gehärtet nach dem
@@ -11,6 +11,9 @@
 #   - Prüfanweisungen werden aus main geladen, nicht aus dem PR-Branch
 #   - fail closed: Fehler oder fehlende Ergebnisse gelten als "abgelehnt"
 #
+# Kosten: Das bezahlte Claude-Gate läuft nur mit dem Label `security-review`. Ohne das Label
+# wird es übersprungen und kostet nichts; Checks und gitleaks laufen immer.
+#
 # Voraussetzung: Repo-Secret ANTHROPIC_API_KEY.
 
 name: PR Security Gate
@@ -18,7 +21,7 @@ name: PR Security Gate
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
 
 permissions:
   contents: read
@@ -43,10 +46,31 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_VERSION: 8.30.1   # Standard 8.24.3 kennt keine Anthropic-Keys
 
+  checks:
+    name: Checks (ruff, mypy, pytest)
+    # Läuft vor dem bezahlten Claude-Gate: rote Checks verhindern den API-Aufruf.
+    # Keine Secrets, nur Lesezugriff, nur PRs aus diesem Repository.
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run mypy
+      - run: uv run pytest
+
   claude-gate:
     name: Security Gate (Claude)
+    needs: checks
     # Nur PRs aus diesem Repository: Fork-Code bekommt nie Zugriff auf Secrets.
-    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft && contains(github.event.pull_request.labels.*.name, 'security-review')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

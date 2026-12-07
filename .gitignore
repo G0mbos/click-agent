@@ -35,3 +35,20 @@ Thumbs.db
 
 # Claude Code lokale Einstellungen
 .claude/settings.local.json
+
+# Mutation Testing
+mutants/
+
+# Guard-Hook-Log (lokal)
+.claude/hook-log.jsonl
+
+# Übergabeberichte pausierter Subagents (Zwischenstände, nicht versioniert)
+.claude/handoffs/
+
+# Ausgaben der Container-Sandbox
+out/
+
+# Python-Hilfsordner und lokale Notizen
+.hypothesis/
+docs/LERNPLAN.md
+docs/LESELISTE.md

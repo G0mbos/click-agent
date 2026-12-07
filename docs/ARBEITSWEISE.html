@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Click Agent Arbeitsweise</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--sky:light-dark(#4fb3e8,#1d5f86);--skyink:light-dark(#0b2238,#eaf5fd);--soft:light-dark(#eef7fd,#12243a);--line:light-dark(#c9d8e6,#2a4058);--muted:light-dark(#45586e,#a9bacb);--org:#ff7a1a;--orgsoft:light-dark(#fff1e6,#3a2312)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,Inter,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--sky);color:var(--skyink)}
+.top h1{font-size:clamp(32px,4.6vw,50px);font-weight:700;max-width:18ch;text-wrap:balance}
+.lead{font-size:18px;max-width:62ch;margin:14px 0 0}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:12px;margin-top:26px}
+.fact{background:color-mix(in srgb,var(--bg) 88%,transparent);color:var(--ink);border-radius:10px;padding:12px 14px}
+.fact b{display:block;font:700 clamp(24px,3vw,32px)/1.1 Outfit,Inter,sans-serif;white-space:nowrap}
+.fact span{font-size:14px;color:var(--muted)}
+figure{margin:0}
+.scroll{overflow-x:auto}
+.diagram{min-width:760px}
+.diagram svg{display:block;width:100%;height:auto;color:var(--ink)}
+figcaption{font-size:14px;color:var(--muted);margin-top:10px;max-width:80ch}
+h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:16px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:18px}
+.card{border:1px solid var(--line);border-radius:10px;padding:16px 18px;background:var(--bg)}
+.card h3{font-size:19px;margin-bottom:6px}
+.card p{margin:0;font-size:15.5px}
+.card.key{border-color:var(--org);background:var(--orgsoft)}
+.alt{background:var(--soft)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:Outfit,Inter,sans-serif;font-weight:600}
+td.id{font-weight:600;white-space:nowrap;color:var(--org)}
+.note{font-size:14px;color:var(--muted);margin-top:14px}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--muted);flex:none}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap">
+    <h1>Die KI arbeitet in Rollen, und ein Programm erzwingt die Regeln</h1>
+    <p class="lead">Wie der Code für den Click Agent entsteht: Getrennte KI-Agenten planen, testen, programmieren und prüfen. Ein Wächter-Programm (der Guard) blockiert verbotene Aktionen, danach folgen automatische Prüfstufen bis zum Merge.</p>
+    <div class="facts">
+      <div class="fact"><b>4 Rollen</b><span>plus planender Hauptagent</span></div>
+      <div class="fact"><b>12 Regeln</b><span>technisch erzwungen (Hook, pre-commit, CI)</span></div>
+      <div class="fact"><b>5 Stufen</b><span>vom Guard bis zum Merge</span></div>
+      <div class="fact"><b>4063 Tests</b><span>sichern den Guard selbst ab</span></div>
+    </div>
+  </div>
+</header>
+
+<section class="band">
+  <div class="wrap">
+    <figure>
+      <div class="scroll"><div class="diagram">
+      <svg viewBox="0 0 1180 470" role="img" aria-label="Ablauf: Auftrag an den Hauptagenten, der an researcher, test-writer und developer verteilt; der verifier prüft und committet. Der Guard prüft jede Aktion der Agenten. Danach folgen Commit-Prüfung, Push-Prüfung, CI-Checks und Claude-Security-Review bis zum Merge nach main.">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+          <marker id="aro" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff7a1a"/></marker>
+        </defs>
+        <g font-family="Inter, sans-serif" font-size="13" fill="currentColor">
+          <!-- Auftrag und Hauptagent -->
+          <rect x="20" y="40" width="150" height="62" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="95" y="67" text-anchor="middle" font-weight="600">Mensch</text>
+          <text x="95" y="86" text-anchor="middle">gibt den Auftrag</text>
+          <line x1="170" y1="71" x2="226" y2="71" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+          <rect x="230" y="34" width="190" height="74" rx="10" fill="var(--soft)" stroke="currentColor" stroke-width="1.5"/>
+          <text x="325" y="62" text-anchor="middle" font-weight="600" font-size="14">Hauptagent (Opus)</text>
+          <text x="325" y="82" text-anchor="middle">plant, verteilt, erklärt</text>
+          <text x="325" y="99" text-anchor="middle">schreibt keinen Code</text>
+
+          <!-- Rollen -->
+          <line x1="420" y1="71" x2="486" y2="71" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="486" y1="30" x2="486" y2="220" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="486" y1="30" x2="516" y2="30" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+          <line x1="486" y1="118" x2="516" y2="118" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+          <line x1="486" y1="206" x2="516" y2="206" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+
+          <rect x="520" y="6" width="230" height="52" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="535" y="28" font-weight="600">researcher</text>
+          <text x="535" y="46">recherchiert mit Quellen</text>
+
+          <rect x="520" y="90" width="230" height="58" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="535" y="112" font-weight="600">1. test-writer (Opus)</text>
+          <text x="535" y="131">schreibt Tests zuerst</text>
+
+          <rect x="520" y="176" width="230" height="58" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="535" y="198" font-weight="600">2. developer (Sonnet)</text>
+          <text x="535" y="217">macht die Tests grün</text>
+
+          <line x1="635" y1="148" x2="635" y2="172" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+          <text x="645" y="166" font-size="12" fill="var(--muted)">Tests als eigener Commit</text>
+
+          <line x1="750" y1="205" x2="806" y2="205" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+          <rect x="810" y="170" width="200" height="70" rx="10" fill="var(--soft)" stroke="currentColor" stroke-width="1.5"/>
+          <text x="910" y="196" text-anchor="middle" font-weight="600">3. verifier (Sonnet)</text>
+          <text x="910" y="215" text-anchor="middle">prüft mit Belegen,</text>
+          <text x="910" y="232" text-anchor="middle">erst dann Commit</text>
+
+          <!-- Guard -->
+          <rect x="20" y="262" width="1140" height="46" rx="10" fill="#ff7a1a" fill-opacity=".14" stroke="#ff7a1a" stroke-width="2"/>
+          <text x="40" y="290" font-weight="700" fill="#ff7a1a" font-size="14">Guard</text>
+          <text x="96" y="290">prüft jede Datei- und Shell-Aktion jedes Agenten, bevor sie passiert. Verstoß → blockiert, Änderung an den Regeln → Mensch bestätigt</text>
+          <line x1="325" y1="108" x2="325" y2="258" stroke="#ff7a1a" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#aro)"/>
+          <line x1="760" y1="234" x2="760" y2="258" stroke="#ff7a1a" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#aro)"/>
+          <line x1="910" y1="240" x2="910" y2="258" stroke="#ff7a1a" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#aro)"/>
+
+          <!-- Prüfstufen -->
+          <line x1="910" y1="308" x2="910" y2="330" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="910" y1="330" x2="95" y2="330" stroke="currentColor" stroke-width="1.5"/>
+          <line x1="95" y1="330" x2="95" y2="352" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+
+          <rect x="20" y="356" width="200" height="76" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="120" y="382" text-anchor="middle" font-weight="600">Commit</text>
+          <text x="120" y="401" text-anchor="middle">ruff, mypy strict,</text>
+          <text x="120" y="418" text-anchor="middle">gitleaks, kein main</text>
+          <line x1="220" y1="394" x2="256" y2="394" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+
+          <rect x="260" y="356" width="200" height="76" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="360" y="382" text-anchor="middle" font-weight="600">Push</text>
+          <text x="360" y="401" text-anchor="middle">alle Tests</text>
+          <text x="360" y="418" text-anchor="middle">müssen grün sein</text>
+          <line x1="460" y1="394" x2="496" y2="394" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+
+          <rect x="500" y="356" width="200" height="76" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="600" y="382" text-anchor="middle" font-weight="600">CI: Checks</text>
+          <text x="600" y="401" text-anchor="middle">gleiche Prüfungen</text>
+          <text x="600" y="418" text-anchor="middle">auf GitHub, kostenlos</text>
+          <line x1="700" y1="394" x2="736" y2="394" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+          <text x="718" y="384" text-anchor="middle" font-size="11" fill="var(--muted)">nur grün</text>
+
+          <rect x="740" y="356" width="220" height="76" rx="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <text x="850" y="382" text-anchor="middle" font-weight="600">Claude Security Review</text>
+          <text x="850" y="401" text-anchor="middle">gehärtet, fail closed,</text>
+          <text x="850" y="418" text-anchor="middle">bezahlt, nur mit Label</text>
+          <line x1="960" y1="394" x2="996" y2="394" stroke="currentColor" stroke-width="1.5" marker-end="url(#ar)"/>
+
+          <rect x="1000" y="356" width="160" height="76" rx="10" fill="var(--soft)" stroke="currentColor" stroke-width="1.5"/>
+          <text x="1080" y="390" text-anchor="middle" font-weight="600" font-size="14">Merge</text>
+          <text x="1080" y="409" text-anchor="middle">nach main</text>
+
+          <text x="20" y="462" font-size="12" fill="var(--muted)">Durchgezogen: Arbeitsfluss · gestrichelt orange: jede Aktion läuft durch den Guard</text>
+        </g>
+      </svg>
+      </div></div>
+      <figcaption>Jede Arbeit läuft dieselbe Strecke. Was eine Stufe durchlässt, fängt die nächste ab. Das bezahlte Review startet nur mit dem PR-Label `security-review` (sonst übersprungen) und nur, wenn die kostenlosen Prüfungen grün sind.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="wrap">
+    <h2>Fünf Prinzipien</h2>
+    <div class="cols">
+      <div class="card"><h3>Rollen getrennt</h3><p>Wer die Tests schreibt, schreibt nicht den Code. Die Tests entstehen aus der Spezifikation, bevor es Code gibt. So prüfen sie das gewünschte Verhalten und nicht das, was der Code zufällig tut.</p></div>
+      <div class="card key"><h3>Erzwungen statt versprochen</h3><p>Regeln im Prompt kann eine KI übersehen. Der Guard ist ein Programm, das verbotene Aktionen vor der Ausführung blockiert. Er ist live getestet und selbst durch 4063 Tests abgesichert.</p></div>
+      <div class="card"><h3>Mehrere Prüfstufen</h3><p>Guard, Commit-Prüfung, Push-Prüfung, CI und Security-Review. Keine Stufe muss perfekt sein, weil die nächste dahinter steht.</p></div>
+      <div class="card"><h3>Der Mensch behält die Kontrolle</h3><p>Will ein Agent die Regeln selbst ändern (Guard, Hooks, CI-Konfiguration), muss ein Mensch das bestätigen. Kein Agent kann seine Grenzen still lockern.</p></div>
+      <div class="card"><h3>Effizient</h3><p>Opus nur für Planung und Tests, Sonnet für Code und Prüfung. Die Projektanweisung ist kurz (unter 200 Zeilen, erzwungen), Details laden nur bei Bedarf. Bezahlte Reviews nur nach grünen Checks.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="wrap">
+    <h2>Was technisch erzwungen wird</h2>
+    <div class="scroll">
+    <table class="stack">
+      <thead><tr><th>Regel</th><th>Was verhindert wird</th><th>Warum</th></tr></thead>
+      <tbody>
+        <tr><td class="id" data-l="Regel">G1</td><td data-l="Verhindert">Commit oder Push auf main</td><td data-l="Warum">Änderungen laufen immer über Branch, Prüfung und Review</td></tr>
+        <tr><td class="id" data-l="Regel">G2</td><td data-l="Verhindert">Prüfungen umgehen (--no-verify, SKIP, Hook-Pfad ändern)</td><td data-l="Warum">Die Prüfstufen gelten ohne Ausnahme</td></tr>
+        <tr><td class="id" data-l="Regel">G3</td><td data-l="Verhindert">Force-Push, reset --hard, clean -f</td><td data-l="Warum">Kein Verlust von Arbeit oder History</td></tr>
+        <tr><td class="id" data-l="Regel">G4</td><td data-l="Verhindert">Unprüfbare Befehle (kodiert, zu tief verschachtelt, curl | bash)</td><td data-l="Warum">Was nicht geprüft werden kann, läuft nicht (fail closed)</td></tr>
+        <tr><td class="id" data-l="Regel">T1</td><td data-l="Verhindert">Der developer ändert Tests</td><td data-l="Warum">Tests bleiben unabhängig vom Code</td></tr>
+        <tr><td class="id" data-l="Regel">D1</td><td data-l="Verhindert">Der Hauptagent schreibt selbst Code</td><td data-l="Warum">Planung und Umsetzung bleiben getrennt</td></tr>
+        <tr><td class="id" data-l="Regel">D2</td><td data-l="Verhindert">Andere Agenten schreiben Code oder Tests</td><td data-l="Warum">Nur die zuständige Rolle arbeitet daran</td></tr>
+        <tr><td class="id" data-l="Regel">C1</td><td data-l="Verhindert">Regeln, Hooks, CI ohne Bestätigung ändern</td><td data-l="Warum">Der Mensch entscheidet über die Grenzen</td></tr>
+        <tr><td class="id" data-l="Regel">M1</td><td data-l="Verhindert">mutmut print-time-estimates ausführen</td><td data-l="Warum">Der Befehl löscht in mutmut 3.10.0 die Zuordnung Test zu Funktion, danach gilt jeder Mutant als ungetestet</td></tr>
+        <tr><td class="id" data-l="Regel">R1</td><td data-l="Verhindert">Verweise auf fehlende Dateien, Projektanweisung über 200 Zeilen</td><td data-l="Warum">Falsche oder überlange Anweisungen kosten Tokens und Klarheit (Prüfskript in pre-commit)</td></tr>
+        <tr><td class="id" data-l="Regel">Q1</td><td data-l="Verhindert">Typfehler, Lint-Fehler, rote Tests</td><td data-l="Warum">pre-commit (ruff, mypy beim Commit, pytest beim Push) und CI stoppen den Code</td></tr>
+        <tr><td class="id" data-l="Regel">Q2</td><td data-l="Verhindert">Secrets im Repository</td><td data-l="Warum">gitleaks in pre-commit und CI</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">Bekannte Grenze: Der Guard schützt vor Versehen, nicht vor gezielter Verschleierung. Dagegen stehen die Prüfstufen dahinter. Die Definitionen der Subagents liegen in .claude/agents/. Details und Spezifikation: docs/HARNESS-REGELN.md · Stand 2026-12-07.</p>
+  </div>
+</section>
+
+</body>
+</html>

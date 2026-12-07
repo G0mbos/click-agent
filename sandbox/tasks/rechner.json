@@ -1,0 +1,32 @@
+{
+  "title": "Taschenrechner (galculator)",
+  "task": {
+    "id": "rechner",
+    "goal": "Berechne im Taschenrechner 127 × 48 − 1234, indem du die Tasten des Rechners benutzt, und lass das Ergebnis in der Anzeige stehen. Bleib in der normalen Ansicht (Basic) und wechsle nicht in den Paper-Modus.",
+    "screen": {
+      "width": 1280,
+      "height": 800
+    },
+    "allowed_kinds": [
+      "click",
+      "type_text",
+      "key",
+      "wait"
+    ],
+    "confirm_rules": []
+  },
+  "goal": {
+    "kind": "clipboard",
+    "window_class": "galculator",
+    "equals": "4862"
+  },
+  "launch": [
+    "galculator"
+  ],
+  "startup_seconds": 3,
+  "budget": {
+    "max_steps": 20,
+    "max_cost_usd": "0.30",
+    "max_seconds": 180
+  }
+}
