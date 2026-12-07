@@ -17,6 +17,12 @@
 
 ---
 
+## 2026-12-07 – Repo öffentlich statt Einladung
+**Problem:** BDS421 braucht Lesezugriff. Bei GitHub Free gibt es für private Repos in einem persönlichen Konto keine Rolle „Read“: Collaborators bekommen immer Schreibrechte.
+**Gewählt (Entscheidung des Nutzers):** Repo öffentlich gemacht (nach dem Merge von PR #3). Grund: Es enthält nichts Vertrauliches, und die alte Historie, die über die Seiten von PR #1/#2 sichtbar bleibt, ist unkritisch. Vorher lief gitleaks über alle Refs, einschließlich der PR-Refs. Einziger Treffer war der absichtliche Fake-Key aus dem Gate-Gegentest (PR #2, geschlossen).
+**Verworfen:** Collaborator (Schreibrechte, kein Branch-Schutz im privaten Repo), GitHub-Organisation mit Rolle „Read“ (Mehraufwand) und ein neues Repo ohne die alten PR-Seiten (Historie unwichtig).
+**Folge:** Im öffentlichen Repo ist Branch-Schutz auch mit GitHub Free möglich. Ob er eingerichtet wird, ist noch offen.
+
 ## 2026-12-07 – Security Gate: PR zu groß, Befund Hook-Start, Gate nur auf Label
 **Problem:**
 1. **PR #3 zu groß.** Die GitHub-Diff-API liefert 406, sobald ein Diff mehr als 20.000 Zeilen hat; dieser hatte etwa 36.000. Gewählt: Teilung in 3 gestapelte PRs, PR #4 als Teil 1. Verworfen: den Workflow auf lokalen Diff umbauen (Gate-Änderung, Review zu groß) und das Gate überspringen.

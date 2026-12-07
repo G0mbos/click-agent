@@ -2,7 +2,7 @@
 
 A click agent that operates arbitrary programs, web and desktop, through screenshots. It runs inside its own agent harness: a loop of **observe, decide, act, verify**, wrapped in hard limits.
 
-Private repository, all rights reserved.
+Public for viewing; no license, all rights reserved.
 
 ## What it is
 
