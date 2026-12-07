@@ -3,8 +3,8 @@
 **Stand:** 2026-12-04 · Recherche durch den `researcher`, Quellen abgerufen am 2026-12-04 · Entscheidungen in [PROTOKOLL.md](PROTOKOLL.md)
 
 ## Kernaussagen
-- **„Ab 200k Tokens funktioniert Claude nicht mehr“ ist nicht belegt.** Belegt ist ein **allmählicher** Qualitätsverlust mit wachsendem Kontext („context rot“, [Anthropic Context windows](https://platform.claude.com/docs/en/build-with-claude/context-windows), [Chroma, Juli 2025](https://research.trychroma.com/context-rot)). Eine feste Schwelle nennt keine Anthropic-Quelle. 200k stammt vermutlich aus der Zeit der 200k-Fenster; Opus 5.5 und Sonnet 5.5 haben 1M.
-- Claude Code kompaktiert auf 1M-Modellen standardmäßig bei etwa 367K (`auto`, [Model config](https://code.claude.com/docs/en/model-config)). Beim Nutzer steht global `autoCompactWindow: 200000` (strenger, günstiger, fokussierter).
+- **„Ab 200k Tokens funktioniert Claude nicht mehr“ ist nicht belegt.** Belegt ist ein **allmählicher** Qualitätsverlust mit wachsendem Kontext („context rot“, [Anthropic Context windows](https://platform.claude.com/docs/en/build-with-claude/context-windows), [Chroma, Juli 2025](https://research.trychroma.com/context-rot)). Eine feste Schwelle nennt keine Anthropic-Quelle. Die Zahl geht (Einschätzung) auf frühere 200k-Fenster zurück; Opus 5.5 und Sonnet 5.5 haben 1M.
+- Claude Code kompaktiert auf 1M-Modellen standardmäßig bei etwa 367K (`auto`, [Model config](https://code.claude.com/docs/en/model-config)). Projektempfehlung: `autoCompactWindow: 200000` (strenger, günstiger, fokussierter).
 - Wichtiger als die genaue Zahl: **eine Aufgabe pro Kontext** und **saubere Übergaben** ([Best practices](https://code.claude.com/docs/en/best-practices)).
 
 ## Subagents
@@ -22,7 +22,7 @@ Quellen: [Subagents](https://code.claude.com/docs/en/sub-agents), [Hooks](https:
 **Unklar, Live-Test geplant:** ob `PreCompact`/`PostCompact` in Subagents feuern und `agent_type` liefern; wie `maxTurns` und `SubagentStop` zusammenwirken; ob das globale `autoCompactWindow` an Subagents vererbt wird.
 
 ## Umsetzung (Entscheidungen des Nutzers 2026-12-04)
-- **Global** in `~/.claude/agents/*.md`: `maxTurns` (researcher 80, test-writer 100, developer 120, verifier 40; kalibriert an den Läufen vom 2026-12-04: researcher 46–59, test-writer 30–55, verifier ~5 Tool-Aufrufe) und Abschnitt „Kontext und Übergabe“ mit Pflichtfeldern des Übergabeberichts.
+- In den Agent-Definitionen (`.claude/agents/*.md`, Kopie des globalen Satzes in `~/.claude/agents/`): `maxTurns` (researcher 80, test-writer 100, developer 120, verifier 40; kalibriert an den Läufen vom 2026-12-04: researcher 46–59, test-writer 30–55, verifier ~5 Tool-Aufrufe) und Abschnitt „Kontext und Übergabe“ mit Pflichtfeldern des Übergabeberichts.
 - **Kein** experimenteller Kontext-Hook (hängt an undokumentiertem Transkriptformat).
 - **Übergaben** speichert der Hauptagent in `.claude/handoffs/<datum>-<agent>-<thema>.md` (gitignored); Dauerhaftes kommt ins Protokoll.
 - **Später, Test-first:** `SubagentStop`-Hook im Projekt, der prüft, dass jeder Bericht mit `Status:` beginnt und bei `pausiert`/`blockiert` die Pflichtabschnitte enthält.

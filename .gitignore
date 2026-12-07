@@ -47,3 +47,8 @@ mutants/
 
 # Ausgaben der Container-Sandbox
 out/
+
+# Python-Hilfsordner und lokale Notizen
+.hypothesis/
+docs/LERNPLAN.md
+docs/LESELISTE.md

@@ -1,5 +1,5 @@
 # Recherche: Abgleich mit Anthropics `computer-use-best-practices`, Chat und DOM
-Stand 2026-12-06 · Recherche des `researcher` · Grundlage: Wunsch des Nutzers, die Plattform mit Anthropics Repo abzugleichen, einen Chat „wie in der Anthropic-Demo“ zu ergänzen und DOM bzw. Accessibility Tree zu nutzen (Aufgabenstellung, `docs/PROJEKT.md` Abschnitt 4).
+Stand 2026-12-06 · Recherche des `researcher` · Anlass: Abgleich mit Anthropics Computer-Use-Quickstart, inklusive Chat-Varianten sowie DOM bzw. Accessibility Tree (siehe `docs/PROJEKT.md`, Abschnitt 4).
 
 **Quellen und Stand:**
 - `anthropics/claude-quickstarts`:
@@ -32,6 +32,8 @@ Gelesen wurden die Dateien per WebFetch, also als Zusammenfassung. Die Bezeichne
 | Oberfläche | Trajektorien-Viewer; Demo: Streamlit-Chat mit noVNC | Starlette, noVNC, Ringe, Begründung, Stopp | Viewer für gespeicherte Läufe übernehmen; Chat siehe Abschnitt 3 |
 
 ## 3. Chat wie in der Anthropic-Demo
+> **Verworfen am 2026-12-07** (siehe [PROTOKOLL.md](PROTOKOLL.md)). Die Varianten A, B und C bleiben als Entscheidungsgrundlage stehen, umgesetzt wurde kein Chat.
+
 **So macht es Anthropic:**
 - Folgenachrichten werden an **dieselbe** `messages`-Liste angehängt.
 - `max_iters` gilt pro Nachricht. Ein Sitzungsbudget gibt es nicht.
@@ -86,7 +88,7 @@ Gelesen wurden die Dateien per WebFetch, also als Zusammenfassung. Die Bezeichne
 ## 5. Empfohlene Reihenfolge (researcher)
 1. Wartezeit nach Aktionen und Backoff bei 429, 529 und 5xx
 2. System-Prompt ergänzen
-3. Chat, Variante B
+3. Chat, Variante B (verworfen am 2026-12-07)
 4. Playwright mit Chromium und `DomGoalCheck`
 5. `browser_toolset` mit A/B-Messung gegen „nur Screenshots“
 6. Viewer für Läufe; Zoom, Batching und Compaction nach Bedarf; AT-SPI in M4

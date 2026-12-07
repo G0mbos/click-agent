@@ -31,7 +31,7 @@ Tests, die nach dem Code entstehen, prüfen oft nur, was der Code ohnehin tut. D
 
 **Achtung (2026-12-06):** `mutmut print-time-estimates` nicht benutzen: In mutmut 3.10.0 leert der Befehl die Zuordnung Test → Funktion in `mutants/mutmut-stats.json`, danach zählt jeder Mutant als „no tests“ (erzwungen: Regel M1 in `guard.py`). Ist es passiert: `mutants/` löschen und `mutmut run` neu starten. Tests bauen Domänenobjekte nicht auf Modulebene, sondern in Fixtures bzw. Funktionen; sonst scheitert ein Mutant schon beim Laden der Tests und mutmut meldet ihn als „suspicious“ (Exit 35) statt als getötet.
 
-Nicht vorgesehen (mit Grund): visuelle Regressionstests der eigenen Oberfläche (es gibt keine), Lasttests (ein Agent pro Sandbox).
+Nicht vorgesehen (mit Grund): visuelle Regressionstests der Demo-Oberfläche (sie ist ein Hilfsmittel, geprüft werden Verhalten und Schnittstellen, nicht Pixel), Lasttests (ein Agent pro Sandbox).
 
 ## Keine Typfehler (Vorgabe des Nutzers, 2026-12-03)
 Python prüft Type Hints zur Laufzeit nicht. Deshalb zwei Ebenen:
@@ -40,7 +40,7 @@ Python prüft Type Hints zur Laufzeit nicht. Deshalb zwei Ebenen:
 
 Ausnahmen (`# type: ignore`, `Any`, `cast`) nur mit konkretem Fehlercode und Begründung, z. B. `# type: ignore[import-untyped]  # pyautogui hat keine Stubs`.
 
-**Umsetzung in Meilenstein 1** (Recherche vom 2026-12-03):
+**Umgesetzt in Meilenstein 1** (Recherche vom 2026-12-03):
 - `uv add --dev mypy types-PyAutoGUI` (weitere Stubs nach Bedarf).
 - `pyproject.toml`:
   - `[tool.mypy]` mit `strict = true`, `plugins = ["pydantic.mypy"]` und `python_version = "3.12"`,

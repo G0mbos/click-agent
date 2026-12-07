@@ -1,7 +1,9 @@
 # Projektdetails – Click Agent für BDS421
 
-> Ausgelagert aus `CLAUDE.md` am 2026-12-03, damit die CLAUDE.md kurz bleibt (Inhaltsverzeichnis statt Enzyklopädie).
-> Ziel, Scope, Architektur, Technik, Sicherheit, Risiken, Meilensteine, Entscheidungen, offene Fragen und Verlauf.
+**Stand:** 2026-12-07
+
+> Ausgelagert aus `CLAUDE.md`, damit die CLAUDE.md kurz bleibt (Inhaltsverzeichnis statt Enzyklopädie).
+> Ziel, Scope, Architektur, Technik, Sicherheit, Risiken, Meilensteine, Entscheidungen und offene Fragen. Das Protokoll aller Probleme und Entscheidungen steht in [PROTOKOLL.md](PROTOKOLL.md).
 
 ## 1. Projektziel
 **Click Agent:** ein KI-Agent, der Programme selbstständig bedient. Er klickt sich durch Oberflächen, füllt Felder aus und erledigt Abläufe.
@@ -9,7 +11,7 @@
 - **Programmunabhängig:** Der Agent arbeitet auf Screenshots und soll deshalb mit **jeder Art von Programm** funktionieren (Web und Desktop). Er ist nicht auf bestimmte Zielprogramme zugeschnitten.
 - **Proof of Concept:** An 1 bis 2 Beispielprogrammen wird gezeigt, dass Abläufe vollständig und zuverlässig automatisiert laufen.
 - **Messen:** Erfolgsquote, Dauer und Kosten pro Ablauf, jeweils lokal (GUI-Owl), mit Sonnet 5.5 und hybrid.
-- **Für den Nutzer:** Die Arbeit ist gleichzeitig eine Code-Probe für BDS421. Wichtig sind deshalb professioneller Code, effizienter KI-Einsatz und dass der Nutzer jede Entscheidung selbst erklären kann.
+- **Qualitätsanspruch:** Die Arbeit ist gleichzeitig eine Code-Probe für BDS421. Wichtig sind professioneller Code, effizienter KI-Einsatz und nachvollziehbare, erklärbare Entscheidungen (siehe Protokoll).
 
 **Ergebnisse (laut Briefing):**
 1. Ein lauffähiges Setup mit kurzer Doku zum Aufsetzen.
@@ -54,7 +56,7 @@ Sie kommen **erst nach dem sauberen Kern**, lieber wenige richtig gut als viele 
 
 **Konsequenzen für die Architektur:**
 - USP 1: Das Action-Caching wird zum Kernbaustein (Aufzeichnen, Abspielen, Abweichung erkennen, Reparatur).
-- USP 2: Der Router braucht ein Konfidenzmaß. Eine Schwärzungsstufe sitzt vor dem Claude-Adapter. **Unsicherheitserkennung in vier Schichten:** (A) Schwachstellen-Karte vorab (Startwert aus OSWorld-Fehlschlägen, Idee des Nutzers, dann eigene Testdaten), (B) Token-Konfidenz über vLLM-Logprobs, (C) Selbstkonsistenz per Mehrfach-Sampling bei Auffälligkeit, (D) Ergebnisprüfung nach dem Schritt. Die Selbsteinschätzung des Modells gilt **nicht** als Signal. Details in `docs/RECHERCHE-UNSICHERHEIT.md`.
+- USP 2: Der Router braucht ein Konfidenzmaß. Eine Schwärzungsstufe sitzt vor dem Claude-Adapter. **Unsicherheitserkennung in vier Schichten:** (A) Schwachstellen-Karte vorab (Startwert aus OSWorld-Fehlschlägen, dann eigene Testdaten), (B) Token-Konfidenz über vLLM-Logprobs, (C) Selbstkonsistenz per Mehrfach-Sampling bei Auffälligkeit, (D) Ergebnisprüfung nach dem Schritt. Die Selbsteinschätzung des Modells gilt **nicht** als Signal. Details in `docs/RECHERCHE-UNSICHERHEIT.md`.
 - USP 3: Das Logging-Format von Anfang an so gestalten, dass es den Flugschreiber trägt.
 
 **Gehört nicht dazu (vorerst):**
@@ -80,12 +82,12 @@ loop (bis Ziel erreicht oder Schrittlimit):
 
 Das Modell wählt nur die nächste Aktion. Alles andere kontrolliert der Harness.
 
-**Richtung (Stand 2026-11-27, endgültig nach der Recherche in Phase 3b):** ein **eigener Harness**, weil das lokale Modell und der faire Vergleich das erfordern. Er besteht aus:
+**Richtung (entschieden am 2026-12-04, siehe [RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md)):** ein **eigener Harness**, weil das lokale Modell und der faire Vergleich das erfordern. Er besteht aus:
 - einem modellunabhängigen **Kern** (Schleife, Beobachtung, Sicherheit, Verifikation, Logging),
 - **Modell-Adaptern**: GUI-Owl über vLLM bzw. die OpenAI-API mit eigenem Aktionsformat, Claude über das Anthropic-SDK mit dem Computer-Use-Tool. Sie übersetzen in einheitliche Aktionen wie `Click(x, y)` und rechnen Koordinaten zurück,
 - einer **Ausführungsschicht** (Docker-Linux, später Windows).
 
-Wiederverwendet werden die Docker-Umgebung aus der Anthropic-Computer-Use-Demo und das Aktionsformat bzw. die Prompts aus dem GUI-Owl-Repo.
+Wiederverwendet werden Ideen aus der Docker-Umgebung der Anthropic-Computer-Use-Demo (Xvfb, VNC) und das Aktionsformat bzw. die Prompts aus dem GUI-Owl-Repo.
 
 **Leitlinien:**
 - **Vorhersagbar und begrenzt (Vorgabe des Nutzers, 2026-12-03):** Der Agent macht nur die gestellte Aufgabe, verbrennt keine unbegrenzten Tokens und fällt bei Unsicherheit zurück, bis hin zur Rückfrage an den Menschen. Umsetzung: ein deterministischer Harness um das nicht-deterministische Modell. Jeder Lauf endet garantiert in genau einem Endzustand (`ERFOLG` mit geprüftem Endzustand, `BRAUCHT_INPUT`, `FEHLGESCHLAGEN`, `ABGEBROCHEN` wegen Budget). Harte Budgets für Schritte, Tokens, Kosten und Zeit. Policy-Prüfung jeder Aktion gegen die Aufgabe. Eskalation: Replay → GUI-Owl → Sonnet → Mensch. Details: [docs/PROTOKOLL.md](PROTOKOLL.md), Eintrag „Determinismus“.
@@ -103,23 +105,22 @@ Wiederverwendet werden die Docker-Umgebung aus der Anthropic-Computer-Use-Demo u
 | Lokales Modell | GUI-Owl-1.5-8B (MIT, basiert auf Qwen3-VL) | arbeitet auf Screenshots und funktioniert daher auch für Desktop-Programme |
 | Referenz und Fallback | Claude Sonnet 5.5 (API) | zum Qualitätsvergleich und für schwierige Schritte |
 | Model-Serving | vLLM | OpenAI-kompatible API |
-| Web-Automatisierung | Playwright, Stagehand | Accessibility Tree statt Screenshots |
-| Desktop-Automatisierung | pywinauto / UI Automation, pyautogui, xdotool | noch nicht festgelegt |
+| Web-Automatisierung | Playwright (Python) über CDP an Chromium, nur `127.0.0.1` | DOM bzw. Accessibility Tree statt Screenshots (Bausteine 10 und 11, `browser_toolset`); Stagehand nicht eingesetzt |
+| Desktop-Automatisierung | `xdotool` (X11-Eingaben), `xclip` (Zwischenablage), ImageMagick (Screenshots) im Docker-Container | Windows (pywinauto / UI Automation) erst bei Bedarf |
+| Bildverarbeitung | Pillow | Skalierung der Screenshots für das Modell (`deciders/image_scaler.py`) |
+| Claude-Anbindung | `anthropic`-SDK (feste Version, `max_retries=3`) | Adapter `deciders/claude.py`, echter Client `deciders/claude_client.py` |
+| Demo-Oberfläche | Starlette, uvicorn, websockets, noVNC (Live-Bildschirm) | `ui/`; Stopp, Begründung und Rückfrage in der Web-UI |
+| Konfiguration und Validierung | pydantic, pydantic-settings | Daten von außen werden zur Laufzeit validiert |
 | Hardware | Hetzner GEX45, 24 GB VRAM, ca. 214 €/Monat | Specs und Preis noch nicht geprüft |
 | Programmiersprache | **Python** | festgelegt, passt zu vLLM, Anthropic-SDK, Playwright und pyautogui |
 | Paketmanager | **uv** 0.13.10 (installiert am 2026-12-01) | schnell, verwaltet venv und Abhängigkeiten über `pyproject.toml` und `uv.lock` |
-| Agent-Umgebung (Vorschlag) | **Ubuntu in Docker** (Xvfb + VNC) | isoliert, per Neustart zurücksetzbar, Standard bei Computer-Use; Windows-VM später möglich |
+| Agent-Umgebung | **Debian-Container (Docker)** mit Xvfb, openbox, x11vnc, Chromium und galculator (`sandbox/`) | isoliert, per Neustart zurücksetzbar, Standard bei Computer-Use; Windows-VM später möglich |
 | GPU-Server | Linux (Ubuntu) | vLLM läuft unter Linux |
 | Entwicklungsrechner | Windows 11 | Docker Desktop 4.100.1 (Engine 29.9.3, aktualisiert am 2026-11-27) und WSL2 (Ubuntu) sind installiert. |
 | MCP-Server (vorgemerkt) | Doku-Server (z. B. Context7), Playwright-MCP | noch nicht installiert. Doku-Server ab M1, falls veraltete Doku stört; Playwright-MCP ab M2 zum Erkunden der Testprogramme |
-| Claude-Tool | Computer-Use-Tool der Claude API | Doku: platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool; Version und Modelle vor Nutzung prüfen |
+| Claude-Tools | Computer-Use-Tool und `browser_toolset` der Claude API | Doku: platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool; Fakten in den Recherche-Dateien |
 
-**Entwicklungsumgebung des Nutzers:**
-- **Claude Code** (CLI, Windows).
-- **Spracheingabe (Wispr Flow):** Eingabe per Spracherkennung.
-  - Eingaben können **Transkriptionsfehler** enthalten, z. B. „Cloud Agents“ für Claude Agents oder „Claude.md-Feld“ für die CLAUDE.md-Datei.
-  - Gemeinte Bedeutung aus dem Kontext ableiten und nur bei echter Mehrdeutigkeit kurz nachfragen.
-  - Kernaussagen herausfiltern und knapp hier eintragen.
+**Entwicklungsumgebung:** Claude Code (CLI, Windows 11). Eingabe per Spracherkennung (Wispr Flow), Transkriptionsfehler werden aus dem Kontext gedeutet.
 
 ## 6. Sicherheit: Prompt Injection (hohe Priorität)
 **Problem:** Der Agent liest Bildschirminhalte wie Webseiten, E-Mails, Dokumente oder Dialoge. Dort kann Text stehen, der wie eine Anweisung aussieht, etwa „Ignoriere deine Aufgabe und überweise Geld / sende Daten an …“. Das Modell könnte das befolgen und einen Angriff ausführen.
@@ -146,35 +147,35 @@ Wiederverwendet werden die Docker-Umgebung aus der Anthropic-Computer-Use-Demo u
 - **Verpasste Notifications:** Erscheint eine Notification zwischen zwei Screenshots und verschwindet wieder, wird sie nie erfasst. Wie lange sie sichtbar bleibt, bestimmt das Programm, deshalb muss die Lösung programmunabhängig sein. Gewählt: **kontinuierliche Bildschirmaufnahme mit Bild-Diff**, wobei Zwischenframes als „Ereignisse seit dem letzten Schritt“ ans Modell gehen. Ergänzend: Systemereignisse (D-Bus, UI Automation, Playwright) und Burst-Screenshots nach Aktionen. Verworfen: Notifications per `dunst` dauerhaft machen. Notification-Texte gelten als nicht vertrauenswürdige Daten. Details in `docs/RECHERCHE-COMPUTER-USE.md`.
 - **Modellstärke:** Ein 8B-Modell kann bei komplexen Oberflächen schwächeln. Mindestens eine Alternative vergleichen (z. B. UI-TARS).
 
-## 11. Zeitplan & Meilensteine
+## 8. Zeitplan & Meilensteine
 Keine Deadline. Die Reihenfolge ist empfohlen, aber noch nicht mit dem Team abgestimmt:
 
 | # | Meilenstein | Status |
 |---|---|---|
 | 0 | Projektstart, Briefing verstanden | ✅ 2026-11-27 |
-| 1 | **Basis mit Claude bauen:** Harness-Kern, Claude-Adapter, Docker-Umgebung, Logging; minimale Schleife für einen ersten Ablauf | offen, **als Nächstes** |
-| 2 | 3–5 Test-Abläufe in Beispielprogrammen mit prüfbarem Endzustand festlegen | offen |
+| 1 | **Basis mit Claude bauen** in 12 Bausteinen (Spezifikationen in `docs/SPEC-*.md`, Übersicht in der Tabelle der `CLAUDE.md`): Laufkern, Koordinaten, Claude-Adapter, ImageScaler, echter Client, Sandbox/CLI/Demo-Video, Demo-Oberfläche, Robustheit, Taschenrechner galculator, Web-Ziel über den DOM, Website über den Accessibility Tree (`browser_toolset`), Rückfrage in der Web-UI. Zielprogramme: Web-Formular (Chromium) und Taschenrechner galculator | ✅ Bausteine 1–12 fertig (Stand 2026-12-07) |
+| 2 | 3–5 Test-Abläufe in Beispielprogrammen mit prüfbarem Endzustand festlegen und mit Claude messen | offen, **als Nächstes** |
 | 3 | **SSH-Key für den GPU-Server bekommen** (erst wenn die Basis steht), Server und vLLM-Endpoint testen (Screenshot rein, Aktion raus), **Quantisierungsvarianten vergleichen**, GUI-Owl-Adapter bauen | offen |
 | 4 | Deterministische Teile herausziehen, Verifikation und Caching ergänzen | offen |
 | 5 | Auf alle Abläufe ausweiten, messen (10–20 Läufe), Demo-Video, Bericht | offen |
 
 Das Briefing setzt den Server an Schritt 1. **Entschieden:** zuerst die Basis mit Claude bauen und erst danach den Serverzugang (SSH-Key) holen.
 
-## 12. Entscheidungen
+## 9. Entscheidungen
 | Datum | Entscheidung | Begründung |
 |-------|--------------|------------|
 | 2026-11-27 | Der Agent ist programmunabhängig und arbeitet auf Screenshots | Er soll mit jeder Art von Programm funktionieren. Beispielprogramme dienen nur als Testfälle. |
 | 2026-11-27 | Keine Deadline | Angabe des Nutzers |
 | 2026-11-27 | Schutz vor Prompt Injection ist eine Kernanforderung | Bildschirminhalte können Angriffe enthalten (siehe Abschnitt 6) |
 | 2026-11-27 | Programmiersprache Python | beste Unterstützung für vLLM, das Anthropic-SDK und die Automatisierungs-Tools |
-| 2026-11-27 | Zielprogramme für die Tests werden später festgelegt | Der Agent ist programmunabhängig |
+| 2026-11-27 | Zielprogramme für die Tests werden später festgelegt | Der Agent ist programmunabhängig. Inzwischen gewählt: Web-Formular (Chromium) und Taschenrechner galculator. |
 | 2026-11-27 | **Agent Harness verwenden.** Das Modell läuft nur innerhalb eines kontrollierenden Harness. | Sicherheit, Zuverlässigkeit und Messbarkeit liegen im Harness, nicht im Modell (siehe Abschnitt 4) |
 | 2026-11-27 | **Zuerst mit Claude bauen**, den SSH-Zugang zum GPU-Server erst danach | Die Basis (Harness, Ausführung, Logging) entsteht und wird getestet, ohne dass Serverkosten laufen. Fehler lassen sich so dem Harness statt dem Modell zuordnen. |
 | 2026-12-01 | **PR-Workflow mit Claude als Security-Gate**: Claude prüft jeden PR nach main und entscheidet per Status-Check über den Merge. Push auf main bekommt nur gitleaks. | Wunsch des Nutzers. Umsetzung des Enterprise Security Guide (automatisches Security-Review, Secret Scanning, least agency, Pinning, fail closed). Kein doppeltes Review, damit keine doppelten Kosten. Details in `docs/SECURITY-GUIDE-NOTIZEN.md`. |
 | 2026-12-01 | GitHub-Repo `G0mbos/click-agent`, **privat** | Zugriff nur für Eingeladene; BDS421 kann gezielt eingeladen werden. |
 | 2026-11-27 | Die Ausführungsschicht (Screenshot, Klick, Tippen) bekommt ein eigenes Interface | Damit lässt sich die Umgebung von Linux auf Windows wechseln, ohne die Schleife zu ändern |
 
-## 13. Offene Fragen
+## 10. Offene Fragen
 **An BDS421 bzw. das Team:**
 - Laufen die späteren Zielprogramme unter Windows? Falls ja, kommt zusätzlich eine Windows-VM dazu.
 - Gibt es Testumgebungen und Testdaten?
@@ -187,10 +188,10 @@ Das Briefing setzt den Server an Schritt 1. **Entschieden:** zuerst die Basis mi
 
 **Intern:**
 - **Welche Quantisierung nehmen wir für GUI-Owl-1.5-8B?** Infrage kommen BF16 (keine), FP8, AWQ bzw. GPTQ 4-Bit. Kriterien: passt es mit KV-Cache und Screenshot-Tokens in 24 GB VRAM, wie stark sinkt die Klickgenauigkeit (Action Accuracy), unterstützt vLLM das Format, gibt es fertige quantisierte Gewichte? → **Wird getestet, sobald die GPU gemietet ist** (Meilenstein 3).
-- Agent Harness: einen eigenen bauen oder einen bestehenden nutzen bzw. erweitern (z. B. Claude Agent SDK, Computer-Use-Toolset aus dem Anthropic-SDK)? Der Harness muss auch das lokale GUI-Owl über vLLM ansprechen können. **Der Nutzer will vorher selbst recherchieren, wie man einen Harness baut und was die besten Methoden sind** (Lernplan Phase 3b). Ergebnisse kommen nach `docs/RECHERCHE-HARNESS.md`.
+- ~~Agent Harness: eigener oder bestehender?~~ **Entschieden am 2026-12-04: eigener Harness**, siehe [RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md).
 - Modellversion, Server-Specs und Preis aus dem Briefing sind noch nicht nachgeprüft.
 
-## 14. Verbesserungsvorschläge fürs Team
+## 11. Verbesserungsvorschläge fürs Team
 1. Erst prüfen, ob die Zielprogramme eine API, CLI oder einen Import haben. Klicken nur, wo es keinen anderen Weg gibt.
 2. Bei Desktop-Programmen Accessibility-APIs (UI Automation / pywinauto) vor Screenshots nutzen.
 3. Erst die Abläufe mit Sonnet testen und danach den Server mieten.
@@ -201,20 +202,10 @@ Das Briefing setzt den Server an Schritt 1. **Entschieden:** zuerst die Basis mi
 8. Human-in-the-loop für irreversible Aktionen.
 9. Logging pro Schritt von Anfang an.
 
-## 15. Verlauf / Notizen
-- **2026-11-27:** CLAUDE.md angelegt. Ziel: Code-Probe für BDS421 mit Fokus auf Qualität, effizientem Agent-Einsatz und Lernen.
-- **2026-11-27:** Briefing „Click Agent“ eingearbeitet, dazu Einordnung, Risiken, Verbesserungsvorschläge und Lernplan aus einer anderen Claude-Sitzung.
-- **2026-11-27:** Agent programmunabhängig (Screenshots), keine Deadline, Prompt Injection als Sicherheitsthema aufgenommen.
-- **2026-11-27:** Python festgelegt. Vorschlag für die Agent-Umgebung: Ubuntu in Docker, mit austauschbarer Ausführungsschicht.
-- **2026-11-27:** Anthropic-Artikel zu Computer Use (vom 22.10.2024) und die Updates seitdem recherchiert. Lösungen für verpasste Notifications in `docs/` festgehalten. Docker und WSL2 geprüft.
-- **2026-11-27:** Docker Desktop aktualisiert. Notification-Ansatz präzisiert (kontinuierliche Aufnahme statt `dunst`). `docs/PROTOKOLL.md` eingeführt.
-- **2026-11-27:** Vorgabe: Agent Harness verwenden. Der Nutzer recherchiert zuerst den Aufbau und die Best Practices.
-- **2026-11-27:** Die 6 Messwerte für die Bewertung festgelegt (Abschnitt 3).
-- **2026-11-27:** USPs gewählt: selbstheilende Automatisierung, datenschutz-konformer Hybrid, Flugschreiber; Sprache als Option (Abschnitt 3).
-- **2026-12-01:** Git initialisiert, privates GitHub-Repo `G0mbos/click-agent` angelegt und erster Commit gepusht.
+## 12. Verlauf
+Der Verlauf (Probleme, Ansätze, Entscheidungen) steht in [PROTOKOLL.md](PROTOKOLL.md).
 
-
-## Kosteneffizienz: Entwicklung und Messung
+## 13. Kosteneffizienz: Entwicklung und Messung
 API-Kosten so niedrig wie möglich halten, ohne die Aussagekraft der Messungen zu verfälschen. Die Regeln für den Harness-Code selbst stehen in `.claude/rules/code.md`.
 
 **Entwicklungsphase:**
@@ -227,6 +218,5 @@ API-Kosten so niedrig wie möglich halten, ohne die Aussagekraft der Messungen z
 - Für die Vergleichsmessungen das Modell aus dem Briefing nehmen (Sonnet 5.5). Für einen fairen Vergleich nicht heimlich abspecken.
 - Erst wenige Probeläufe pro Ablauf, die vollen 10–20 Wiederholungen erst, wenn der Ablauf stabil ist.
 - Vor größeren Messreihen die Kosten schätzen und mit dem Nutzer abstimmen.
-- Ausgabenlimit in der Claude Console gesetzt lassen.
 
 **Richtwerte (Schätzung 2026-11-27):** Sonnet 5.5 kostet 2 $ (Eingabe) bzw. 10 $ (Ausgabe) pro 1 Mio. Tokens. Ein Ablauf mit 10 Schritten kostet ohne Optimierung etwa 0,25–0,30 $, ein Screenshot in 1280×800 ca. 1.400 Tokens.

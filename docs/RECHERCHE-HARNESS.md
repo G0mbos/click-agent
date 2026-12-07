@@ -1,16 +1,16 @@
-# Recherche: Harness für Click-Agenten (Lernplan Phase 3b)
+# Recherche: Harness für Click-Agenten
 
 **Stand:** 2026-12-04 · Recherche durch den `researcher`, geprüft und abgelegt vom Hauptagenten.
-**Grundlage:** [PROJEKT.md](PROJEKT.md), [RECHERCHE-COMPUTER-USE.md](RECHERCHE-COMPUTER-USE.md), [RECHERCHE-UNSICHERHEIT.md](RECHERCHE-UNSICHERHEIT.md), [LESELISTE.md](LESELISTE.md), [LERNPLAN.md](LERNPLAN.md), [PROTOKOLL.md](PROTOKOLL.md)
+**Grundlage:** [PROJEKT.md](PROJEKT.md), [RECHERCHE-COMPUTER-USE.md](RECHERCHE-COMPUTER-USE.md), [RECHERCHE-UNSICHERHEIT.md](RECHERCHE-UNSICHERHEIT.md), [PROTOKOLL.md](PROTOKOLL.md)
 **Markierungen:** **[NEU]** heißt neu gegenüber den Recherche-Dateien vom 2026-11-27. „Belegt“ heißt aus einer Primärquelle gelesen, „Einschätzung“ ist eine Bewertung oder stammt aus Sekundärquellen.
-**Status:** Empfehlung (C) am 2026-12-04 vom Nutzer angenommen. Frage E5 entschieden: zunächst nur CLI. Die übrigen Fragen aus E sind offen.
+**Status:** Empfehlung (C) am 2026-12-04 vom Nutzer angenommen. Die Fragen E1–E6 sind durch die Umsetzung entschieden: E1 Thinking adaptiv, E2 rohe Messages API, E3 `zoom` aus (alle drei in [SPEC-CLAUDE-ADAPTER.md](SPEC-CLAUDE-ADAPTER.md)), E4 Budgets im Laufkern ([SPEC-LAUFKERN.md](SPEC-LAUFKERN.md)), E5 Rückfrage über CLI und Web-Demo-UI ([SPEC-RUECKFRAGE.md](SPEC-RUECKFRAGE.md)), E6 DOM und Accessibility Tree schon in Meilenstein 1 ([SPEC-WEB-DOM.md](SPEC-WEB-DOM.md), [SPEC-BROWSER-TOOLSET.md](SPEC-BROWSER-TOOLSET.md)). E7 ist in Abschnitt F beantwortet. E8–E9 sind offen.
 
 ---
 
 ## A) Neue Erkenntnisse (die wichtigsten zuerst)
 
 ### A1. [NEU] Bei Sonnet 5.5 keine Screenshots aus dem Verlauf löschen
-Das widerspricht der LESELISTE („rollender Puffer mit den letzten 3 Screenshots“).
+Das widerspricht der früheren Annahme eines rollenden Puffers mit den letzten 3 Screenshots.
 - **Belegt** ([Doku Computer Use Tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool), Abschnitt „Manage screenshot history“, abgerufen am 2026-12-04):
   - Für Fable/Mythos 5.1 und 5.2, Opus 5.5, Sonnet 5.5 und Haiku 5.5 gilt „Avoid client-side pruning“. Wird ein früherer Screenshot entfernt, werden alle späteren Thinking-Blöcke ungültig.
   - Stattdessen: Screenshots klein genug skalieren, *Tool result clearing* (die Bilder zählen trotzdem zum Request-Limit), *On-demand compaction* vor dem Limit.
@@ -27,7 +27,7 @@ Das widerspricht der LESELISTE („rollender Puffer mit den letzten 3 Screenshot
 - Etwa **4.500 Eingabe-Tokens** Mehraufwand pro Request für die Toolset-Definition (ohne `zoom` etwa 410 weniger). Prompt-Caching ist Pflicht.
 - Mehrere `tool_use`-Blöcke laufen der Reihe nach; beim ersten Fehler wird gestoppt, die folgenden bekommen „Not executed …“. Bestätigung muss vor jedem Block laufen.
 - Injection-Klassifikatoren prüfen Tool-Ausgaben (Screenshots) und lenken das Modell zu einer Rückfrage. Opt-out nur über den Support.
-- **Einschätzung:** Die Klassifikatoren sollten auch in einer eigenen Schleife mit Toolset-Deklaration greifen (nicht ausdrücklich belegt, einmal mit präparierter Seite testen). Die Kostenschätzung in PROJEKT.md enthält den Toolset-Aufwand noch nicht.
+- **Einschätzung:** Die Klassifikatoren sollten auch in einer eigenen Schleife mit Toolset-Deklaration greifen (nicht ausdrücklich belegt, einmal mit präparierter Seite testen). Die Kostenschätzung in PROJEKT.md (Abschnitt 13) enthält den Toolset-Aufwand nicht; aktuelle Richtwerte stehen in Abschnitt F.
 
 ### A3. [NEU] SDK-Treiberklasse und Tool Runner (Beta)
 **Belegt** ([SDK-Toolsets](https://platform.claude.com/docs/en/agents-and-tools/tool-use/browser-use-sdk), [Tool Runner](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner), 2026-12-04):

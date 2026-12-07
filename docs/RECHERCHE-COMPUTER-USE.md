@@ -54,7 +54,7 @@ Die folgenden Ansätze schließen die zeitliche Lücke. Sie sind kombinierbar:
 
 Nebeneffekt von Ansatz 1: Die Aufnahme liefert gleich das Material für Demo-Video und Debugging.
 
-**Sicherheitshinweis:** Notification-Texte sind **nicht vertrauenswürdige Daten** und ein klassischer Weg für Prompt Injection. Sie werden immer als Daten markiert ins Modell gegeben (siehe CLAUDE.md, Abschnitt 6).
+**Sicherheitshinweis:** Notification-Texte sind **nicht vertrauenswürdige Daten** und ein klassischer Weg für Prompt Injection. Sie werden immer als Daten markiert ins Modell gegeben (siehe [PROJEKT.md](PROJEKT.md), Abschnitt 6).
 
 ## Lösungsansätze für die übrigen Probleme aus dem Artikel
 - **Versehentliche Aktionen (5):** Aktions-Allowlist, Bestätigung bei irreversiblen Aktionen, Sandbox mit Zurücksetzen nach jedem Lauf.

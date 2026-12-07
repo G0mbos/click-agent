@@ -1,7 +1,7 @@
 # Spezifikation: Koordinaten (Meilenstein 1, Baustein 2)
 
 **Stand:** 2026-12-06 · **Status:** Version 1.1, freigegeben am 2026-12-06 (1.1: drei Klarstellungen nach Rückfragen des `test-writer`)
-**Grundlage:** [RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md) (A2, Abschnitt D), [LESELISTE.md](LESELISTE.md), Entscheidungen vom 2026-12-06 in [PROTOKOLL.md](PROTOKOLL.md)
+**Grundlage:** [RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md) (A2, Abschnitt D), Entscheidungen vom 2026-12-06 in [PROTOKOLL.md](PROTOKOLL.md)
 
 ## 1. Ziel
 Das Modell sieht nicht den Bildschirm, sondern ein verkleinertes Bild davon. Es nennt Klickpunkte in **Bildpixeln**. Ausgeführt wird in **Bildschirmpixeln** (`Point` aus `domain/actions.py`). Dieser Baustein:
