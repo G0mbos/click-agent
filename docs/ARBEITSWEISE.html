@@ -7,12 +7,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
-/* VOICE work: technisches Schaubild für eine Firma, sachlich und dicht
-   IDEA ein Prüfstand: jede Arbeit der KI läuft über eine Strecke mit Stationen und Schranken
-   PICTURE die Strecke als Diagramm, Rollen oben, Guard als Schranke, Prüfstufen bis main
-   COLOUR Himmelblau-Band, Weiß, Tinte #10223a, Orange für den Guard (das, worauf es ankommt)
-   TYPE Outfit 600 + Inter
-   LAYOUT Band mit Kernaussage, Diagramm volle Breite, darunter Prinzipien in Spalten, Regeltabelle */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--sky:light-dark(#4fb3e8,#1d5f86);--skyink:light-dark(#0b2238,#eaf5fd);--soft:light-dark(#eef7fd,#12243a);--line:light-dark(#c9d8e6,#2a4058);--muted:light-dark(#45586e,#a9bacb);--org:#ff7a1a;--orgsoft:light-dark(#fff1e6,#3a2312)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
@@ -56,9 +50,9 @@ td.id{font-weight:600;white-space:nowrap;color:var(--org)}
     <p class="lead">Wie der Code für den Click Agent entsteht: Getrennte KI-Agenten planen, testen, programmieren und prüfen. Ein Wächter-Programm (der Guard) blockiert verbotene Aktionen, danach folgen automatische Prüfstufen bis zum Merge.</p>
     <div class="facts">
       <div class="fact"><b>4 Rollen</b><span>plus planender Hauptagent</span></div>
-      <div class="fact"><b>8 Regeln</b><span>technisch erzwungen (Guard)</span></div>
+      <div class="fact"><b>12 Regeln</b><span>technisch erzwungen (Hook, pre-commit, CI)</span></div>
       <div class="fact"><b>5 Stufen</b><span>vom Guard bis zum Merge</span></div>
-      <div class="fact"><b>969 Tests</b><span>sichern den Guard selbst ab</span></div>
+      <div class="fact"><b>4063 Tests</b><span>sichern den Guard selbst ab</span></div>
     </div>
   </div>
 </header>
@@ -167,17 +161,17 @@ td.id{font-weight:600;white-space:nowrap;color:var(--org)}
     <h2>Fünf Prinzipien</h2>
     <div class="cols">
       <div class="card"><h3>Rollen getrennt</h3><p>Wer die Tests schreibt, schreibt nicht den Code. Die Tests entstehen aus der Spezifikation, bevor es Code gibt. So prüfen sie das gewünschte Verhalten und nicht das, was der Code zufällig tut.</p></div>
-      <div class="card key"><h3>Erzwungen statt versprochen</h3><p>Regeln im Prompt kann eine KI übersehen. Der Guard ist ein Programm, das verbotene Aktionen vor der Ausführung blockiert. Er ist live getestet und selbst durch 969 Tests abgesichert.</p></div>
+      <div class="card key"><h3>Erzwungen statt versprochen</h3><p>Regeln im Prompt kann eine KI übersehen. Der Guard ist ein Programm, das verbotene Aktionen vor der Ausführung blockiert. Er ist live getestet und selbst durch 4063 Tests abgesichert.</p></div>
       <div class="card"><h3>Mehrere Prüfstufen</h3><p>Guard, Commit-Prüfung, Push-Prüfung, CI und Security-Review. Keine Stufe muss perfekt sein, weil die nächste dahinter steht.</p></div>
       <div class="card"><h3>Der Mensch behält die Kontrolle</h3><p>Will ein Agent die Regeln selbst ändern (Guard, Hooks, CI-Konfiguration), muss ein Mensch das bestätigen. Kein Agent kann seine Grenzen still lockern.</p></div>
-      <div class="card"><h3>Effizient</h3><p>Opus nur für Planung und Tests, Sonnet für Code und Prüfung. Die Projektanweisung ist kurz (75 Zeilen), Details laden nur bei Bedarf. Bezahlte Reviews nur nach grünen Checks.</p></div>
+      <div class="card"><h3>Effizient</h3><p>Opus nur für Planung und Tests, Sonnet für Code und Prüfung. Die Projektanweisung ist kurz (unter 200 Zeilen, erzwungen), Details laden nur bei Bedarf. Bezahlte Reviews nur nach grünen Checks.</p></div>
     </div>
   </div>
 </section>
 
 <section class="band">
   <div class="wrap">
-    <h2>Was der Guard blockiert</h2>
+    <h2>Was technisch erzwungen wird</h2>
     <div class="scroll">
     <table class="stack">
       <thead><tr><th>Regel</th><th>Was verhindert wird</th><th>Warum</th></tr></thead>
@@ -190,10 +184,14 @@ td.id{font-weight:600;white-space:nowrap;color:var(--org)}
         <tr><td class="id" data-l="Regel">D1</td><td data-l="Verhindert">Der Hauptagent schreibt selbst Code</td><td data-l="Warum">Planung und Umsetzung bleiben getrennt</td></tr>
         <tr><td class="id" data-l="Regel">D2</td><td data-l="Verhindert">Andere Agenten schreiben Code oder Tests</td><td data-l="Warum">Nur die zuständige Rolle arbeitet daran</td></tr>
         <tr><td class="id" data-l="Regel">C1</td><td data-l="Verhindert">Regeln, Hooks, CI ohne Bestätigung ändern</td><td data-l="Warum">Der Mensch entscheidet über die Grenzen</td></tr>
+        <tr><td class="id" data-l="Regel">M1</td><td data-l="Verhindert">mutmut print-time-estimates ausführen</td><td data-l="Warum">Der Befehl löscht in mutmut 3.10.0 die Zuordnung Test zu Funktion, danach gilt jeder Mutant als ungetestet</td></tr>
+        <tr><td class="id" data-l="Regel">R1</td><td data-l="Verhindert">Verweise auf fehlende Dateien, Projektanweisung über 200 Zeilen</td><td data-l="Warum">Falsche oder überlange Anweisungen kosten Tokens und Klarheit (Prüfskript in pre-commit)</td></tr>
+        <tr><td class="id" data-l="Regel">Q1</td><td data-l="Verhindert">Typfehler, Lint-Fehler, rote Tests</td><td data-l="Warum">pre-commit (ruff, mypy beim Commit, pytest beim Push) und CI stoppen den Code</td></tr>
+        <tr><td class="id" data-l="Regel">Q2</td><td data-l="Verhindert">Secrets im Repository</td><td data-l="Warum">gitleaks in pre-commit und CI</td></tr>
       </tbody>
     </table>
     </div>
-    <p class="note">Bekannte Grenze: Der Guard schützt vor Versehen, nicht vor gezielter Verschleierung. Dagegen stehen die Prüfstufen dahinter. Details und Spezifikation: docs/HARNESS-REGELN.md · Stand 2026-12-03.</p>
+    <p class="note">Bekannte Grenze: Der Guard schützt vor Versehen, nicht vor gezielter Verschleierung. Dagegen stehen die Prüfstufen dahinter. Die Definitionen der Subagents liegen in .claude/agents/. Details und Spezifikation: docs/HARNESS-REGELN.md · Stand 2026-12-07.</p>
   </div>
 </section>
 

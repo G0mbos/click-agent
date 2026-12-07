@@ -3,7 +3,7 @@
 > Einstieg für jede Sitzung: Inhaltsverzeichnis, harte Regeln, Befehle. Details stehen in `docs/`.
 > Diese Datei bleibt unter 200 Zeilen (erzwungen durch `scripts/check_doc_refs.py`). Neues Wissen kommt in die passende Datei in `docs/`, hier nur ein Verweis.
 
-**Stand:** 2026-12-06 · **Status:** Meilenstein 1, Projektgerüst und Guard-Hook live, Harness-Recherche läuft · **Deadline:** keine · **Branch:** `feat/m1-basis`
+**Stand:** 2026-12-07 · **Status:** Meilenstein 1: Bausteine 1–12 fertig, Übergabe an BDS421 in Vorbereitung · **Deadline:** keine · **Branch:** `feat/m1-basis`
 
 ## Worum es geht
 Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) über Screenshots bedient, innerhalb eines eigenen **Agent Harness** (Schleife beobachten → entscheiden → ausführen → prüfen). Lokal mit GUI-Owl-1.5-8B (vLLM), Referenz und Fallback Claude Sonnet 5.5. Proof of Concept an 1–2 Programmen, gemessen mit 6 Messwerten (lokal, Sonnet, hybrid). Gleichzeitig Code-Probe für BDS421: professioneller Code, effizienter KI-Einsatz, der Nutzer muss jede Entscheidung erklären können.
@@ -32,18 +32,17 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Fakten zu Anthropics `browser_toolset` (Member, Refs, Results, Playwright, Policy) für Baustein 11 | [docs/RECHERCHE-BROWSER-TOOLSET.md](docs/RECHERCHE-BROWSER-TOOLSET.md) |
 | Spezifikation Website über den Accessibility Tree, `browser_toolset` (M1, Baustein 11) | [docs/SPEC-BROWSER-TOOLSET.md](docs/SPEC-BROWSER-TOOLSET.md) |
 | Spezifikation Rückfrage in der Web-UI beantworten, App-Logs, eine Ereignisdatei pro Lauf (M1, Baustein 12) | [docs/SPEC-RUECKFRAGE.md](docs/SPEC-RUECKFRAGE.md) |
-| Chat mit dem Agenten (verworfen 2026-12-07, nur Archiv) | [docs/SPEC-CHAT.md](docs/SPEC-CHAT.md) |
 | Kontextgröße, Subagent-Limits, Übergaben (`.claude/handoffs/`) | [docs/RECHERCHE-KONTEXT.md](docs/RECHERCHE-KONTEXT.md) |
 | Teststrategie (Test-first, Testarten, keine Typfehler) | [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md) |
 | Code-Regeln (laden automatisch bei Code-Dateien) | [.claude/rules/code.md](.claude/rules/code.md) |
 | Recherche Computer Use, Unsicherheitserkennung, Harness (Architekturvorschlag) | [docs/RECHERCHE-COMPUTER-USE.md](docs/RECHERCHE-COMPUTER-USE.md), [docs/RECHERCHE-UNSICHERHEIT.md](docs/RECHERCHE-UNSICHERHEIT.md), [docs/RECHERCHE-HARNESS.md](docs/RECHERCHE-HARNESS.md) |
-| Lernplan, Leseliste, Security-Guide | [docs/LERNPLAN.md](docs/LERNPLAN.md), [docs/LESELISTE.md](docs/LESELISTE.md), [docs/SECURITY-GUIDE-NOTIZEN.md](docs/SECURITY-GUIDE-NOTIZEN.md) |
+| Security-Guide-Notizen | [docs/SECURITY-GUIDE-NOTIZEN.md](docs/SECURITY-GUIDE-NOTIZEN.md) |
 
 ## Als Nächstes
-1. Laufkern fertig inkl. Spezifikation 3.3 und Mutation Testing (2026-12-06, Score 91,9 %, Rest bewertet in `docs/PROTOKOLL.md`).
-1a. Später: Live-Test Subagents (Kompaktier-Hooks, Vererbung der 200k-Grenze, `maxTurns`), siehe `docs/RECHERCHE-KONTEXT.md`; danach `SubagentStop`-Hook zur Berichtsprüfung (Test-first).
-2. Koordinaten (`domain/geometry.py`) fertig (2026-12-06, mutmut 96,3 %). Claude-Adapter (`deciders/claude.py`) fertig (2026-12-06, mutmut 98,6 %). Pillow-`ImageScaler` (`deciders/image_scaler.py`) fertig (2026-12-06, mutmut 80,6 %, Rest äquivalent oder Texte). Danach: echter Client, erster Live-Test mit Haiku 5.5 (Spezifikation Adapter, Abschnitt 11). Eskalation erst in M3.
-3. Vorbereitung: API-Key als `ANTHROPIC_API_KEY` in `.env` im Projektordner (Entscheidung des Nutzers 2026-12-06, gitignored), Docker starten.
+1. Übergabe: Historie umschreiben (Commit-Adresse), Push, PR, BDS421 einladen.
+2. Doku-Agent tunen: Persönliches, Lern-Fragen und Sitzungsnotizen automatisch aus der versionierten Doku heraushalten (Entscheidung des Nutzers 2026-12-07, statt pre-commit-Sperrliste).
+3. Später: Live-Test Subagents (Kompaktier-Hooks, 200k-Grenze, `maxTurns`), siehe `docs/RECHERCHE-KONTEXT.md`; danach `SubagentStop`-Hook zur Berichtsprüfung (Test-first).
+4. Meilenstein 2 und 3 laut `docs/PROJEKT.md` (Eskalation zu GUI-Owl und Sonnet in M3).
 
 ## Harte Regeln
 **Sicherheit**
@@ -57,9 +56,25 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 - API-Kosten: zuerst ohne Modell testen (Fakes), für Fehlersuche Haiku 5.5, für Messungen Sonnet 5.5; Kosten größerer Messreihen vorher mit dem Nutzer abstimmen.
 
 **Arbeitsweise (Rollen erzwungen durch `guard.py`)**
-- Hauptagent plant und erklärt; `researcher` recherchiert (auch bei jeder Wissenslücke), `test-writer` schreibt Tests vor dem Code, `developer` macht sie grün, `verifier` prüft und committet. Regel global in `~/.claude/CLAUDE.md`.
+- Hauptagent plant und erklärt, die Arbeit machen Subagents; Details im Abschnitt „Arbeitsweise (Subagents)“.
 - Bei Bedarf: `Plan` für Architektur, `security-reviewer` vor dem PR, `/code-review` und `/simplify` vor der Abgabe.
 - Neue Regel → zuerst prüfen, ob sie sich erzwingen lässt (Hook, pre-commit, CI, Skript). Nur was nicht geht, bleibt Text.
+
+## Arbeitsweise (Subagents)
+Der Hauptagent plant, koordiniert und erklärt. Die Arbeit machen Subagents (Definitionen in `.claude/agents/`):
+
+| Aufgabe | Subagent | Skill |
+|---|---|---|
+| Recherche vor dem Programmieren (Doku, Versionen, APIs, Alternativen) | `researcher` | – |
+| Tests aus der Spezifikation schreiben, **bevor** Code entsteht | `test-writer` | – |
+| Code schreiben oder ändern, Bugs beheben (Tests grün machen, nie ändern) | `developer` | `test-driven-development`, `systematic-debugging` |
+| Vor jeder Fertig-Meldung, vor Commit, Push oder PR | `verifier` | `verification-before-completion`, `finishing-a-development-branch` |
+
+- **Modelle:** Opus für Planung (Hauptagent, `Plan`, `researcher`) und `test-writer`, Sonnet für `developer` und `verifier`.
+- **Test-first:** (1) Hauptagent legt Spezifikation und Schnittstelle fest. (2) `test-writer` schreibt die Tests und zeigt, dass sie aus dem richtigen Grund rot sind. (3) Tests als eigener Commit (über den `verifier`). (4) `developer` macht sie grün, ohne sie zu ändern. (5) `verifier` prüft: Tests grün, Testdateien unverändert, Coverage bzw. Mutation Testing, dann Commit.
+- **Wissenslücken** (aktueller Stand, Versionen, Tools, Vergleiche) gehen an den `researcher`, nicht an eine Schätzung aus dem Trainingswissen.
+- **Ausnahme:** Triviales (Tippfehler, einzelne Doku-Zeilen, Ein-Zeilen-Fixes) erledigt der Hauptagent direkt. **Keine Ausnahme** bei der Verifikation: Commit, Push und PR laufen immer über den `verifier`.
+- Subagents bekommen einen vollständigen, eigenständigen Auftrag (Ziel, Dateien, Regeln, Ergebnis). Ihre Berichte werden kurz geprüft (z. B. Diff), nicht blind übernommen.
 
 ## Befehle
 ```
@@ -77,11 +92,12 @@ uv run pre-commit run --all-files
 CLAUDE.md                 ← diese Datei
 pyproject.toml, uv.lock   ← Paket, ruff, mypy, pytest
 src/click_agent/          ← Code
+sandbox/                  ← Docker-Sandbox: Dockerfile, Demo-Server, Aufgaben
 tests/                    ← Tests (nur der test-writer ändert sie)
 scripts/                  ← Prüfskripte (Tests unverändert, Doku-Verweise)
 .claude/hooks/guard.py    ← Claude-Code-Hook: erzwingt Git-, Test- und Rollenregeln
 .claude/rules/            ← Regeln, die nur bei passenden Dateien laden
-.claude/agents/           ← security-reviewer (Projekt); weitere Agents global in ~/.claude/agents/
+.claude/agents/           ← researcher, test-writer, developer, verifier, security-reviewer
 .github/workflows/        ← pr-security-gate.yml (Checks + gitleaks + Claude-Gate), secret-scan.yml
 docs/                     ← Projekt, Protokoll, Regeln, Strategie, Recherchen
 ```
@@ -91,5 +107,6 @@ docs/                     ← Projekt, Protokoll, Regeln, Strategie, Recherchen
 - **Fragen vor Annahmen (Vorgabe des Nutzers, 2026-12-04):** Ist nicht eindeutig, was genau gemacht werden soll (Ziel, Umfang, Variante, Werte), zuerst den Nutzer fragen, statt selbst zu entscheiden und loszulegen. Lieber eine Frage zu viel. Fragen gebündelt stellen, jeweils mit Empfehlung. Erst arbeiten, wenn der Auftrag klar ist.
 - **Lernmodus:** Bei nicht-trivialen Änderungen kurz erklären, was und warum (Alternativen in einem Satz); neue Begriffe beim ersten Auftreten erklären; im Zweifel die verständlichere Lösung.
 - **Protokoll-Pflicht:** Jedes besprochene Problem, die Ansätze und die Wahl des Nutzers (mit Grund) sofort in [docs/PROTOKOLL.md](docs/PROTOKOLL.md). Nicht eintragen, wenn der Nutzer „tracke das nicht“ sagt.
+- **Versionierte Doku = Arbeitsweise und Entscheidungswege (Vorgabe des Nutzers, 2026-12-07):** keine Lern-Fragen oder Q&A, keine Sitzungsnotizen, nichts Persönliches. Erklärungen für den Nutzer gehören in den Chat.
 - Neue Infos in die passende Datei in `docs/`, Datum aktualisieren, bei Widersprüchen nachfragen, relative Zeitangaben als Datum.
 - In der README festhalten, wie KI eingesetzt wurde.
