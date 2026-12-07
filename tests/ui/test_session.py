@@ -15,9 +15,11 @@ from ui_fakes import (
     EDITOR_GOAL,
     RECHNER_GOAL,
     WAIT,
+    WEB_GOAL,
     blocking,
     clipboard_template,
     confirming,
+    dom_template,
     drain,
     emit,
     next_event,
@@ -33,7 +35,7 @@ from ui_fakes import (
     wait_for_stop,
 )
 
-from click_agent.cli import ClipboardGoal, FileGoal
+from click_agent.cli import ClipboardGoal, DomGoal, FileGoal
 from click_agent.core.protocols import RecordedEvent
 from click_agent.core.runner import EndCause, RunResult
 from click_agent.core.state_machine import RunEvent, RunState
@@ -182,6 +184,22 @@ def test_clipboard_goal_run_deletes_no_file(
         path.write_text("bleibt", encoding="utf-8")
     run_plan = build_run_plan(clipboard_template(), "rechner", start_request(RECHNER_GOAL))
     assert isinstance(run_plan.goal, ClipboardGoal)
+    run_session, factory = session()
+    events = start_and_finish(run_session, run_plan)
+    assert factory.plans == [run_plan]
+    assert events[-1]["cause"] == "goal_met"
+    assert all(path.read_text(encoding="utf-8") == "bleibt" for path in kept)
+
+
+def test_dom_goal_run_deletes_no_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Spezifikation WEB-DOM 4: Bei einem DOM-Ziel gibt es nichts zurückzusetzen.
+    # Dateien mit Werten des Ziels als Namen im Arbeitsordner bleiben unberührt.
+    monkeypatch.chdir(tmp_path)
+    kept = [tmp_path / "bestellung.txt", tmp_path / "9222"]
+    for path in kept:
+        path.write_text("bleibt", encoding="utf-8")
+    run_plan = build_run_plan(dom_template(), "web", start_request(WEB_GOAL, "web"))
+    assert isinstance(run_plan.goal, DomGoal)
     run_session, factory = session()
     events = start_and_finish(run_session, run_plan)
     assert factory.plans == [run_plan]

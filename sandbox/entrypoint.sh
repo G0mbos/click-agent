@@ -46,10 +46,10 @@ stop_ffmpeg() {
 }
 
 smoke() {
-    firefox-esr --kiosk http://127.0.0.1:8000/ >/dev/null 2>&1 &
+    chromium --kiosk --no-sandbox --no-first-run --no-default-browser-check --disable-features=Translate --user-data-dir=/tmp/chromium-profile         http://127.0.0.1:8000/ >/dev/null 2>&1 &
     pids+=("$!")
     sleep 8
-    import -window root "png:$OUT/smoke.png"
+    import -window root "png:$OUT/smoke-web.png"
     xdotool mousemove 100 100 click 1
     galculator >/dev/null 2>&1 &
     pids+=("$!")

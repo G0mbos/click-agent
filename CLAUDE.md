@@ -28,7 +28,8 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Abgleich mit Anthropics Quickstart, Chat-Varianten, DOM/Accessibility Tree (Playwright, `browser_toolset`) | [docs/RECHERCHE-ANTHROPIC-QUICKSTART.md](docs/RECHERCHE-ANTHROPIC-QUICKSTART.md) |
 | Spezifikation Robustheit: Wartezeit nach Aktionen, SDK-Retries, Prompt (M1, Baustein 8) | [docs/SPEC-ROBUSTHEIT.md](docs/SPEC-ROBUSTHEIT.md) |
 | Spezifikation Taschenrechner galculator mit Zwischenablage-Prüfung (M1, Baustein 9) | [docs/SPEC-RECHNER.md](docs/SPEC-RECHNER.md) |
-| Spezifikation Chat mit dem Agenten (M1, Baustein 10) | [docs/SPEC-CHAT.md](docs/SPEC-CHAT.md) |
+| Spezifikation Web-Ziel über den DOM (Chromium, Playwright über CDP; M1, Baustein 10) | [docs/SPEC-WEB-DOM.md](docs/SPEC-WEB-DOM.md) |
+| Chat mit dem Agenten (verworfen 2026-12-07, nur Archiv) | [docs/SPEC-CHAT.md](docs/SPEC-CHAT.md) |
 | Kontextgröße, Subagent-Limits, Übergaben (`.claude/handoffs/`) | [docs/RECHERCHE-KONTEXT.md](docs/RECHERCHE-KONTEXT.md) |
 | Teststrategie (Test-first, Testarten, keine Typfehler) | [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md) |
 | Code-Regeln (laden automatisch bei Code-Dateien) | [.claude/rules/code.md](.claude/rules/code.md) |

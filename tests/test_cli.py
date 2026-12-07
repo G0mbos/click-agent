@@ -19,12 +19,21 @@ from pathlib import Path
 import pytest
 
 from click_agent import cli
-from click_agent.cli import ClipboardGoal, FileGoal, TaskFile, format_summary, load_task_file, main
+from click_agent.cli import (
+    ClipboardGoal,
+    DomGoal,
+    FileGoal,
+    TaskFile,
+    format_summary,
+    load_task_file,
+    main,
+)
 from click_agent.core.budget import BudgetLimits
 from click_agent.core.protocols import StepOutcome, StepRecord, Usage
 from click_agent.core.runner import EndCause, RunResult
 from click_agent.core.state_machine import RunState
 from click_agent.domain.actions import ActionKind, Click, Point, TypeText
+from click_agent.domain.task import ConfirmKey, ConfirmRegion
 
 REPO = Path(__file__).resolve().parent.parent
 TASKS = REPO / "sandbox" / "tasks"
@@ -112,13 +121,46 @@ def test_missing_task_file_raises_value_error(tmp_path: Path) -> None:
         load_task_file(tmp_path / "fehlt.json")
 
 
-@pytest.mark.skipif(not (TASKS / "web.json").exists(), reason="sandbox/tasks/web.json fehlt noch")
-def test_example_web_task_loads() -> None:
+def test_example_web_task_uses_dom_goal_on_thanks_page() -> None:
+    # Spezifikation WEB-DOM 2 und 5: Der DOM-Check ersetzt die Datei /out/bestellung.txt.
     loaded = load_task_file(TASKS / "web.json")
     assert loaded.task.id == "web"
-    assert isinstance(loaded.goal, FileGoal)
-    assert loaded.goal.path == "/out/bestellung.txt"
-    assert "--kiosk" in loaded.launch
+    assert loaded.title == "Bestellformular (Chromium)"
+    assert isinstance(loaded.goal, DomGoal)
+    assert loaded.goal.kind == "dom"
+    assert loaded.goal.cdp_url == "http://127.0.0.1:9222"
+    assert loaded.goal.heading == "Danke für Ihre Bestellung"
+    assert loaded.goal.lines == (
+        "name: Max Muster",
+        "email: max@example.com",
+        "produkt: Kaffee",
+        "menge: 2",
+        "agb: ja",
+    )
+
+
+def test_example_web_task_launches_chromium_with_local_debug_port() -> None:
+    # Spezifikation WEB-DOM 5 und 7: Chromium statt Firefox, CDP nur an 127.0.0.1:9222.
+    launch = load_task_file(TASKS / "web.json").launch
+    assert launch[0] == "chromium"
+    assert "--kiosk" in launch
+    assert "--remote-debugging-address=127.0.0.1" in launch
+    assert "--remote-debugging-port=9222" in launch
+    assert [a for a in launch if a.startswith("--remote-debugging-address")] == [
+        "--remote-debugging-address=127.0.0.1"
+    ]
+    assert [a for a in launch if a.startswith("--remote-debugging-port")] == [
+        "--remote-debugging-port=9222"
+    ]
+    assert launch[-1] == "http://127.0.0.1:8000/"
+    assert not any("firefox" in a for a in launch)
+
+
+def test_example_web_task_keeps_confirmation_for_order_button_and_enter() -> None:
+    # Spezifikation WEB-DOM 5: Region neu vermessen (Wert offen), die Enter-Regel bleibt.
+    rules = load_task_file(TASKS / "web.json").task.confirm_rules
+    assert any(isinstance(rule, ConfirmRegion) for rule in rules)
+    assert any(isinstance(rule, ConfirmKey) and rule.keys == ("enter",) for rule in rules)
 
 
 RECHNER_TASK_GOAL = (

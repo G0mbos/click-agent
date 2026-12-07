@@ -52,7 +52,19 @@ class ClipboardGoal(BaseModel):
     equals: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
-GoalSpec = FileGoal | ClipboardGoal
+class DomGoal(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: Literal["dom"]
+    # Nur localhost: So lässt sich keine fremde Adresse eintragen (SPEC-WEB-DOM, Abschnitt 2).
+    cdp_url: str = Field(pattern=r"^http://127\.0\.0\.1:[0-9]{2,5}$")
+    heading: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    lines: tuple[
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)], ...
+    ] = Field(min_length=1)
+
+
+GoalSpec = FileGoal | ClipboardGoal | DomGoal
 
 
 class TaskFile(BaseModel):
@@ -60,7 +72,7 @@ class TaskFile(BaseModel):
 
     title: str | None = None  # Anzeigename in der Demo-Oberfläche; sonst gilt `task.id`
     task: Task
-    goal: FileGoal | ClipboardGoal
+    goal: GoalSpec
     launch: tuple[str, ...] = Field(min_length=1)
     startup_seconds: float = Field(default=5.0, gt=0, le=60)
     budget: BudgetLimits = Field(default_factory=BudgetLimits)

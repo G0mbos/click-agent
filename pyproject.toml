@@ -8,6 +8,7 @@ dependencies = [
     "anthropic==2.17.0",
     "httpx2==2.18.0",
     "pillow>=13.0.0,<14",
+    "playwright==1.65.3",
     "pydantic>=2",
     "pydantic-settings>=2.16,<3",
     "starlette==1.10.0",

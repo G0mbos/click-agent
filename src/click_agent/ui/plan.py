@@ -19,7 +19,7 @@ from pydantic import (
     field_validator,
 )
 
-from click_agent.cli import ClipboardGoal, FileGoal, TaskFile, load_task_file
+from click_agent.cli import FileGoal, GoalSpec, TaskFile, load_task_file
 from click_agent.core.budget import BudgetLimits
 from click_agent.domain.task import Task
 
@@ -56,7 +56,7 @@ class RunPlan(BaseModel):
     budget: BudgetLimits
     launch: tuple[str, ...]
     startup_seconds: float
-    goal: FileGoal | ClipboardGoal | None  # None: Freitext, ungeprüft
+    goal: GoalSpec | None  # None: Freitext, ungeprüft
     verified: bool
 
 

@@ -15,6 +15,20 @@
 
 ---
 
+## 2026-12-07 – Kein Chat; Web-Ziel über den DOM prüfen
+**Problem:** Der Nutzer fand das Vorgehen zu kompliziert und fragte nach dem Stand. Den Chat braucht er nicht. Wichtig ist ihm ein Web-Ziel, das über den DOM geprüft wird.
+**Entscheidungen des Nutzers:**
+- **Chat verworfen.** `docs/SPEC-CHAT.md` bleibt nur als Archiv.
+- **DOM-Check prüft die Danke-Seite mit allen Werten**, also: ausgefüllt **und** abgeschickt. Verworfen: nur die Formularfelder prüfen, denn dann zählt das Absenden nicht.
+- **Der DOM ersetzt die Datei `/out/bestellung.txt`.** Pro Programm gibt es damit genau eine Prüfung: Web über den DOM, Rechner über die Zwischenablage. Verworfen: beide Prüfungen behalten, das wäre mehr Code bei kaum mehr Sicherheit.
+**Umsetzung:** Chromium mit CDP nur an 127.0.0.1, Playwright liest den gerenderten Text, nur der Harness sieht ihn. Spezifikation: `docs/SPEC-WEB-DOM.md` (Baustein 10).
+**Befunde bei der Umsetzung:**
+- Chromium startet im Container nur mit `--no-sandbox`. Das ist vertretbar, denn der Container ist die Sandbox.
+- Der Playwright-Treiber braucht `libatomic1`. Ohne das Paket meldete der Check still `False`, er war also fail closed.
+- Die Übersetzen-Leiste ist mit `--disable-features=Translate` abgeschaltet.
+- Die Region des Knopfs „Bestellen“ ist für Chromium neu vermessen (y 565).
+- Drei Property-Tests liefen nicht wegen des Hypothesis-Health-Checks (Fixture). Der test-writer behebt das.
+
 ## 2026-12-07 – Genau zwei Zielprogramme: Web und Taschenrechner
 **Problem:** Der Nutzer will den Agenten auf genau 2 Zielprogramme begrenzen: eines im Web, eines als Taschenrechner. Bisher gab es das Web-Bestellformular und den Texteditor Mousepad.
 

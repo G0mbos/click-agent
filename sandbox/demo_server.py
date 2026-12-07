@@ -10,7 +10,6 @@ from urllib.parse import parse_qs
 HOST = "127.0.0.1"
 PORT = 8000
 FORM = Path(__file__).with_name("form.html")
-ORDER_FILE = Path("/out/bestellung.txt")
 MAX_BODY = 10_000
 
 
@@ -45,9 +44,6 @@ class Handler(BaseHTTPRequestHandler):
             "menge": field("menge"),
             "agb": "ja" if "agb" in data else "nein",
         }
-        ORDER_FILE.write_text(
-            "".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8"
-        )
         items = "".join(
             f"<li>{html.escape(key)}: {html.escape(value)}</li>" for key, value in values.items()
         )

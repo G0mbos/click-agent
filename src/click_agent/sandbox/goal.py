@@ -1,4 +1,4 @@
-"""Zielprüfung über eine Datei oder die Zwischenablage.
+"""Zielprüfung über eine Datei, die Zwischenablage oder den DOM.
 
 Spezifikation: docs/SPEC-SANDBOX.md, Abschnitt 6, und docs/SPEC-RECHNER.md, Abschnitt 3.
 """
@@ -12,9 +12,10 @@ from typing import TYPE_CHECKING
 
 from click_agent.domain.task import Task
 from click_agent.sandbox.commands import CommandError, CommandRunner
+from click_agent.sandbox.dom import CdpPageReader, DomGoalCheck
 
 if TYPE_CHECKING:
-    from click_agent.cli import ClipboardGoal, FileGoal
+    from click_agent.cli import GoalSpec
     from click_agent.core.protocols import GoalCheck
 
 
@@ -82,7 +83,9 @@ class ClipboardGoalCheck:
         return text == self._expected
 
 
-def build_goal_check(spec: FileGoal | ClipboardGoal, runner: CommandRunner) -> GoalCheck:
+def build_goal_check(spec: GoalSpec, runner: CommandRunner) -> GoalCheck:
     if spec.kind == "clipboard":
         return ClipboardGoalCheck(runner, spec.window_class, spec.equals)
+    if spec.kind == "dom":
+        return DomGoalCheck(CdpPageReader(spec.cdp_url), spec.heading, spec.lines)
     return FileGoalCheck(Path(spec.path), spec.contains)

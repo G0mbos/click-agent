@@ -9,7 +9,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         xvfb openbox xdotool x11-utils imagemagick ffmpeg \
-        firefox-esr galculator xclip fonts-dejavu x11vnc curl ca-certificates \
+        chromium libatomic1 galculator xclip fonts-dejavu x11vnc curl ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # noVNC 1.7.0 (Browser-Client fuer die Demo-Oberflaeche); nur core/ und vendor/ werden gebraucht.

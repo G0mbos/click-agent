@@ -1,9 +1,9 @@
 # Spezifikation: Sandbox, Startbefehl und Demo-Video (M1, Baustein 6)
-Version 1.2 · Stand 2026-12-07 (Mousepad durch galculator ersetzt, siehe `docs/SPEC-RECHNER.md`, Baustein 9; vorher 1.1 ohne `--sync`, siehe Abschnitt 4) · Planänderung des Nutzers vom 2026-12-06: Testvideo innerhalb von etwa 4 Stunden, schlank, aber Test-first, ohne Mutation Testing (siehe `docs/PROTOKOLL.md`).
+Version 1.3 · Stand 2026-12-07 (Chromium statt Firefox, Web-Ziel über den DOM statt Datei, siehe `docs/SPEC-WEB-DOM.md`, Baustein 10; vorher 1.2: Mousepad durch galculator ersetzt, siehe `docs/SPEC-RECHNER.md`, Baustein 9; vorher 1.1 ohne `--sync`, siehe Abschnitt 4) · Planänderung des Nutzers vom 2026-12-06: Testvideo innerhalb von etwa 4 Stunden, schlank, aber Test-first, ohne Mutation Testing (siehe `docs/PROTOKOLL.md`).
 
 ## 1. Ziel
 Ein Video zeigt, wie der Click Agent mit **Haiku 5.5** zwei Programme in einer Docker-Sandbox bedient:
-- **Website:** ein lokales Bestellformular in Firefox
+- **Website:** ein lokales Bestellformular in Chromium
 - **Desktop-Programm:** der Taschenrechner galculator (vorher Mousepad, ersetzt durch Baustein 9)
 
 Harness, Programme und Aufnahme laufen **komplett im Container**, auf dem Host läuft nur `docker`. Jeder Lauf endet in genau einem Endzustand, mit harten Budgets und einem Endzustand, den ein Programm prüft.
@@ -116,7 +116,7 @@ Live-Ausgabe pro Schritt: Optional schreibt ein Recorder-Wrapper zusätzlich ein
 
 ## 9. Container (`sandbox/`)
 - **Basis-Image:** `python:3.12-slim-bookworm`.
-- **Pakete:** `xvfb`, `openbox`, `xdotool`, `imagemagick`, `ffmpeg`, `firefox-esr`, `galculator`, `xclip`, `fonts-dejavu`. Dazu `uv`, gepinnt aus `ghcr.io/astral-sh/uv:<version>`, und `uv sync --frozen --no-dev`.
+- **Pakete:** `xvfb`, `openbox`, `xdotool`, `imagemagick`, `ffmpeg`, `chromium`, `galculator`, `xclip`, `fonts-dejavu`. Dazu `uv`, gepinnt aus `ghcr.io/astral-sh/uv:<version>`, und `uv sync --frozen --no-dev`.
 - **Nutzer:** ein normaler Nutzer `agent`, nicht root. Ausgaben gehen nach `/out`.
 - **Ablauf von `entrypoint.sh <aufgabe>`:**
   1. `Xvfb :99 -screen 0 1280x800x24`
@@ -130,10 +130,10 @@ Live-Ausgabe pro Schritt: Optional schreibt ein Recorder-Wrapper zusätzlich ein
 - **Aufruf auf dem Host:** `docker run --rm -i --env-file .env -v ./out:/out click-agent-sandbox web` bzw. `rechner`.
 - **`demo_server.py`:** ein Formular, das nur Standardbibliothek nutzt:
   - Felder: Name, E-Mail, Produkt (Auswahl), Menge, Checkbox AGB, Knopf „Bestellen“
-  - `POST` schreibt `/out/bestellung.txt` mit Zeilen `feld=wert` und zeigt die Seite „Danke“
+  - `POST` zeigt die Seite „Danke“ mit einer Zeile `feld: wert` pro Wert (keine Datei mehr, siehe `docs/SPEC-WEB-DOM.md`)
   - Lauscht nur auf localhost.
 - **Aufgaben:**
-  - `web.json`: Firefox `--kiosk http://127.0.0.1:8000/`. Ziel: Bestellung für „Max Muster“, „max@example.com“, Produkt „Kaffee“, Menge 2, AGB an, absenden. Das Ziel ist `/out/bestellung.txt` mit diesen Werten.
+  - `web.json`: Chromium `--kiosk` mit Debug-Port 9222 nur an 127.0.0.1 (`docs/SPEC-WEB-DOM.md`, Abschnitt 5). Ziel: Bestellung für „Max Muster“, „max@example.com“, Produkt „Kaffee“, Menge 2, AGB an, absenden. Das Ziel ist ein `DomGoal`: Die Danke-Seite muss Überschrift und alle Werte zeigen.
   - `rechner.json`: `galculator`. Ziel: 127 × 48 − 1234 berechnen, Prüfung über die Zwischenablage (Baustein 9, `docs/SPEC-RECHNER.md`).
   - Budgets: zum Beispiel 25 Schritte, 0,30 $ und 240 s.
 

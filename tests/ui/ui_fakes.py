@@ -38,6 +38,16 @@ def clipboard_goal_data(
     return {"kind": "clipboard", "window_class": window_class, "equals": equals}
 
 
+def dom_goal_data() -> dict[str, object]:
+    """DOM-Ziel wie in docs/SPEC-WEB-DOM.md, Abschnitte 2 und 5."""
+    return {
+        "kind": "dom",
+        "cdp_url": "http://127.0.0.1:9222",
+        "heading": "Danke für Ihre Bestellung",
+        "lines": ["name: Max Muster", "menge: 2"],
+    }
+
+
 # --- Vorlagen ------------------------------------------------------------------------------------
 
 
@@ -98,6 +108,11 @@ def template(
 def clipboard_template(goal: str = RECHNER_GOAL, task_id: str = "rechner") -> TaskFile:
     """Vorlage mit Zwischenablage-Ziel (docs/SPEC-RECHNER.md, Abschnitte 2 und 4)."""
     return template(task_id=task_id, goal=goal, title=None, goal_spec=clipboard_goal_data())
+
+
+def dom_template(goal: str = WEB_GOAL, task_id: str = "web") -> TaskFile:
+    """Vorlage mit DOM-Ziel (docs/SPEC-WEB-DOM.md, Abschnitte 2 und 4)."""
+    return template(task_id=task_id, goal=goal, title=None, goal_spec=dom_goal_data())
 
 
 def templates() -> dict[str, TaskFile]:

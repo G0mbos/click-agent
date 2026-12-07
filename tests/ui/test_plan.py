@@ -22,13 +22,15 @@ from ui_fakes import (
     WEB_GOAL,
     clipboard_goal_data,
     clipboard_template,
+    dom_goal_data,
+    dom_template,
     repo_root,
     start_request,
     template,
     template_data,
 )
 
-from click_agent.cli import ClipboardGoal, FileGoal, TaskFile
+from click_agent.cli import ClipboardGoal, DomGoal, FileGoal, TaskFile
 from click_agent.core.budget import BudgetLimits
 from click_agent.ui.plan import ClaimedGoalCheck, StartRequest, build_run_plan, load_templates
 
@@ -138,6 +140,28 @@ def test_free_text_on_clipboard_template_has_no_goal() -> None:
     assert result.verified is False
     assert result.goal is None
     assert result.task.id == "rechner-freitext"
+
+
+# --- DOM-Ziel (docs/SPEC-WEB-DOM.md, Abschnitt 4) -------------------------------------------------
+
+
+def test_dom_template_goal_is_verified_with_dom_goal() -> None:
+    tpl = dom_template()
+    result = build_run_plan(tpl, "web", start_request(WEB_GOAL, "web"))
+    assert result.verified is True
+    assert result.goal == tpl.goal
+    assert isinstance(result.goal, DomGoal)
+    assert result.goal.cdp_url == "http://127.0.0.1:9222"
+    assert result.goal.heading == "Danke für Ihre Bestellung"
+    assert result.goal.lines == ("name: Max Muster", "menge: 2")
+    assert result.task.id == "web"
+
+
+def test_free_text_on_dom_template_has_no_goal() -> None:
+    result = build_run_plan(dom_template(), "web", start_request("Öffne die Hilfe.", "web"))
+    assert result.verified is False
+    assert result.goal is None
+    assert result.task.id == "web-freitext"
 
 
 def test_run_plan_has_goal_instead_of_goal_file_fields() -> None:
@@ -330,6 +354,31 @@ def test_file_template_outside_out_is_still_rejected_next_to_clipboard(tmp_path:
         load_templates(tmp_path)
 
 
+def test_dom_template_needs_no_out_path(tmp_path: Path) -> None:
+    # Spezifikation WEB-DOM 4: Die Pfadregel /out/ gilt nur für FileGoal.
+    write(tmp_path / "web.json", template_data(task_id="web", goal_spec=dom_goal_data()))
+    loaded = load_templates(tmp_path)
+    assert set(loaded) == {"web"}
+    assert isinstance(loaded["web"].goal, DomGoal)
+
+
+def test_dom_clipboard_and_file_templates_load_together(tmp_path: Path) -> None:
+    write(tmp_path / "web.json", template_data(task_id="web", goal_spec=dom_goal_data()))
+    write(tmp_path / "rechner.json", rechner_data())
+    write(tmp_path / "editor.json", template_data())
+    loaded = load_templates(tmp_path)
+    assert isinstance(loaded["web"].goal, DomGoal)
+    assert isinstance(loaded["rechner"].goal, ClipboardGoal)
+    assert isinstance(loaded["editor"].goal, FileGoal)
+
+
+def test_file_template_outside_out_is_still_rejected_next_to_dom(tmp_path: Path) -> None:
+    write(tmp_path / "web.json", template_data(task_id="web", goal_spec=dom_goal_data()))
+    write(tmp_path / "editor.json", template_data(goal_path="/tmp/x.txt"))  # noqa: S108
+    with pytest.raises(ValueError):  # noqa: PT011
+        load_templates(tmp_path)
+
+
 def test_template_goal_in_subfolder_of_out_is_accepted(tmp_path: Path) -> None:
     write(tmp_path / "editor.json", template_data(goal_path="/out/sub/notiz.txt"))
     assert set(load_templates(tmp_path)) == {"editor"}
@@ -342,9 +391,10 @@ def test_task_file_title_is_optional() -> None:
 
 def test_sandbox_templates_load_with_titles() -> None:
     # Spezifikation RECHNER 5 und 6: editor.json entfällt, rechner.json kommt dazu.
+    # Spezifikation WEB-DOM 5: web.json nutzt Chromium und ein DOM-Ziel statt einer Datei.
     loaded = load_templates(repo_root() / "sandbox" / "tasks")
     assert set(loaded) == {"rechner", "web"}
-    assert loaded["web"].title == "Bestellformular (Firefox)"
+    assert loaded["web"].title == "Bestellformular (Chromium)"
     assert loaded["rechner"].title == "Taschenrechner (galculator)"
-    assert isinstance(loaded["web"].goal, FileGoal)
+    assert isinstance(loaded["web"].goal, DomGoal)
     assert isinstance(loaded["rechner"].goal, ClipboardGoal)

@@ -1,5 +1,5 @@
 {
-  "title": "Bestellformular (Firefox)",
+  "title": "Bestellformular (Chromium)",
   "task": {
     "id": "web",
     "goal": "Gib im Bestellformular den Namen Max Muster und die E-Mail max@example.com ein, wähle das Produkt Kaffee, setze die Menge auf 2, akzeptiere die AGB und sende die Bestellung ab.",
@@ -18,7 +18,7 @@
       {
         "region": {
           "x": 50,
-          "y": 580,
+          "y": 565,
           "width": 230,
           "height": 75
         }
@@ -31,18 +31,27 @@
     ]
   },
   "goal": {
-    "path": "/out/bestellung.txt",
-    "contains": [
-      "name=Max Muster",
-      "email=max@example.com",
-      "produkt=Kaffee",
-      "menge=2",
-      "agb=ja"
+    "kind": "dom",
+    "cdp_url": "http://127.0.0.1:9222",
+    "heading": "Danke für Ihre Bestellung",
+    "lines": [
+      "name: Max Muster",
+      "email: max@example.com",
+      "produkt: Kaffee",
+      "menge: 2",
+      "agb: ja"
     ]
   },
   "launch": [
-    "firefox-esr",
+    "chromium",
     "--kiosk",
+    "--no-sandbox",
+    "--no-first-run",
+    "--no-default-browser-check",
+    "--disable-features=Translate",
+    "--user-data-dir=/tmp/chromium-profile",
+    "--remote-debugging-address=127.0.0.1",
+    "--remote-debugging-port=9222",
     "http://127.0.0.1:8000/"
   ],
   "startup_seconds": 10,
