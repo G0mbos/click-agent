@@ -46,8 +46,10 @@ class Subscription:
 
 
 class _Pending:
-    def __init__(self, request_id: int) -> None:
+    def __init__(self, request_id: int, *, free_text: bool = False) -> None:
         self.request_id = request_id
+        self.free_text = free_text  # True: Rückfrage per `ask`, sonst `confirm`
+        self.text: str | None = None
         self.resolved = threading.Event()
         self.approved = False
         self.by: ConfirmBy = "timeout"
@@ -96,12 +98,15 @@ class WebHumanGate:
         )
         return pending.approved
 
-    def _resolve(self, pending: _Pending, *, approved: bool, by: ConfirmBy) -> bool:
+    def _resolve(
+        self, pending: _Pending, *, approved: bool, by: ConfirmBy, text: str | None = None
+    ) -> bool:
         """Beantwortet die Rückfrage genau einmal; `False`, wenn sie schon beantwortet war."""
         with self._lock:
             if pending.resolved.is_set():
                 return False
             pending.approved = approved
+            pending.text = text
             pending.by = by
             pending.resolved.set()
             if self._pending is pending:
@@ -111,9 +116,39 @@ class WebHumanGate:
     def answer(self, request_id: int, approved: bool) -> bool:
         with self._lock:
             pending = self._pending
-        if pending is None or pending.request_id != request_id:
+        if pending is None or pending.free_text or pending.request_id != request_id:
             return False
         return self._resolve(pending, approved=approved, by="human")
+
+    def ask(self, question: str) -> str | None:
+        """Freitext-Rückfrage wie `confirm` (docs/SPEC-RUECKFRAGE.md, Abschnitt 1)."""
+        with self._lock:
+            pending = _Pending(self._next_id, free_text=True)
+            self._next_id += 1
+            self._pending = pending
+        self._publish(
+            {"type": "input_request", "request_id": pending.request_id, "question": question}
+        )
+        if self._stop_flag.is_set():  # Der Stopp kam schon vor der Rückfrage.
+            self._resolve(pending, approved=False, by="stop")
+        pending.resolved.wait(self._timeout)
+        self._resolve(pending, approved=False, by="timeout")  # wirkt nur, wenn noch offen
+        self._publish(
+            {
+                "type": "input_done",
+                "request_id": pending.request_id,
+                "answered": pending.text is not None,
+            }
+        )
+        return pending.text
+
+    def answer_text(self, request_id: int, text: str) -> bool:
+        """Antwort auf eine offene `ask`-Rückfrage; `False`, wenn keine passende offen ist."""
+        with self._lock:
+            pending = self._pending
+        if pending is None or not pending.free_text or pending.request_id != request_id:
+            return False
+        return self._resolve(pending, approved=True, by="human", text=text)
 
     def cancel(self) -> None:
         """Stopp: Eine wartende Rückfrage wird mit `False` beantwortet."""
@@ -275,3 +310,9 @@ class RunSession:
         with self._lock:
             gate = self._gate
         return gate is not None and gate.answer(request_id, approved)
+
+    def answer_text(self, request_id: int, text: str) -> bool:
+        """Freitext-Antwort auf eine offene `ask`-Rückfrage (docs/SPEC-RUECKFRAGE.md, 1)."""
+        with self._lock:
+            gate = self._gate
+        return gate is not None and gate.answer_text(request_id, text)

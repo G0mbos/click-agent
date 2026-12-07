@@ -358,6 +358,9 @@ class RecordingRunner:
         self.calls.append(tuple(argv))
         return b""
 
+    def run_detached(self, argv: Sequence[str], *, timeout: float) -> None:
+        self.calls.append(tuple(argv))
+
 
 @pytest.fixture
 def silent_port() -> Iterator[tuple[socket.socket, int]]:

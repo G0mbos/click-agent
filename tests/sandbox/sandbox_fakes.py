@@ -101,6 +101,15 @@ class FakeCommandRunner:
             raise self.command_error
         return b""
 
+    def run_detached(self, argv: Sequence[str], *, timeout: float) -> None:
+        """Wie `run` ohne Ausgabe (docs/SPEC-RUECKFRAGE.md, Abschnitt 3)."""
+        argv_tuple = tuple(argv)
+        self.calls.append(Call(argv_tuple, timeout))
+        if self.on_command is not None:
+            self.on_command(argv_tuple)
+        if self.command_error is not None:
+            raise self.command_error
+
 
 @dataclass
 class RecordingSleep:

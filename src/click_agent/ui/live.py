@@ -6,13 +6,13 @@ Programm. Nicht testbar ohne Bildschirm und Modell, deshalb ohne Abdeckung.
 
 from __future__ import annotations
 
-import subprocess
 import time
+from datetime import datetime
 from pathlib import Path
 
 import uvicorn
 
-from click_agent.cli import _MonotonicClock, _stop, make_environment
+from click_agent.cli import _MonotonicClock, _stop, launch_logged, make_environment
 from click_agent.core.protocols import GoalCheck, RecordedEvent, Recorder
 from click_agent.core.runner import RunConfig, RunnerDeps, RunResult, run
 from click_agent.deciders.claude import ClaudeConfig, ClaudeDecider
@@ -22,7 +22,7 @@ from click_agent.deciders.claude_client import (
     build_anthropic,
 )
 from click_agent.deciders.image_scaler import PillowImageScaler
-from click_agent.record.jsonl import JsonlRecorder
+from click_agent.record.jsonl import JsonlRecorder, events_path
 from click_agent.sandbox.commands import SubprocessRunner
 from click_agent.sandbox.goal import build_goal_check
 from click_agent.ui.app import create_app
@@ -59,16 +59,19 @@ def _make_runner(settings: ClaudeSettings, out: Path) -> RunnerFactory:
             environment=make_environment(plan.toolset, plan.cdp_url, plan.task.screen),
             human=hooks.human,
             goal_check=goal_check,
-            recorder=_Tee(JsonlRecorder(out / "events.jsonl"), hooks.recorder),
+            recorder=_Tee(
+                JsonlRecorder(events_path(out, plan.task.id, datetime.now())), hooks.recorder
+            ),
             clock=_MonotonicClock(),
             stop_requested=hooks.stop_requested,
         )
-        process = subprocess.Popen(list(plan.launch))  # noqa: S603  (ohne Shell)
-        try:
-            time.sleep(plan.startup_seconds)
-            return run(plan.task, deps, RunConfig(budget=plan.budget))
-        finally:
-            _stop(process)
+        with (out / f"{plan.task.id}-app.log").open("wb") as app_log:
+            process = launch_logged(plan.launch, app_log)
+            try:
+                time.sleep(plan.startup_seconds)
+                return run(plan.task, deps, RunConfig(budget=plan.budget))
+            finally:
+                _stop(process)
 
     return factory
 

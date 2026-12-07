@@ -36,6 +36,7 @@ from ui_fakes import (
     templates,
     until,
 )
+from ui_fakes import result as result_ok
 
 from click_agent.core.runner import RunResult
 from click_agent.core.state_machine import RunEvent, RunState
@@ -219,6 +220,7 @@ POSTS: list[tuple[str, dict[str, object]]] = [
     ("/api/start", dict(start_body())),
     ("/api/stop", {}),
     ("/api/confirm", {"request_id": 1, "approved": True}),
+    ("/api/answer", {"request_id": 1, "text": "Konto 42"}),  # docs/SPEC-RUECKFRAGE.md, 1
 ]
 
 
@@ -420,6 +422,55 @@ def test_confirm_with_open_request_gets_200(make_env: Callable[[Script | None], 
     assert right.status_code == 200
     until(sub, "end")
     assert answers == [True]
+
+
+# --- Antwort auf ask_human (docs/SPEC-RUECKFRAGE.md, Abschnitt 1) ------------------------------
+
+
+def asking(answers: list[str | None]) -> Script:
+    def script(hooks: RunnerHooks) -> RunResult:
+        answers.append(hooks.human.ask("Welches Konto?"))
+        return result_ok()
+
+    return script
+
+
+def test_answer_with_open_request_gets_200(make_env: Callable[[Script | None], Env]) -> None:
+    answers: list[str | None] = []
+    e = make_env(asking(answers))
+    sub = e.session.subscribe()
+    e.client.post("/api/start", json=start_body(), headers=ORIGIN)
+    request_id = until(sub, "input_request")[-1]["request_id"]
+    assert isinstance(request_id, int)
+    response = e.client.post(
+        "/api/answer", json={"request_id": request_id, "text": "Konto 42"}, headers=ORIGIN
+    )
+    assert response.status_code == 200
+    until(sub, "end")
+    assert answers == ["Konto 42"]
+
+
+@pytest.mark.parametrize("text", ["", "x" * 2001], ids=["leer", "zu-lang"])
+def test_answer_with_invalid_text_gets_422_and_keeps_waiting(
+    make_env: Callable[[Script | None], Env], text: str
+) -> None:
+    answers: list[str | None] = []
+    e = make_env(asking(answers))
+    sub = e.session.subscribe()
+    e.client.post("/api/start", json=start_body(), headers=ORIGIN)
+    request_id = until(sub, "input_request")[-1]["request_id"]
+    assert isinstance(request_id, int)
+    response = e.client.post(
+        "/api/answer", json={"request_id": request_id, "text": text}, headers=ORIGIN
+    )
+    assert response.status_code == 422
+    assert answers == []
+    ok = e.client.post(
+        "/api/answer", json={"request_id": request_id, "text": "x" * 2000}, headers=ORIGIN
+    )
+    assert ok.status_code == 200
+    until(sub, "end")
+    assert answers == ["x" * 2000]
 
 
 # --- Vorlagen und Dateien -------------------------------------------------------------------------

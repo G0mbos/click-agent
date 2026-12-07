@@ -58,6 +58,9 @@ class RunConfig(BaseModel):
     max_consecutive_faults: int = 3
 
 
+_MAX_ANSWER_CHARS = 2000
+
+
 def _never_stop() -> bool:
     return False
 
@@ -339,13 +342,7 @@ class _Runner:
             )
             self._finish_budget(over)
         elif isinstance(action, RequestInput):
-            self._close_step(StepOutcome.REQUEST_INPUT, action.question)
-            self._finish(
-                RunEvent.REQUEST_INPUT,
-                EndCause.REQUEST_INPUT,
-                "Der Agent braucht eine Auskunft vom Menschen.",
-                question=action.question,
-            )
+            self._on_request_input(action)
         elif isinstance(action, Finish):
             if action.claimed == "failure":
                 self._close_step(StepOutcome.CLAIM_FAILURE, action.reason)
@@ -354,6 +351,29 @@ class _Runner:
                 self._record(RunEvent.CLAIM_SUCCESS)
         else:
             self._record(RunEvent.DECIDED)
+
+    def _on_request_input(self, action: RequestInput) -> None:
+        """Fragt den Menschen; mit Antwort läuft der Lauf weiter (docs/SPEC-RUECKFRAGE.md, 1)."""
+        before = self._deps.clock.now()
+        try:
+            answer = self._deps.human.ask(action.question)
+        # Bewusst breit: Jede Ausnahme in human.ask gilt als keine Antwort (fail closed).
+        except Exception:
+            answer = None
+        finally:
+            self._budget.add_human_wait(self._deps.clock.now() - before)
+        text = answer.strip() if answer is not None else ""
+        if text:
+            self._close_step(StepOutcome.HUMAN_ANSWER, text[:_MAX_ANSWER_CHARS])
+            self._record(RunEvent.HUMAN_ANSWERED)
+            return
+        self._close_step(StepOutcome.REQUEST_INPUT, action.question)
+        self._finish(
+            RunEvent.REQUEST_INPUT,
+            EndCause.REQUEST_INPUT,
+            "Der Agent braucht eine Auskunft vom Menschen.",
+            question=action.question,
+        )
 
     def _decided_action(self) -> ExecutableAction:
         action = self._action

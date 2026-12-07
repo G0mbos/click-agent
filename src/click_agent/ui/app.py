@@ -14,7 +14,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from pathlib import Path
 
 import anyio
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from starlette.applications import Starlette
 from starlette.datastructures import Headers
 from starlette.middleware import Middleware
@@ -40,6 +40,13 @@ class _ConfirmRequest(BaseModel):
 
     request_id: int
     approved: bool
+
+
+class _AnswerRequest(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+
+    request_id: int
+    text: str = Field(min_length=1, max_length=2000)
 
 
 def _error(status: int, message: str, **extra: object) -> JSONResponse:
@@ -172,6 +179,15 @@ def create_app(
             return _error(409, "Keine passende offene Rückfrage.")
         return JSONResponse({"ok": True})
 
+    @post
+    async def answer(request: Request) -> Response:
+        parsed = await read_model(request, _AnswerRequest)
+        if isinstance(parsed, Response):
+            return parsed
+        if not session.answer_text(parsed.request_id, parsed.text):
+            return _error(409, "Keine passende offene Rückfrage.")
+        return JSONResponse({"ok": True})
+
     async def events(request: Request) -> Response:
         sub = session.subscribe()
 
@@ -236,6 +252,7 @@ def create_app(
             Route("/api/start", start, methods=["POST"]),
             Route("/api/stop", stop, methods=["POST"]),
             Route("/api/confirm", confirm, methods=["POST"]),
+            Route("/api/answer", answer, methods=["POST"]),
             Route("/api/events", events),
             WebSocketRoute("/vnc", vnc),
             Mount("/static", StaticFiles(directory=STATIC_DIR), name="static"),

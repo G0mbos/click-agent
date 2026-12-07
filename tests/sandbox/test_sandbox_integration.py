@@ -60,6 +60,9 @@ class NoHuman:
     def confirm(self, action: object, reason: str) -> bool:
         raise AssertionError("keine Rückfrage erwartet")
 
+    def ask(self, question: str) -> str | None:
+        return None  # keine Antwort: Lauf endet in BRAUCHT_INPUT (SPEC-RUECKFRAGE, 1)
+
 
 class EditorSimulator:
     """Merkt sich getippten Text und schreibt ihn bei Strg+S in die Datei."""

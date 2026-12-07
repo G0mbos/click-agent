@@ -58,6 +58,7 @@ class StepOutcome(StrEnum):
     GOAL_NOT_MET = "goal_not_met"
     LOOP_DETECTED = "loop_detected"
     CRASH = "crash"
+    HUMAN_ANSWER = "human_answer"
 
 
 class StepRecord(_Model):
@@ -117,6 +118,8 @@ class Environment(Protocol):
 
 class HumanGate(Protocol):
     def confirm(self, action: ExecutableAction, reason: str) -> bool: ...
+
+    def ask(self, question: str) -> str | None: ...
 
 
 class GoalCheck(Protocol):

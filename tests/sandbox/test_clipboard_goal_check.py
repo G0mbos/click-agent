@@ -60,8 +60,11 @@ class Galculator:
     windows: bytes = WINDOW_ID.encode() + b"\n"
     lost_copies: int = 0
     fail_at: int | None = None
+    # docs/SPEC-RUECKFRAGE.md, Abschnitt 3: Fenster-IDs, deren Fokus mit `CommandError` scheitert.
+    broken_windows: frozenset[str] = frozenset()
     calls: list[tuple[Argv, float]] = field(default_factory=list)
     events: list[tuple[str, object]] = field(default_factory=list)
+    detached: list[Argv] = field(default_factory=list)  # Aufrufe über `run_detached`
 
     @property
     def commands(self) -> list[Argv]:
@@ -77,6 +80,10 @@ class Galculator:
         self.events.append(("run", command))
         if self.fail_at == index:
             raise CommandError(f"{command[0]}: Exit-Code 1: kaputt")
+        if command[:3] == ("xdotool", "windowfocus", "--sync") and (
+            command[-1] in self.broken_windows
+        ):
+            raise CommandError("xdotool: Exit-Code 1: BadWindow")
         if command == CLEAR:
             self.clipboard = b""
         elif command[:4] == ("xdotool", "search", "--onlyvisible", "--class"):
@@ -89,6 +96,11 @@ class Galculator:
         elif command == READ:
             return self.clipboard
         return b""
+
+    def run_detached(self, argv: Sequence[str], *, timeout: float) -> None:
+        """Wie `run` ohne Ausgabe; zählt in `calls` mit (Reihenfolge und `fail_at` wie `run`)."""
+        self.detached.append(tuple(argv))
+        self.run(argv, timeout=timeout)
 
 
 @pytest.fixture
@@ -380,3 +392,20 @@ def test_build_goal_check_clipboard_compares_with_equals(task: Task) -> None:
     )
     runner = Galculator(display=b"48620")
     assert build_goal_check(spec, runner).check(task) is False
+
+
+# --- docs/SPEC-RUECKFRAGE.md, Abschnitt 3: Leeren ohne Erfassung, mehrere Fenster -------------
+
+
+def test_clearing_the_clipboard_runs_detached(task: Task) -> None:
+    """xclip hält beim Leeren die Pipes offen; deshalb ohne Erfassung über `run_detached`."""
+    runner = Galculator()
+    assert make_check(runner).check(task) is True
+    assert runner.detached == [CLEAR]
+
+
+def test_broken_first_window_falls_back_to_the_next_window(task: Task) -> None:
+    runner = Galculator(windows=b"111\n222\n", broken_windows=frozenset({"111"}))
+    assert make_check(runner).check(task) is True
+    assert focus("111") in runner.commands
+    assert focus("222") in runner.commands

@@ -16,12 +16,39 @@ class CommandError(Exception):
 class CommandRunner(Protocol):
     def run(self, argv: Sequence[str], *, timeout: float) -> bytes: ...
 
+    def run_detached(self, argv: Sequence[str], *, timeout: float) -> None: ...
+
 
 class SubprocessRunner:
     """Führt Befehle ohne Shell aus und liefert stdout.
 
     Die Meldungen nennen nur `argv[0]`, nie die weiteren Argumente (Text kann privat sein).
     """
+
+    def run_detached(self, argv: Sequence[str], *, timeout: float) -> None:
+        """Ohne Erfassung (stdout/stderr → DEVNULL), docs/SPEC-RUECKFRAGE.md, Abschnitt 3.
+
+        Nötig für Programme wie `xclip`, die im Hintergrund weiterlaufen und sonst die Pipes
+        von `run` offen halten.
+        """
+        name = argv[0] if argv else "(leer)"
+        try:
+            done = subprocess.run(  # noqa: S603  (kein Shell, argv als Liste)
+                list(argv),
+                shell=False,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as error:
+            raise CommandError(f"{name}: Zeitüberschreitung nach {timeout} s") from error
+        except OSError as error:
+            raise CommandError(
+                f"{name}: konnte nicht gestartet werden ({type(error).__name__})"
+            ) from error
+        if done.returncode != 0:
+            raise CommandError(f"{name}: Exit-Code {done.returncode}")
 
     def run(self, argv: Sequence[str], *, timeout: float) -> bytes:
         name = argv[0] if argv else "(leer)"

@@ -43,6 +43,7 @@ class RunEvent(StrEnum):
     SCREEN_MISMATCH = "screen_mismatch"
     CRASH = "crash"
     STOPPED = "stopped"
+    HUMAN_ANSWERED = "human_answered"
 
 
 TERMINAL_STATES: frozenset[RunState] = frozenset(
@@ -66,6 +67,7 @@ _TRANSITIONS: dict[tuple[RunState, RunEvent], RunState] = {
     (S.OBSERVE, E.STOPPED): S.ABGEBROCHEN,  # docs/SPEC-DEMO-UI.md, Abschnitt 2
     (S.DECIDE, E.DECIDED): S.POLICY,
     (S.DECIDE, E.REQUEST_INPUT): S.BRAUCHT_INPUT,
+    (S.DECIDE, E.HUMAN_ANSWERED): S.OBSERVE,
     (S.DECIDE, E.CLAIM_SUCCESS): S.GOAL_CHECK,
     (S.DECIDE, E.CLAIM_FAILURE): S.FEHLGESCHLAGEN,
     (S.DECIDE, E.BUDGET_EXHAUSTED): S.ABGEBROCHEN,

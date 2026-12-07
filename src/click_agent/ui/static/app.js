@@ -130,6 +130,7 @@ function resetRun(event) {
   $('log-empty').hidden = true;
   $('end-card').hidden = true;
   $('confirm-box').hidden = true;
+  $('input-box').hidden = true;
   $('step').textContent = '0';
   $('tokens').textContent = '0';
   $('cost').textContent = '$0.0000';
@@ -172,6 +173,7 @@ function showEnd(event) {
   note.hidden = !(event.state === 'erfolg' && !event.verified);
   note.textContent = 'Nicht automatisch geprüft: Das Ergebnis beruht auf der Meldung des Modells.';
   $('confirm-box').hidden = true;
+  $('input-box').hidden = true;
   $('tokens').textContent = String(event.input_tokens + event.output_tokens);
   $('cost').textContent = '$' + Number(event.cost_usd).toFixed(4);
   setBadge(event.state);
@@ -179,6 +181,7 @@ function showEnd(event) {
 }
 
 let confirmId = null;
+let inputId = null;
 
 function handle(event) {
   switch (event.type) {
@@ -203,6 +206,16 @@ function handle(event) {
       break;
     case 'confirm_done':
       if (event.request_id === confirmId) $('confirm-box').hidden = true;
+      break;
+    case 'input_request':
+      inputId = event.request_id;
+      $('input-question').textContent = event.question;
+      $('input-text').value = '';
+      $('input-box').hidden = false;
+      $('input-text').focus();
+      break;
+    case 'input_done':
+      if (event.request_id === inputId) $('input-box').hidden = true;
       break;
     case 'end':
       showEnd(event);
@@ -306,6 +319,11 @@ async function answer(approved) {
   await postJson('/api/confirm', { request_id: confirmId, approved });
 }
 
+$('input-form').addEventListener('submit', async (submitEvent) => {
+  submitEvent.preventDefault();
+  if (inputId === null) return;
+  await postJson('/api/answer', { request_id: inputId, text: $('input-text').value });
+});
 $('start-form').addEventListener('submit', onStart);
 $('stop').addEventListener('click', onStop);
 $('confirm-yes').addEventListener('click', () => answer(true));

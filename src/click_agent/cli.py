@@ -7,8 +7,9 @@ import subprocess
 import sys
 import time
 from collections.abc import Sequence
+from datetime import datetime
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import IO, Annotated, Literal
 
 from pydantic import (
     BaseModel,
@@ -32,7 +33,7 @@ from click_agent.deciders.claude_client import (
 from click_agent.deciders.image_scaler import PillowImageScaler
 from click_agent.domain.actions import ClickRef, FillRef, TypeText
 from click_agent.domain.task import ScreenSize, Task
-from click_agent.record.jsonl import JsonlRecorder
+from click_agent.record.jsonl import JsonlRecorder, events_path
 from click_agent.sandbox.browser import BrowserEnvironment, CdpPageDriver
 from click_agent.sandbox.commands import SubprocessRunner
 from click_agent.sandbox.goal import build_goal_check
@@ -181,6 +182,13 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
+def launch_logged(argv: Sequence[str], log: IO[bytes]) -> subprocess.Popen[bytes]:
+    """Startet das Programm; stdout und stderr gehen in die Logdatei statt ins Terminal."""
+    return subprocess.Popen(  # noqa: S603  (ohne Shell)
+        list(argv), stdout=log, stderr=subprocess.STDOUT
+    )
+
+
 def _stop(process: subprocess.Popen[bytes]) -> None:
     process.terminate()
     try:
@@ -243,18 +251,24 @@ def _run_task(  # pragma: no cover
         environment=make_environment(taskfile.toolset, cdp_url, taskfile.task.screen),
         human=ConsoleHumanGate(),
         goal_check=build_goal_check(taskfile.goal, SubprocessRunner()),
-        recorder=_LiveRecorder(JsonlRecorder(out / "events.jsonl")),
+        recorder=_LiveRecorder(JsonlRecorder(events_path(out, taskfile.task.id, datetime.now()))),
         clock=_MonotonicClock(),
     )
     try:
-        process = subprocess.Popen(list(taskfile.launch))  # noqa: S603  (ohne Shell)
+        app_log = (out / f"{taskfile.task.id}-app.log").open("wb")
     except OSError as error:
-        print(f"Fehler: Programmstart fehlgeschlagen ({type(error).__name__})", file=sys.stderr)
+        print(f"Fehler: Logdatei nicht beschreibbar ({type(error).__name__})", file=sys.stderr)
         return 2
-    try:
-        time.sleep(taskfile.startup_seconds)
-        result = run(taskfile.task, deps, RunConfig(budget=taskfile.budget))
-    finally:
-        _stop(process)
+    with app_log:
+        try:
+            process = launch_logged(taskfile.launch, app_log)
+        except OSError as error:
+            print(f"Fehler: Programmstart fehlgeschlagen ({type(error).__name__})", file=sys.stderr)
+            return 2
+        try:
+            time.sleep(taskfile.startup_seconds)
+            result = run(taskfile.task, deps, RunConfig(budget=taskfile.budget))
+        finally:
+            _stop(process)
     print(format_summary(result))
     return 0 if result.state is RunState.ERFOLG else 1

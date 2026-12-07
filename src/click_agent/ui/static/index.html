@@ -57,6 +57,15 @@
         </div>
       </section>
 
+      <section id="input-box" class="card confirm" hidden aria-live="assertive">
+        <h2>Der Agent fragt:</h2>
+        <p id="input-question"></p>
+        <form id="input-form" class="buttons">
+          <input id="input-text" type="text" maxlength="2000" required aria-label="Antwort">
+          <button id="input-send" type="submit" class="primary">Antworten</button>
+        </form>
+      </section>
+
       <section id="end-card" class="card end" hidden aria-live="polite">
         <h2 id="end-title"></h2>
         <p id="end-cause" class="mono"></p>

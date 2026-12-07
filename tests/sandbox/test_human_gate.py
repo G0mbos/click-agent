@@ -49,6 +49,23 @@ def test_console_gate_satisfies_protocol() -> None:
     assert gate is not None
 
 
+# --- ask (docs/SPEC-RUECKFRAGE.md, Abschnitt 1) --------------------------------------------------
+
+
+def test_ask_shows_question_and_returns_the_line() -> None:
+    console = Console("Konto 42")
+    gate = ConsoleHumanGate(read_line=console.read_line, write=console.write)
+    assert gate.ask("Welches Konto?") == "Konto 42"
+    assert "Welches Konto?" in "\n".join(console.shown)
+
+
+@pytest.mark.parametrize("error", [EOFError(), KeyboardInterrupt()], ids=["eof", "abbruch"])
+def test_ask_on_eof_or_interrupt_returns_none(error: BaseException) -> None:
+    console = Console(error)
+    gate = ConsoleHumanGate(read_line=console.read_line, write=console.write)
+    assert gate.ask("Welches Konto?") is None
+
+
 @pytest.mark.parametrize("answer", ["ja", "JA", "jA", "\t Ja \r\n"])
 def test_ja_in_any_case_with_surrounding_whitespace_confirms(answer: str) -> None:
     assert ask(answer)[0] is True

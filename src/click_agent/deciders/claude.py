@@ -687,6 +687,18 @@ class ClaudeDecider:
             return [_text_block(ctx.task.goal), *extra]
         if not self._open:
             return [_text_block(_NO_ACTION_HINT), *extra]
+        last = ctx.history[-1]
+        if last.outcome == StepOutcome.HUMAN_ANSWER:
+            answer = [_text_block(f"Antwort des Menschen: {last.detail}")]
+            results = _tool_results(
+                self._open,
+                answer,
+                first_is_error=False,
+                not_executed=_BROWSER_NOT_EXECUTED if browser else _NOT_EXECUTED,
+            )
+            if not browser:
+                results.append(image())  # das neue Bild folgt hinter allen tool_result
+            return results
         if browser:
             content, is_error = _browser_step_result(ctx.history[-1])
             return _tool_results(

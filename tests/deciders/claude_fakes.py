@@ -351,6 +351,9 @@ class ApprovingGate:
     def confirm(self, action: ExecutableAction, reason: str) -> bool:
         return True
 
+    def ask(self, question: str) -> str | None:
+        return None  # keine Antwort: Lauf endet in BRAUCHT_INPUT (SPEC-RUECKFRAGE, 1)
+
 
 class FixedGoalCheck:
     def __init__(self, result: bool = True) -> None:

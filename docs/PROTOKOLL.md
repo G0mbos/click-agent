@@ -15,6 +15,24 @@
 
 ---
 
+## 2026-12-07 – Erste echte Läufe mit Baustein 11; Rückfrage über die Web-UI (Baustein 12)
+**Problem:**
+- Der Web-Lauf (Haiku, toolset browser) war erfolgreich: Das Formular wurde über Refs ausgefüllt, Bestellen bestätigt, die Danke-Seite erkannt. Im Terminal standen aber viele harmlose D-Bus-Meldungen von Chromium, und die Rückfrage ging darin unter.
+- Im Modus `ui` hat der Rechner-Lauf richtig gerechnet (Anzeige 4862). Die Zwischenablage-Prüfung meldete trotzdem „nicht erreicht“, Claude fragte deshalb per `ask_human` nach. Das Verhalten bei Unsicherheit stimmte also.
+- `out/events.jsonl` wächst über alle Läufe hinweg.
+
+**Wunsch des Nutzers:** Rückfragen des Agenten in der Web-UI beantworten, nicht im Terminal. Einfach halten, schnell umsetzen, wenige Tests.
+
+**Gewählt:**
+- `HumanGate.ask`: Mit einer Antwort läuft der Lauf weiter, ohne Antwort endet er wie bisher in `BRAUCHT_INPUT`. Die Antwort geht als `tool_result` an Claude.
+- Die Logs der Programme kommen in `out/<aufgabe>-app.log`, die Konsole gibt sofort aus (flush).
+- Pro Lauf gibt es eine eigene Ereignisdatei.
+- Spezifikation: `docs/SPEC-RUECKFRAGE.md`.
+
+**Verworfen:** eine neue Sitzung starten, in der die Antwort im Ziel steht. Grund: Der Bildschirmzustand ginge verloren.
+
+**Prüffehler Rechner (geklärt):** Die Vermutung x11vnc war falsch. Belegt im Container: `xclip -i` läuft im Hintergrund weiter und hält die Pipes von `subprocess.run(capture_output=True)` offen. Nach 5 s gibt es eine Zeitüberschreitung, die Prüfung liefert fail closed `False`, und zwar in jedem Modus. **Gewählt:** `CommandRunner.run_detached` mit stdout und stderr auf `DEVNULL` zum Leeren der Zwischenablage. Dazu werden alle gefundenen Fenster-IDs der Reihe nach probiert, weil kurz ein zweites galculator-Fenster sichtbar sein kann (Spezifikation Abschnitt 3).
+
 ## 2026-12-07 – Zuschnitt von `browser_toolset` (Baustein 11)
 **Problem:** Vor der Spezifikation waren vier Punkte offen: Woher kommt der Baum, welche Befehle gibt es, wie wird „Bestellen“ geschützt, wie wird umgeschaltet.
 **Entscheidungen des Nutzers:**

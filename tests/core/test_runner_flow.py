@@ -498,6 +498,10 @@ def _stopped_after_execute(h: Harness) -> Harness:
 SCENARIOS: dict[str, Scenario] = {
     "click-finish": lambda: _simple(harness([decision(click(1, 1)), decision(finish_success())])),
     "request-input": lambda: _simple(harness([decision(request_input())])),
+    # docs/SPEC-RUECKFRAGE.md, Abschnitt 1
+    "human-answer": lambda: _simple(
+        harness([decision(request_input()), decision(finish_success())], ask_answers=["Konto 42"])
+    ),
     "claim-failure": lambda: _simple(harness([decision(finish_failure())])),
     "deny-then-budget": lambda: (
         harness([decision(OUTSIDE)]),
@@ -558,6 +562,7 @@ ROW_SCENARIO: dict[tuple[RunState, RunEvent], str] = {
     (S.OBSERVE, E.SCREEN_MISMATCH): "screen-mismatch-start",
     (S.DECIDE, E.DECIDED): "click-finish",
     (S.DECIDE, E.REQUEST_INPUT): "request-input",
+    (S.DECIDE, E.HUMAN_ANSWERED): "human-answer",
     (S.DECIDE, E.CLAIM_SUCCESS): "click-finish",
     (S.DECIDE, E.CLAIM_FAILURE): "claim-failure",
     (S.DECIDE, E.BUDGET_EXHAUSTED): "cost-after-decision",

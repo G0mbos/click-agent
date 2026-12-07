@@ -72,14 +72,24 @@ class ClipboardGoalCheck:
             return None
 
     def _check(self) -> bool:
-        self._run("xclip", "-selection", "clipboard", "-i", "/dev/null")
+        # xclip bleibt im Hintergrund und würde die Pipes von `run` offen halten (Spez. 3).
+        self._runner.run_detached(
+            ("xclip", "-selection", "clipboard", "-i", "/dev/null"), timeout=self._timeout
+        )
         found = self._run("xdotool", "search", "--onlyvisible", "--class", self._window_class)
         lines = found.decode("utf-8", errors="replace").split()
         if not lines:
             return False
-        text = self._copy_and_read(lines[0])
-        if text == "":
-            text = self._copy_and_read(lines[0])  # der erste Tastendruck kann verloren gehen
+        # Kurz nach dem Start kann ein zweites Fenster sichtbar sein: alle IDs probieren.
+        return any(self._window_matches(window_id) for window_id in lines)
+
+    def _window_matches(self, window_id: str) -> bool:
+        try:
+            text = self._copy_and_read(window_id)
+            if text == "":
+                text = self._copy_and_read(window_id)  # der erste Tastendruck kann verloren gehen
+        except CommandError:
+            return False
         return text == self._expected
 
 

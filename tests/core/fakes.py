@@ -241,12 +241,28 @@ class FakeHumanGate:
         default: bool = True,
         clock: FakeClock | None = None,
         seconds_per_call: float = 0.0,
+        ask_answers: Sequence[str | Exception | None] = (),
+        seconds_per_ask: float = 0.0,
     ) -> None:
         self.answers = list(answers)
         self.default = default
         self.clock = clock
         self.seconds_per_call = seconds_per_call
         self.calls: list[ConfirmCall] = []
+        # docs/SPEC-RUECKFRAGE.md, Abschnitt 1: ohne Skript keine Antwort (`None`).
+        self.ask_answers = list(ask_answers)
+        self.seconds_per_ask = seconds_per_ask
+        self.questions: list[str] = []
+
+    def ask(self, question: str) -> str | None:
+        index = len(self.questions)
+        self.questions.append(question)
+        if self.clock is not None:
+            self.clock.advance(self.seconds_per_ask)
+        answer = self.ask_answers[index] if index < len(self.ask_answers) else None
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
     def confirm(self, action: ExecutableAction, reason: str) -> bool:
         index = len(self.calls)
@@ -395,6 +411,8 @@ def harness(
     seconds_per_confirm: float = 0.0,
     goal_answers: Sequence[bool | Exception] = (),
     goal_default: bool = True,
+    ask_answers: Sequence[str | Exception | None] = (),
+    seconds_per_ask: float = 0.0,
 ) -> Harness:
     clock = FakeClock()
     return Harness(
@@ -415,6 +433,8 @@ def harness(
             default=confirm_default,
             clock=clock,
             seconds_per_call=seconds_per_confirm,
+            ask_answers=ask_answers,
+            seconds_per_ask=seconds_per_ask,
         ),
         goal_check=FakeGoalCheck(goal_answers, default=goal_default),
         recorder=InMemoryRecorder(),
