@@ -18,6 +18,13 @@
 
 ---
 
+## 2026-12-08 – Branch-Schutz für `main`
+**Problem:** Ein Merge mit roten Checks oder ein direkter Push nach `main` war auf GitHub technisch möglich; gesperrt war das nur lokal durch `guard.py` und pre-commit.
+**Ansätze:** (1) Branch-Schutz, Admins einbezogen. (2) Branch-Schutz mit Umgehung für Admins. (3) Zusätzlich „strict“ (Branch muss auf dem Stand von `main` sein).
+**Gewählt:** (1) ohne „strict“. Merge nur per PR (0 Freigaben, da eigene PRs nicht freigegeben werden können), Pflicht-Checks „Checks (ruff, mypy, pytest)“ und „Secret Scanning (gitleaks)“, kein Force-Push, kein Löschen von `main`; gemergte Branches löscht GitHub automatisch. Das Security Gate ist kein Pflicht-Check, weil es nur mit Label läuft (Kosten).
+**Verworfen:** (2), weil der Schutz sonst für den einzigen Bearbeiter nicht greift. (3), weil meist nur ein Branch gleichzeitig offen ist und „strict“ zusätzliche CI-Läufe kostet.
+**Ergebnis:** Per GitHub-API gesetzt und nachgelesen.
+
 ## 2026-12-08 – Freigabe vor jeder Doku-Änderung
 **Problem:** Was in die versionierte Doku kommt, war vor dem Schreiben nicht sichtbar; Abweichungen fielen erst im Diff auf.
 **Ansätze:** (1) Vorschau des Textes im Chat. (2) Bestätigungsdialog per Hook. (3) Beides.
