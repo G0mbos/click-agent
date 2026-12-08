@@ -49,7 +49,7 @@ ENTRY_A = (
     f"## 2026-12-08 {DASH} GPU-Server verfügbar\n"
     "**Problem:** Meilenstein 3 braucht einen GPU-Server.\n"
     "**Ansätze:** Eigener Server oder Cloud.\n"
-    "**Gewählt:** Server von BDS421, weil er bereitsteht.\n"
+    "**Gewählt:** Server des Projektpartners, weil er bereitsteht.\n"
     "**Verworfen:** Cloud, wegen Kosten.\n"
     "**Ergebnis:** 20 GB VRAM.\n"
     "\n"
@@ -57,7 +57,8 @@ ENTRY_A = (
 
 ENTRY_B = (
     f"## 2026-12-07 {DASH} Repo öffentlich\n"
-    "**Problem:** BDS421 braucht Lesezugriff. Warum? Bei GitHub Free gibt es keine Rolle Read.\n"
+    "**Problem:** Ein externer Prüfer braucht Lesezugriff. Warum? "
+    "Bei GitHub Free gibt es keine Rolle Read.\n"
     "**Gewählt:** Repo öffentlich, weil es nichts **Vertrauliches** enthält.\n"
     "- **mutmut:** Listenpunkt mit Fettdruck ist kein Feld.\n"
     "  **Eingerückt:** ist auch kein Feld.\n"

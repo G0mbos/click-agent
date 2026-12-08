@@ -81,7 +81,7 @@ class EditorSimulator:
 def make_task() -> Task:
     return Task(
         id="editor",
-        goal="Schreibe Hallo BDS421 und speichere.",
+        goal="Schreibe Hallo Welt und speichere.",
         screen=ScreenSize(width=64, height=40),
         allowed_kinds=frozenset(
             {ActionKind.CLICK, ActionKind.TYPE_TEXT, ActionKind.KEY, ActionKind.WAIT}
@@ -96,7 +96,7 @@ def test_run_with_x11_environment_and_file_goal_reaches_erfolg(tmp_path: Path) -
     decider = ScriptDecider(
         [
             Click(point=Point(x=20, y=15)),
-            TypeText(text="Hallo BDS421"),
+            TypeText(text="Hallo Welt"),
             Wait(seconds=0.5),
             Key(keys=("s", "ctrl")),
             Finish(claimed="success", reason="gespeichert"),
@@ -106,7 +106,7 @@ def test_run_with_x11_environment_and_file_goal_reaches_erfolg(tmp_path: Path) -
         decider=decider,
         environment=X11Environment(runner, make_task().screen, sleep=sleep, command_timeout=4.0),
         human=NoHuman(),
-        goal_check=FileGoalCheck(target, ("Hallo BDS421",)),
+        goal_check=FileGoalCheck(target, ("Hallo Welt",)),
         recorder=InMemoryRecorder(),
         clock=StepClock(),
     )
@@ -117,14 +117,14 @@ def test_run_with_x11_environment_and_file_goal_reaches_erfolg(tmp_path: Path) -
     assert result.cause == EndCause.GOAL_MET
     assert runner.commands == [
         ("xdotool", "mousemove", "20", "15", "click", "--repeat", "1", "1"),
-        ("xdotool", "type", "--delay", "20", "--", "Hallo BDS421"),
+        ("xdotool", "type", "--delay", "20", "--", "Hallo Welt"),
         ("xdotool", "key", "--", "ctrl+s"),
     ]
     # Wait schläft genau einmal 0.5 s; die übrigen Sleeps sind das Warten nach Aktionen
     # (SPEC-ROBUSTHEIT.md, Abschnitt 2: Defaults 0.3 und 0.25).
     assert sleep.calls.count(0.5) == 1
     assert all(call.timeout == 4.0 for call in runner.calls)
-    assert target.read_text(encoding="utf-8") == "Hallo BDS421"
+    assert target.read_text(encoding="utf-8") == "Hallo Welt"
 
 
 def test_screens_change_after_each_action_so_no_loop_is_detected(tmp_path: Path) -> None:
@@ -133,8 +133,8 @@ def test_screens_change_after_each_action_so_no_loop_is_detected(tmp_path: Path)
     decider = ScriptDecider(
         [
             TypeText(text="Hallo "),
-            TypeText(text="BDS"),
-            TypeText(text="421"),
+            TypeText(text="We"),
+            TypeText(text="lt"),
             Key(keys=("ctrl", "s")),
             Finish(claimed="success", reason="gespeichert"),
         ]
@@ -143,7 +143,7 @@ def test_screens_change_after_each_action_so_no_loop_is_detected(tmp_path: Path)
         decider=decider,
         environment=X11Environment(runner, make_task().screen, sleep=RecordingSleep()),
         human=NoHuman(),
-        goal_check=FileGoalCheck(target, ("Hallo BDS421",)),
+        goal_check=FileGoalCheck(target, ("Hallo Welt",)),
         recorder=InMemoryRecorder(),
         clock=StepClock(),
     )
@@ -163,7 +163,7 @@ def test_goal_file_missing_does_not_reach_erfolg(tmp_path: Path) -> None:
         decider=decider,
         environment=X11Environment(runner, make_task().screen, sleep=RecordingSleep()),
         human=NoHuman(),
-        goal_check=FileGoalCheck(target, ("Hallo BDS421",)),
+        goal_check=FileGoalCheck(target, ("Hallo Welt",)),
         recorder=InMemoryRecorder(),
         clock=StepClock(),
     )

@@ -26,7 +26,7 @@ from click_agent.ui.session import RunnerHooks, RunSession, Subscription
 
 WAIT = 5.0  # Sekunden, längste Wartezeit eines Tests auf ein Ereignis
 
-EDITOR_GOAL = "Schreibe den Text Hallo BDS421 und speichere die Datei als /out/notiz.txt."
+EDITOR_GOAL = "Schreibe den Text Hallo Welt und speichere die Datei als /out/notiz.txt."
 WEB_GOAL = "Fülle das Bestellformular aus und sende es ab."
 RECHNER_GOAL = "Berechne im Taschenrechner 127 * 48 - 1234."
 
@@ -72,7 +72,7 @@ def template_data(
         },
         "goal": goal_spec
         if goal_spec is not None
-        else {"path": goal_path, "contains": ["Hallo BDS421"]},
+        else {"path": goal_path, "contains": ["Hallo Welt"]},
         "launch": ["mousepad", "--disable-server"],
         "startup_seconds": 7,
         "budget": {"max_steps": max_steps, "max_cost_usd": "0.30", "max_seconds": max_seconds},
