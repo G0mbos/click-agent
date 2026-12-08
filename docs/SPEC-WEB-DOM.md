@@ -2,7 +2,7 @@
 Version 1.2 · Stand 2026-12-07 (Container-Befunde: `--no-sandbox` nötig, Paket `libatomic1`, Region neu vermessen)
 
 **Grundlagen:**
-- Entscheidungen des Nutzers vom 2026-12-07 (`docs/PROTOKOLL.md`):
+- Entscheidungen vom 2026-12-07 (`docs/PROTOKOLL.md`):
   - kein Chat
   - das Web-Ziel wird über den DOM geprüft, und zwar auf der Danke-Seite mit allen Werten
   - der DOM-Check **ersetzt** die Prüfung über die Datei `/out/bestellung.txt`

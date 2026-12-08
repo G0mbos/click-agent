@@ -1,14 +1,14 @@
-# CLAUDE.md – Click Agent für BDS421
+# CLAUDE.md – Click Agent
 
 > Einstieg für jede Sitzung: Inhaltsverzeichnis, harte Regeln, Befehle. Details stehen in `docs/`.
 > Diese Datei bleibt unter 200 Zeilen (erzwungen durch `scripts/check_doc_refs.py`). Neues Wissen kommt in die passende Datei in `docs/`, hier nur ein Verweis.
 
-**Stand:** 2026-12-07 · **Status:** Meilenstein 1: Bausteine 1–12 fertig und in `main`, Repo öffentlich · **Deadline:** keine · **Branch:** `docs/nach-uebergabe`
+**Stand:** 2026-12-08 · **Status:** Meilenstein 1: Bausteine 1–12 fertig und in `main`, Repo öffentlich · **Deadline:** keine · **Branch:** `feat/doku-agent`
 
 ## Worum es geht
-Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) über Screenshots bedient, innerhalb eines eigenen **Agent Harness** (Schleife beobachten → entscheiden → ausführen → prüfen). Lokal mit GUI-Owl-1.5-8B (vLLM), Referenz und Fallback Claude Sonnet 5.5. Proof of Concept an 1–2 Programmen, gemessen mit 6 Messwerten (lokal, Sonnet, hybrid). Gleichzeitig Code-Probe für BDS421: professioneller Code, effizienter KI-Einsatz, der Nutzer muss jede Entscheidung erklären können.
+Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) über Screenshots bedient, innerhalb eines eigenen **Agent Harness** (Schleife beobachten → entscheiden → ausführen → prüfen). Lokal mit GUI-Owl-1.5-8B (vLLM), Referenz und Fallback Claude Sonnet 5.5. Proof of Concept an 1–2 Programmen, gemessen mit 6 Messwerten (lokal, Sonnet, hybrid).
 
-**Der Agent ist vorhersagbar und begrenzt** (Vorgabe des Nutzers): nur die gestellte Aufgabe, harte Budgets, garantierter Endzustand, bei Unsicherheit Eskalation bis zur Rückfrage beim Menschen.
+**Der Agent ist vorhersagbar und begrenzt:** nur die gestellte Aufgabe, harte Budgets, garantierter Endzustand, bei Unsicherheit Eskalation bis zur Rückfrage beim Menschen.
 
 ## Wo steht was
 | Thema | Datei |
@@ -16,7 +16,7 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Ziel, Scope, Messwerte, USPs, Architektur, Technik, Sicherheit, Risiken, Meilensteine, Entscheidungen, offene Fragen, Kosten | [docs/PROJEKT.md](docs/PROJEKT.md) |
 | **Protokoll** aller Probleme, Ansätze und Entscheidungen (neueste oben) | [docs/PROTOKOLL.md](docs/PROTOKOLL.md) |
 | Erzwungene Regeln (Hooks, Prüfskripte) mit Spezifikation; Pflege-Checkliste pro Meilenstein | [docs/HARNESS-REGELN.md](docs/HARNESS-REGELN.md), [docs/HARNESS-PFLEGE.md](docs/HARNESS-PFLEGE.md) |
-| Arbeitsweise mit Diagramm (zum Erklären für BDS421) | [docs/ARBEITSWEISE.html](docs/ARBEITSWEISE.html) |
+| Arbeitsweise mit Diagramm | [docs/ARBEITSWEISE.html](docs/ARBEITSWEISE.html) |
 | Spezifikation Laufkern (M1, Baustein 1) | [docs/SPEC-LAUFKERN.md](docs/SPEC-LAUFKERN.md) |
 | Spezifikation Koordinaten (M1, Baustein 2) | [docs/SPEC-GEOMETRIE.md](docs/SPEC-GEOMETRIE.md) |
 | Fakten für den Claude-Adapter (Request, Member-Tools, Kosten, Fehler, Tests) | [docs/RECHERCHE-CLAUDE-ADAPTER.md](docs/RECHERCHE-CLAUDE-ADAPTER.md) |
@@ -40,9 +40,8 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 
 ## Als Nächstes
 1. Entscheiden: Branch-Schutz für `main` (kein direkter Push oder Force-Push, Merge nur mit grünen Checks), möglich seit das Repo öffentlich ist.
-2. Doku-Agent tunen: Persönliches, Lern-Fragen und Sitzungsnotizen automatisch aus der versionierten Doku heraushalten (Entscheidung des Nutzers 2026-12-07, statt pre-commit-Sperrliste).
-3. Später: Live-Test Subagents (Kompaktier-Hooks, 200k-Grenze, `maxTurns`), siehe `docs/RECHERCHE-KONTEXT.md`; danach `SubagentStop`-Hook zur Berichtsprüfung (Test-first).
-4. Meilenstein 2 und 3 laut `docs/PROJEKT.md` (Eskalation zu GUI-Owl und Sonnet in M3).
+2. Später: Live-Test Subagents (Kompaktier-Hooks, 200k-Grenze, `maxTurns`), siehe `docs/RECHERCHE-KONTEXT.md`; danach `SubagentStop`-Hook zur Berichtsprüfung (Test-first).
+3. Meilenstein 2 und 3 laut `docs/PROJEKT.md` (Eskalation zu GUI-Owl und Sonnet in M3).
 
 ## Harte Regeln
 **Sicherheit**
@@ -52,7 +51,7 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 
 **Git und Kosten**
 - Nie auf `main` committen oder pushen, kein Force-Push, kein `--no-verify` (erzwungen: `guard.py`, pre-commit).
-- Das bezahlte Claude-Review (Security Gate) läuft nur mit dem PR-Label `security-review` (Entscheidung des Nutzers 2026-12-07, Kosten). Pushes trotzdem bündeln, Label nur bei Bedarf setzen.
+- Das bezahlte Claude-Review (Security Gate) läuft nur mit dem PR-Label `security-review` (Grund: Kosten). Pushes trotzdem bündeln, Label nur bei Bedarf setzen.
 - API-Kosten: zuerst ohne Modell testen (Fakes), für Fehlersuche Haiku 5.5, für Messungen Sonnet 5.5; Kosten größerer Messreihen vorher mit dem Nutzer abstimmen.
 
 **Arbeitsweise (Rollen erzwungen durch `guard.py`)**
@@ -69,11 +68,12 @@ Der Hauptagent plant, koordiniert und erklärt. Die Arbeit machen Subagents (Def
 | Tests aus der Spezifikation schreiben, **bevor** Code entsteht | `test-writer` | – |
 | Code schreiben oder ändern, Bugs beheben (Tests grün machen, nie ändern) | `developer` | `test-driven-development`, `systematic-debugging` |
 | Vor jeder Fertig-Meldung, vor Commit, Push oder PR | `verifier` | `verification-before-completion`, `finishing-a-development-branch` |
+| Versionierte Doku (docs/, CLAUDE.md, README.md) und Protokoll schreiben | `doku` | – |
 
-- **Modelle:** Opus für Planung (Hauptagent, `Plan`, `researcher`) und `test-writer`, Sonnet für `developer` und `verifier`.
+- **Modelle:** Opus für Planung (Hauptagent, `Plan`, `researcher`) und `test-writer`, Sonnet für `developer`, `verifier` und `doku`.
 - **Test-first:** (1) Hauptagent legt Spezifikation und Schnittstelle fest. (2) `test-writer` schreibt die Tests und zeigt, dass sie aus dem richtigen Grund rot sind. (3) Tests als eigener Commit (über den `verifier`). (4) `developer` macht sie grün, ohne sie zu ändern. (5) `verifier` prüft: Tests grün, Testdateien unverändert, Coverage bzw. Mutation Testing, dann Commit.
 - **Wissenslücken** (aktueller Stand, Versionen, Tools, Vergleiche) gehen an den `researcher`, nicht an eine Schätzung aus dem Trainingswissen.
-- **Ausnahme:** Triviales (Tippfehler, einzelne Doku-Zeilen, Ein-Zeilen-Fixes) erledigt der Hauptagent direkt. **Keine Ausnahme** bei der Verifikation: Commit, Push und PR laufen immer über den `verifier`.
+- **Ausnahme:** Triviales (Tippfehler, Ein-Zeilen-Fixes im Code) erledigt der Hauptagent direkt; Doku-Änderungen gehen immer über `doku` (erzwungen: D3). **Keine Ausnahme** bei der Verifikation: Commit, Push und PR laufen immer über den `verifier`.
 - Subagents bekommen einen vollständigen, eigenständigen Auftrag (Ziel, Dateien, Regeln, Ergebnis). Ihre Berichte werden kurz geprüft (z. B. Diff), nicht blind übernommen.
 
 ## Befehle
@@ -97,16 +97,16 @@ tests/                    ← Tests (nur der test-writer ändert sie)
 scripts/                  ← Prüfskripte (Tests unverändert, Doku-Verweise)
 .claude/hooks/guard.py    ← Claude-Code-Hook: erzwingt Git-, Test- und Rollenregeln
 .claude/rules/            ← Regeln, die nur bei passenden Dateien laden
-.claude/agents/           ← researcher, test-writer, developer, verifier, security-reviewer
+.claude/agents/           ← researcher, test-writer, developer, verifier, doku, security-reviewer
 .github/workflows/        ← pr-security-gate.yml (Checks + gitleaks + Claude-Gate nur mit Label `security-review`), secret-scan.yml
 docs/                     ← Projekt, Protokoll, Regeln, Strategie, Recherchen
 ```
 
 ## Kommunikation und Pflege
 - Mit dem Nutzer **Deutsch**. Eingabe per Spracherkennung (Wispr Flow): Transkriptionsfehler aus dem Kontext deuten, z. B. „Cloud“ = Claude.
-- **Fragen vor Annahmen (Vorgabe des Nutzers, 2026-12-04):** Ist nicht eindeutig, was genau gemacht werden soll (Ziel, Umfang, Variante, Werte), zuerst den Nutzer fragen, statt selbst zu entscheiden und loszulegen. Lieber eine Frage zu viel. Fragen gebündelt stellen, jeweils mit Empfehlung. Erst arbeiten, wenn der Auftrag klar ist.
+- **Fragen vor Annahmen:** Ist nicht eindeutig, was genau gemacht werden soll (Ziel, Umfang, Variante, Werte), zuerst den Nutzer fragen, statt selbst zu entscheiden und loszulegen. Lieber eine Frage zu viel. Fragen gebündelt stellen, jeweils mit Empfehlung. Erst arbeiten, wenn der Auftrag klar ist.
 - **Lernmodus:** Bei nicht-trivialen Änderungen kurz erklären, was und warum (Alternativen in einem Satz); neue Begriffe beim ersten Auftreten erklären; im Zweifel die verständlichere Lösung.
-- **Protokoll-Pflicht:** Jedes besprochene Problem, die Ansätze und die Wahl des Nutzers (mit Grund) sofort in [docs/PROTOKOLL.md](docs/PROTOKOLL.md). Nicht eintragen, wenn der Nutzer „tracke das nicht“ sagt.
-- **Versionierte Doku = Arbeitsweise und Entscheidungswege (Vorgabe des Nutzers, 2026-12-07):** keine Lern-Fragen oder Q&A, keine Sitzungsnotizen, nichts Persönliches. Erklärungen für den Nutzer gehören in den Chat.
+- **Protokoll-Pflicht:** Probleme, Ansätze und Entscheidungen mit sachlichem Grund gehen sofort über den Subagent `doku` in [docs/PROTOKOLL.md](docs/PROTOKOLL.md) (Format erzwungen: `scripts/check_doku.py`, R2). Nicht eintragen, wenn der Nutzer „tracke das nicht“ sagt.
+- **Versionierte Doku = Arbeitsweise und Entscheidungswege:** keine Lern-Fragen oder Q&A, keine Sitzungsnotizen, nichts Persönliches, keine Herkunftsangaben; geschrieben nur vom Agenten `doku`. Erklärungen für den Nutzer gehören in den Chat.
 - Neue Infos in die passende Datei in `docs/`, Datum aktualisieren, bei Widersprüchen nachfragen, relative Zeitangaben als Datum.
 - In der README festhalten, wie KI eingesetzt wurde.

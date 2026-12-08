@@ -1,5 +1,5 @@
 # Spezifikation: Sandbox, Startbefehl und Demo-Video (M1, Baustein 6)
-Version 1.3 · Stand 2026-12-07 (Chromium statt Firefox, Web-Ziel über den DOM statt Datei, siehe `docs/SPEC-WEB-DOM.md`, Baustein 10; vorher 1.2: Mousepad durch galculator ersetzt, siehe `docs/SPEC-RECHNER.md`, Baustein 9; vorher 1.1 ohne `--sync`, siehe Abschnitt 4) · Planänderung des Nutzers vom 2026-12-06: Ziel ist ein erstes Demo-Video, schlank, aber Test-first, ohne Mutation Testing (siehe `docs/PROTOKOLL.md`).
+Version 1.3 · Stand 2026-12-07 (Chromium statt Firefox, Web-Ziel über den DOM statt Datei, siehe `docs/SPEC-WEB-DOM.md`, Baustein 10; vorher 1.2: Mousepad durch galculator ersetzt, siehe `docs/SPEC-RECHNER.md`, Baustein 9; vorher 1.1 ohne `--sync`, siehe Abschnitt 4) · Planänderung vom 2026-12-06: Ziel ist ein erstes Demo-Video, schlank, aber Test-first, ohne Mutation Testing (siehe `docs/PROTOKOLL.md`).
 
 ## 1. Ziel
 Ein Video zeigt, wie der Click Agent mit **Haiku 5.5** zwei Programme in einer Docker-Sandbox bedient:

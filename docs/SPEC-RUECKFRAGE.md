@@ -1,6 +1,6 @@
 # Spezifikation: Rückfrage beantworten, Logs, Lauf-Dateien (M1, Baustein 12)
 
-**Stand:** 2026-12-07 · **Ziel (Entscheidung des Nutzers):** Rückfragen des Agenten werden in der Web-UI beantwortet. Die Umsetzung bleibt einfach, die Tests bewusst schlank.
+**Stand:** 2026-12-07 · **Ziel:** Rückfragen des Agenten werden in der Web-UI beantwortet. Die Umsetzung bleibt einfach, die Tests bewusst schlank.
 
 ## 1. Antwort auf `ask_human` (Web und Konsole)
 Bisher endet ein Lauf bei `RequestInput` sofort in `BRAUCHT_INPUT`. Neu fragt der Runner den Menschen und läuft mit der Antwort weiter.

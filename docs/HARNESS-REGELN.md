@@ -1,6 +1,6 @@
 # Harness-Regeln: was technisch erzwungen wird
 
-> Stand: 2026-12-03 · Vorgabe des Nutzers: **erzwingen statt beschreiben**.
+> Stand: 2026-12-08 · Grundsatz: **erzwingen statt beschreiben**.
 > Jede Regel hat eine ID, einen Anlass und einen Mechanismus. Blockaden landen in `.claude/hook-log.jsonl` (nicht im Repo) und sind der Beleg, ob eine Regel greift (siehe [HARNESS-PFLEGE.md](HARNESS-PFLEGE.md)).
 > Grundlage: Claude-Code-Doku zu Hooks, Subagents und Memory (abgerufen 2026-12-03), Recherche im Protokoll.
 
@@ -8,20 +8,20 @@
 
 | ID | Regel | Mechanismus | Anlass |
 |---|---|---|---|
-| G1 | Kein Commit bzw. Push, während `main` ausgecheckt ist; kein Push nach `main` | Claude-Hook `guard.py` + pre-commit `no-commit-to-branch` | Vorgabe Nutzer; GitHub Free hat keinen Branch-Schutz |
-| G2 | Hooks nicht umgehen (`--no-verify`, `commit -n`, `SKIP=`, `core.hooksPath`) | Claude-Hook `guard.py` | Vorgabe Nutzer (verifier-Regel) |
-| G3 | Kein Force-Push, kein `reset --hard`, kein `clean -f` | Claude-Hook `guard.py` | Vorgabe Nutzer; Datenverlust |
+| G1 | Kein Commit bzw. Push, während `main` ausgecheckt ist; kein Push nach `main` | Claude-Hook `guard.py` + pre-commit `no-commit-to-branch` | GitHub Free hat keinen Branch-Schutz |
+| G2 | Hooks nicht umgehen (`--no-verify`, `commit -n`, `SKIP=`, `core.hooksPath`) | Claude-Hook `guard.py` | Regel in der Definition des `verifier` |
+| G3 | Kein Force-Push, kein `reset --hard`, kein `clean -f` | Claude-Hook `guard.py` | Datenverlust |
 | G4 | Unprüfbare Shell-Befehle (zu tief verschachtelt, kodiert) | Claude-Hook `guard.py` | Befund des `verifier`, 2026-12-03 |
-| T1 | Der `developer` ändert keine Dateien in `tests/` | Claude-Hook `guard.py` (Edit/Write) + `scripts/check_tests_unchanged.py` beim `verifier` | Test-first-Vorgabe vom 2026-12-03 |
-| D1 | Der Hauptagent schreibt keinen Code (`src/`, `tests/`, `scripts/`, `.claude/hooks/`) | Claude-Hook `guard.py` | Delegations-Vorgabe vom 2026-12-03 |
+| T1 | Der `developer` ändert keine Dateien in `tests/` | Claude-Hook `guard.py` (Edit/Write) + `scripts/check_tests_unchanged.py` beim `verifier` | Test-first-Ablauf (siehe [TEST-STRATEGIE.md](TEST-STRATEGIE.md)) |
+| D1 | Der Hauptagent schreibt keinen Code (`src/`, `tests/`, `scripts/`, `.claude/hooks/`) | Claude-Hook `guard.py` | Delegation an Subagents (Rollenteilung) |
 | D2 | Code nur durch die zuständigen Subagents | Claude-Hook `guard.py` | wie D1 |
 | C1 | Änderungen an Guard- und CI-Konfiguration nur mit Bestätigung des Nutzers | Claude-Hook `guard.py` (`ask`) | Schutz vor dem Aushebeln der eigenen Regeln |
-| Q1 | Keine Typfehler, Lint sauber, Tests grün | pre-commit (ruff, mypy beim Commit; pytest beim Push) + CI-Job „Checks“ | Vorgabe vom 2026-12-03 |
+| Q1 | Keine Typfehler, Lint sauber, Tests grün | pre-commit (ruff, mypy beim Commit; pytest beim Push) + CI-Job „Checks“ | Keine Typfehler (siehe [TEST-STRATEGIE.md](TEST-STRATEGIE.md)) |
 | Q2 | Keine Secrets | gitleaks in pre-commit und CI | Security-Guide |
 | M1 | `mutmut print-time-estimates` nicht ausführen (leert in mutmut 3.10.0 die Zuordnung Test → Funktion in `mutants/mutmut-stats.json`, danach gilt jeder Mutant als „no tests“) | Claude-Hook `guard.py` | Befund des `researcher`, 2026-12-06 (`docs/PROTOKOLL.md`) |
-| R1 | Verweise in `CLAUDE.md`, `docs/` und `.claude/rules/` zeigen auf existierende Dateien; `CLAUDE.md` ≤ 200 Zeilen | `scripts/check_doc_refs.py` in pre-commit | Vorgabe Nutzer (falsche oder fehlende Dateien kosten Tokens); Claude-Doku: „target under 200 lines“ |
+| R1 | Verweise in `CLAUDE.md`, `docs/` und `.claude/rules/` zeigen auf existierende Dateien; `CLAUDE.md` ≤ 200 Zeilen | `scripts/check_doc_refs.py` in pre-commit | Falsche oder fehlende Dateien kosten Tokens; Claude-Doku: „target under 200 lines“ |
 | D3 | Versionierte Doku (`docs/**`, `CLAUDE.md`, `README.md`) schreibt nur der Subagent `doku` | Claude-Hook `guard.py` (Edit/Write) | Doku enthielt Motivation, Meinungen und Fragen an Claude statt Entscheidungswegen (2026-12-08) |
-| R2 | Protokoll im festen Format (nur Felder Problem, Ansätze, Gewählt, Verworfen, Ergebnis; Problem keine Frage); keine Herkunftsformeln wie „Entscheidung des Nutzers“ in der Doku | `scripts/check_doku.py` in pre-commit | wie D3 |
+| R2 | Protokoll im festen Format (nur Felder Problem, Ansätze, Gewählt, Verworfen, Ergebnis; Problem keine Frage); keine Herkunftsformeln (Liste in der Spezifikation von `check_doku.py`) in der Doku | `scripts/check_doku.py` in pre-commit | wie D3 |
 
 Nicht erzwingbar und deshalb weiter als Text: Inhalt der Doku (was ein Entscheidungsweg ist; Form und Schreibrecht erzwingen D3 und R2), Lernmodus, Kostenregel für Pushes (teilweise: Push nur über den `verifier`).
 

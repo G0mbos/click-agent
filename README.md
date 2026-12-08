@@ -16,7 +16,7 @@ The agent is meant to be **predictable and bounded**:
 - **Escalation up to a question to the human** when the agent is unsure.
 - **Sandbox only.** The agent runs in a Docker container, never on the host. Everything on the screen is treated as data, never as instructions (protection against prompt injection).
 
-Models: Claude through the Anthropic SDK. Claude Sonnet 5.5 is used for measurements, Claude Haiku 5.5 for debugging. A local model (GUI-Owl-1.5-8B via vLLM) is planned but **not implemented yet**; see [docs/PROJEKT.md](docs/PROJEKT.md), section 11.
+Models: Claude through the Anthropic SDK. Claude Sonnet 5.5 is used for measurements, Claude Haiku 5.5 for debugging. A local model (GUI-Owl-1.5-8B via vLLM) is planned but **not implemented yet**; see [docs/PROJEKT.md](docs/PROJEKT.md), section 8.
 
 ## Status
 
@@ -37,7 +37,7 @@ Milestone 1 (basis with Claude) is done. It consists of twelve building blocks, 
 | 11 | Website via the accessibility tree (`browser_toolset`) | [SPEC-BROWSER-TOOLSET](docs/SPEC-BROWSER-TOOLSET.md) |
 | 12 | Answering agent questions in the web UI, app logs, one event file per run | [SPEC-RUECKFRAGE](docs/SPEC-RUECKFRAGE.md) |
 
-Next steps (local model on a GPU server, quantisation comparison, caching, measurement series, final report) are listed in [docs/PROJEKT.md](docs/PROJEKT.md), section 11.
+Next steps (local model on a GPU server, quantisation comparison, caching, measurement series, final report) are listed in [docs/PROJEKT.md](docs/PROJEKT.md), section 8.
 
 ## Architecture
 
@@ -130,13 +130,13 @@ The project was developed with Claude Code in a multi-agent workflow with separa
 | `test-writer` | Opus | Writes the tests from the specification before the code exists, and shows they fail for the right reason |
 | `developer` | Sonnet | Makes the tests pass. May not change them |
 | `verifier` | Sonnet | Runs all checks and is the only role that commits |
+| `doku` | Sonnet | Writes the versioned documentation (`docs/**`, `CLAUDE.md`, `README.md`); the only role allowed to change it (rule D3) |
 
 The order for each feature or bugfix: specification, tests (own commit), implementation, verification, commit. Because the tests are written independently of the code, they check the intended behaviour and not what the code happens to do.
 
 The rules are **enforced technically, not just written down**: the Claude Code hook `.claude/hooks/guard.py` blocks commits and pushes to `main`, force-push, `--no-verify`, and edits of tests by the `developer`, and it enforces the role split; `scripts/check_tests_unchanged.py` verifies that the tests are unchanged; pre-commit and CI repeat the checks. The rule list is in [docs/HARNESS-REGELN.md](docs/HARNESS-REGELN.md); a diagram is in [docs/ARBEITSWEISE.html](docs/ARBEITSWEISE.html) (open it in a browser). The agent definitions are in `.claude/agents/`.
 
-Every problem, the options considered and the decision with its reason are logged in [docs/PROTOKOLL.md](docs/PROTOKOLL.md). The human owner of the project made, and can explain, every decision.
-
+Every problem, the options considered and the decision with its reason are logged in [docs/PROTOKOLL.md](docs/PROTOKOLL.md).
 ## Documentation
 
 The documentation is written in German.

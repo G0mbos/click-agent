@@ -34,7 +34,7 @@ Ja, es gibt viele. Größtenteils stammen die Angaben aus Sekundärquellen; offi
 **Fazit:** Problem 1 (Notifications) ist ein **Architekturproblem**. Wir lösen es selbst in der Beobachtungsschicht.
 
 ## Lösungsansätze für verpasste Notifications (für unser Projekt)
-**Das eigentliche Problem** (Präzisierung des Nutzers, 2026-11-27): Screenshots kommen in Abständen. Erscheint eine Notification **zwischen zwei Screenshots** und verschwindet wieder, wird sie nie erfasst. Wie lange eine Notification sichtbar bleibt, bestimmt das jeweilige Programm, nicht wir. Gesucht ist also eine Lösung, die **unabhängig vom Programm** die Lücke zwischen den Screenshots schließt.
+**Das eigentliche Problem:** Screenshots kommen in Abständen. Erscheint eine Notification **zwischen zwei Screenshots** und verschwindet wieder, wird sie nie erfasst. Wie lange eine Notification sichtbar bleibt, bestimmt das jeweilige Programm, nicht wir. Gesucht ist also eine Lösung, die **unabhängig vom Programm** die Lücke zwischen den Screenshots schließt.
 
 ~~„Notifications in der Sandbox dauerhaft machen“ (`dunst` mit `timeout = 0`)~~: **verworfen.** Das wirkt nur auf System-Benachrichtigungen. In-App-Toasts, Banner und Dialoge steuert jedes Programm selbst, deshalb ist es keine allgemeine Lösung.
 

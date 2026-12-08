@@ -11,7 +11,7 @@ Das Modell sieht nicht den Bildschirm, sondern ein verkleinertes Bild davon. Es 
 
 Alles ist reine Rechnung: kein Bildformat, kein Modell, keine Ein- oder Ausgabe.
 
-**Nicht enthalten** (spätere Bausteine): der normierte Raum von GUI-Owl (0–1000, Meilenstein 3, Entscheidung des Nutzers), das Verkleinern der Pixel selbst (`observe/`), Zoom, DPI-Skalierung von Windows, Umrechnung ganzer Aktionen (macht der Modell-Adapter Punkt für Punkt), Anbindung an den Laufkern.
+**Nicht enthalten** (spätere Bausteine): der normierte Raum von GUI-Owl (0–1000, Meilenstein 3), das Verkleinern der Pixel selbst (`observe/`), Zoom, DPI-Skalierung von Windows, Umrechnung ganzer Aktionen (macht der Modell-Adapter Punkt für Punkt), Anbindung an den Laufkern.
 
 ## 2. Modul und öffentliche Namen
 `src/click_agent/domain/geometry.py`: `ImageSize`, `ImagePoint`, `MAX_IMAGE_SIZE`, `fit_image`, `ScreenGeometry`, `OutOfImageError`.
@@ -23,7 +23,7 @@ Tests importieren nur diese Namen. Typ-Konventionen wie im Laufkern ([SPEC-LAUFK
 | `ImageSize` | `width: int`, `height: int` | beide `> 0` |
 | `ImagePoint` | `x: int`, `y: int` | beliebige ganze Zahlen, auch negative. Ob der Punkt im Bild liegt, prüft erst `ScreenGeometry` (eine Fehlerart für alles, was außerhalb liegt). |
 | `ScreenGeometry` | `screen: ScreenSize`, `image: ImageSize` | `image.width <= screen.width` und `image.height <= screen.height` (nie vergrößern), sonst `ValidationError` |
-| `MAX_IMAGE_SIZE` | Konstante `ImageSize(width=1280, height=800)` | Standard-Höchstmaß (Entscheidung des Nutzers) |
+| `MAX_IMAGE_SIZE` | Konstante `ImageSize(width=1280, height=800)` | Standard-Höchstmaß |
 | `OutOfImageError` | Unterklasse von `ValueError` | Meldung enthält das Schlüsselwort „außerhalb“, den Punkt und die Größe, gegen die geprüft wurde: bei `to_display` die Bildgröße, bei `to_image` die Bildschirmgröße |
 
 `ScreenSize` und `Point` kommen unverändert aus `domain/task.py` bzw. `domain/actions.py`.
@@ -60,7 +60,7 @@ Ein Bildpixel `x` deckt auf dem Bildschirm den Streifen `[x · W/w, (x+1) · W/w
 
 Beispiel 1920×1080 → 1280×720 (Faktor 1,5): Bildpunkt `(0, 0)` → `(0, 0)`, `(1, 1)` → `(2, 2)`, `(1279, 719)` → `(1919, 1079)`.
 
-## 6. Außerhalb: ablehnen (Entscheidung des Nutzers)
+## 6. Außerhalb: ablehnen
 - `to_display` mit einem Punkt außerhalb des Bildes (negativ oder `x >= w` bzw. `y >= h`) wirft `OutOfImageError`. Es wird nie geklemmt.
 - `to_image` mit einem Punkt außerhalb des Bildschirms (`X >= W` oder `Y >= H`; negative Werte verhindert schon `Point`) wirft `OutOfImageError`.
 - Grund: Die Anthropic-Doku empfiehlt, unsinnige Eingaben abzulehnen statt zu klemmen. Ein geklemmter Klick träfe womöglich etwas ganz anderes.

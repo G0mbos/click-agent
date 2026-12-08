@@ -1,7 +1,7 @@
 [project]
 name = "click-agent"
 version = "0.1.0"
-description = "KI-Agent, der Programme über Screenshots bedient (Click Agent für BDS421)"
+description = "KI-Agent, der Programme über Screenshots bedient (Click Agent)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

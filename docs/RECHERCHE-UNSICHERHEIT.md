@@ -14,10 +14,10 @@
 - **Generalisierung:** Auf dem Benchmark OpenComputer fällt GUI-Owl-1.5-8B laut einer Zusammenfassung auf ca. **5,7 %**. Was auf OSWorld klappt, klappt auf neuen Oberflächen also nicht automatisch.
 - Eine offizielle **Fehlertaxonomie nach Kategorien** wurde nicht gefunden. Kandidaten dafür sind der Technical Report „Mobile-Agent-v3.5“ (arXiv 2602.16855) und die Einzelergebnisse von OSWorld pro Aufgabe.
 
-## Idee des Nutzers: „Caution“ anhand der OSWorld-Fehlschläge
+## „Caution“ anhand der OSWorld-Fehlschläge
 **Idee:** Aus den OSWorld-Aufgaben, an denen GUI-Owl gescheitert ist, ableiten, bei welchen Arten von Aufgaben bzw. Situationen es schwach ist. Kommt der Agent in eine solche Situation, ist er vorsichtiger, prüft genauer oder eskaliert vorsorglich.
 
-**Bewertung:** gute Idee als **Vorab-Signal** (Prior), mit zwei Anpassungen:
+**Einordnung:** geeignet als **Vorab-Signal** (Prior), mit zwei Anpassungen:
 1. **OSWorld nur als Startwert.** Wegen der schwachen Generalisierung (52 % gegenüber ca. 6 %) passen OSWorld-Schwächen nicht 1:1 zu unseren Programmen.
 2. **Eine eigene „Schwachstellen-Karte“ aus unseren Testläufen** baut darauf auf und ersetzt sie nach und nach. Jeder Fehlschlag im Flugschreiber (USP 3) wird einer Kategorie zugeordnet (z. B. Drag, kleine Icons, Tabellen, Dialoge, mehrere Fenster). Kategorien mit hoher Fehlerquote bekommen automatisch die Markierung „Caution“.
 

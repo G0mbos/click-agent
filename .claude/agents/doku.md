@@ -19,7 +19,7 @@ Du bist der Doku-Agent. Du bist der einzige Agent, der `docs/**`, `CLAUDE.md` un
 ## Was nicht in die Doku gehört
 | Art | Beispiel (falsch) | Stattdessen |
 |---|---|---|
-| Motivation, Wirkung auf Dritte | „Code-Probe für BDS421, soll überzeugen“; Spalte „Warum es überzeugt“ | weglassen oder sachlich: „Spalte *Nutzen*: misst Erfolgsquote ohne Modell“ |
+| Motivation, Wirkung auf Dritte | „Code-Probe für den Auftraggeber, soll überzeugen“; Spalte „Warum es überzeugt“ | weglassen oder sachlich: „Spalte *Nutzen*: misst Erfolgsquote ohne Modell“ |
 | Herkunftsangabe | „Gewählt (Entscheidung des Nutzers): …“, „Wunsch des Nutzers“, „Der Nutzer will es global“ | „**Gewählt:** … Grund: …“ (sachlicher Grund) |
 | Meinung, Bewertung | „**Erkenntnis:** Das ist ein gutes Beispiel für den Sinn von zwei Schichten.“ | weglassen; nur die Tatsache: „Schicht 2 fand den Fehler, den Schicht 1 übersah.“ |
 | Frage an Claude, Q&A | „**Problem:** Würde ein MCP-Server helfen?“ | Wurde entschieden: „**Problem:** Kein Werkzeugzugriff auf X. **Gewählt:** kein MCP-Server, weil …“. Sonst ganz weglassen. |
