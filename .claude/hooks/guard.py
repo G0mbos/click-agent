@@ -1,4 +1,4 @@
-"""PreToolUse-Hook für Claude Code: erzwingt die Regeln G1-G4, T1, D1, D2 und C1.
+"""PreToolUse-Hook für Claude Code: erzwingt die Regeln G1-G4, M1, T1, D1, D2, D3 und C1.
 
 Spezifikation: docs/HARNESS-REGELN.md, Abschnitt "Spezifikation .claude/hooks/guard.py".
 Nur Python-Standardbibliothek, weil der Hook ohne virtuelle Umgebung läuft.
@@ -65,6 +65,7 @@ RULE_M1 = "M1"  # mutmut print-time-estimates (zerstört die Test-Zuordnung in m
 RULE_T1 = "T1"  # developer ändert keine Tests
 RULE_D1 = "D1"  # Hauptagent schreibt keinen Code
 RULE_D2 = "D2"  # Code nur durch die zuständigen Subagents
+RULE_D3 = "D3"  # versionierte Doku nur durch den Subagent doku
 RULE_C1 = "C1"  # Guard- und CI-Konfiguration nur mit Bestätigung
 
 SHELL_DIALECTS: Mapping[str, Dialect] = {"Bash": POSIX, "PowerShell": POWERSHELL}
@@ -334,6 +335,9 @@ _FOLD_CASE = sys.platform == "win32"
 _PROTECTED_CONFIG_FILES = frozenset(
     {(".claude", "settings.json"), (".claude", "settings.local.json"), (".pre-commit-config.yaml",)}
 )
+_DOC_FILES = frozenset(
+    {("claude.md",), ("readme.md",)} if _FOLD_CASE else {("CLAUDE.md",), ("README.md",)}
+)
 _PROTECTED_CONFIG_DIRS = frozenset(
     {(".claude", "agents"), (".claude", "rules"), (".github", "workflows")}
 )
@@ -374,6 +378,10 @@ def _relative_to_project(
 
 def _is_protected_config(relative: tuple[str, ...]) -> bool:
     return relative in _PROTECTED_CONFIG_FILES or relative[:2] in _PROTECTED_CONFIG_DIRS
+
+
+def _is_doc(relative: tuple[str, ...]) -> bool:
+    return relative[0] == "docs" or relative in _DOC_FILES
 
 
 def _is_guard_code(relative: tuple[str, ...]) -> bool:
@@ -421,6 +429,18 @@ def _decide_file(relative: tuple[str, ...], agent: str) -> Decision:
         if agent in CODING_AGENTS:
             return ALLOW
         return _wrong_agent(agent, target, allowed="src/: developer")
+    if _is_doc(relative):
+        if agent == "doku":
+            return _ask(
+                RULE_D3,
+                f"Doku-Änderung durch `doku` ({target}): Freigabe im Dialog "
+                "erforderlich; nur den vorher im Chat freigegebenen Text bestätigen.",
+            )
+        return _deny(
+            RULE_D3,
+            f"Versionierte Doku ({target}) schreibt nur der Subagent doku. "
+            "Bitte an `doku` delegieren.",
+        )
     if _is_guard_code(relative):
         if agent in CODING_AGENTS:
             return _ask(

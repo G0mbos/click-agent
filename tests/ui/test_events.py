@@ -156,7 +156,7 @@ def test_short_scroll_has_position() -> None:
 
 
 def test_short_type_text() -> None:
-    assert short(TypeText(text="Hallo BDS421")) == {"kind": "type_text", "text": "Hallo BDS421"}
+    assert short(TypeText(text="Hallo Welt")) == {"kind": "type_text", "text": "Hallo Welt"}
 
 
 def test_short_type_text_with_60_characters_is_not_shortened() -> None:

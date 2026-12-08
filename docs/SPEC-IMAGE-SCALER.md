@@ -1,6 +1,6 @@
 # Spezifikation: Pillow-ImageScaler (Meilenstein 1, Baustein 4)
 
-**Stand:** 2026-12-06 · **Status:** Version 1.2 (Prüfung der Chunk-Längen, Abschnitt 7.7); 1.1 (Klarstellungen aus den Tests, Abschnitt 7); 1.0 nach Entscheidungen des Nutzers vom 2026-12-06
+**Stand:** 2026-12-06 · **Status:** Version 1.2 (Prüfung der Chunk-Längen, Abschnitt 7.7); 1.1 (Klarstellungen aus den Tests, Abschnitt 7); 1.0 nach den Entscheidungen vom 2026-12-06
 **Grundlage:** [SPEC-CLAUDE-ADAPTER.md](SPEC-CLAUDE-ADAPTER.md) (Protocol `ImageScaler`, Abschnitt 11), [SPEC-GEOMETRIE.md](SPEC-GEOMETRIE.md) (`ImageSize`, `fit_image`), Recherche vom 2026-12-06 und Entscheidungen in [PROTOKOLL.md](PROTOKOLL.md)
 
 ## 1. Ziel
@@ -28,16 +28,16 @@ Der Claude-Adapter ruft `scaler.scale(png, size)` auf. Damit bringt er jeden Scr
 1. **Nur PNG öffnen:** `Image.open(BytesIO(png), formats=["PNG"])`. Andere Formate (JPEG, GIF, BMP …), leere Bytes und Zufallsbytes führen zu `ImageScaleError`.
 2. **Pixelgrenze vor dem Dekodieren:** Laut Kopfdaten muss `breite * höhe <= MAX_INPUT_PIXELS` gelten. Sonst kommt `ImageScaleError` mit dem Schlüsselwort „zu groß“ und den Maßen. Grund ist der Schutz vor einer Dekompressionsbombe, also einer kleinen Datei, die sich beim Entpacken riesig aufbläht. Ein Bild mit genau `MAX_INPUT_PIXELS` ist erlaubt. Es zählt das Produkt, damit ein Bildschirm im Hochformat (4320×7680) ebenso geht.
 3. **Dekodieren:** `load()`. Abgeschnittene oder beschädigte Daten führen zu `ImageScaleError`. `ImageFile.LOAD_TRUNCATED_IMAGES` wird nie gesetzt, `getexif()` und `exif_transpose()` werden nie aufgerufen.
-4. **Farbmodus:** immer `convert("RGB")`. Ein Alpha-Kanal wird verworfen, ohne ihn auf einen Hintergrund zu rechnen (Entscheidung des Nutzers). Eingaben in den Modi RGB, RGBA, L, LA, P, 1 und I;16 sind erlaubt.
-5. **Skalieren:** `resize((size.width, size.height), RESAMPLE)`, ohne `reducing_gap` und ohne `box`. Weicht das Seitenverhältnis ab, wird **gestreckt** (Entscheidung des Nutzers). Für das Verhältnis ist `fit_image` zuständig. Auch Vergrößern ist erlaubt: Das Protocol verlangt genau `size`.
-6. **Auch bei gleicher Größe neu kodieren** (Entscheidung des Nutzers). Die Bytes der Eingabe werden nie durchgereicht.
+4. **Farbmodus:** immer `convert("RGB")`. Ein Alpha-Kanal wird verworfen, ohne ihn auf einen Hintergrund zu rechnen. Eingaben in den Modi RGB, RGBA, L, LA, P, 1 und I;16 sind erlaubt.
+5. **Skalieren:** `resize((size.width, size.height), RESAMPLE)`, ohne `reducing_gap` und ohne `box`. Weicht das Seitenverhältnis ab, wird **gestreckt**. Für das Verhältnis ist `fit_image` zuständig. Auch Vergrößern ist erlaubt: Das Protocol verlangt genau `size`.
+6. **Auch bei gleicher Größe neu kodieren**. Die Bytes der Eingabe werden nie durchgereicht.
 7. **Speichern:** `info` leeren und als PNG speichern mit `compress_level=6`, `optimize=False`, `icc_profile=None`. Kein `pnginfo`, `exif`, `dpi` oder `transparency`. Die Ausgabe enthält damit nur die Chunks `IHDR`, einen oder mehrere `IDAT` und `IEND`, in dieser Reihenfolge.
 
 ## 4. Zusagen über die Ausgabe
 - Sie ist ein gültiges PNG, das Pillow mit `formats=["PNG"]` wieder öffnet. Es hat den Modus `RGB` und die Größe `(size.width, size.height)`.
 - **Nur diese Chunks:** `IHDR`, `IDAT`…, `IEND`. Kein `tEXt`, `iTXt`, `zTXt`, `tIME`, `iCCP`, `eXIf`, `pHYs`, `tRNS`, `gAMA`, `sRGB`, `PLTE`. Grund: Eingeschmuggelter Text oder Metadaten gelangen nicht zum Modell, und die Ausgabe hängt nur von den Pixeln ab.
 - **Einfarbig bleibt einfarbig:** Ist jedes Eingabepixel `(r, g, b)` (bei RGBA mit beliebigem Alpha), dann ist jedes Ausgabepixel `(r, g, b)`, mit höchstens ±1 Abweichung pro Kanal. Die Toleranz deckt die Rundung der Festkomma-Gewichte ab.
-- **Determinismus in derselben Umgebung** (Entscheidung des Nutzers):
+- **Determinismus in derselben Umgebung:**
   - Gleiche Eingabe und Größe ergeben im selben Prozess bzw. mit gleicher Pillow- und zlib-Version byte-gleiche Ausgaben.
   - Zwischen Plattformen (Windows ↔ Linux-Docker) werden nur Größe, Modus und Chunks zugesagt. Grund: Die Pillow-Wheels nutzen zlib-ng mit CPU-abhängigem Code.
 - **Idempotent:** `scale(scale(x, s), s) == scale(x, s)`.
@@ -53,7 +53,7 @@ Der Claude-Adapter ruft `scaler.scale(png, size)` auf. Damit bringt er jeden Scr
 - Die ursprüngliche Ausnahme bleibt als `__cause__` erhalten (`raise … from err`). Das hilft bei der Fehlersuche, und ein Screenshot enthält keine Secrets.
 - Die Meldung ist kurz und deutsch. Sie enthält **nie** die Bild-Bytes, auch nicht in Auszügen. Bei der Pixelgrenze nennt sie die Maße.
 - Warnungen von Pillow, insbesondere `DecompressionBombWarning`, dürfen nicht nach außen dringen. Die eigene Grenze liegt weit unter Pillows Warnschwelle, deshalb wird kein globaler `warnings`-Filter gesetzt.
-- **Im Lauf** (Entscheidung des Nutzers): `ImageScaleError` ist weder `DecisionError` noch `ClaudeFatalError`. Wirft der Scaler im Adapter, endet der Lauf über die bestehende Regel des Laufkerns mit **CRASH**. Ein kaputter eigener Screenshot ist ein Fehler in unserer Kette, nicht beim Modell. Der Adapter bleibt unverändert.
+- **Im Lauf:** `ImageScaleError` ist weder `DecisionError` noch `ClaudeFatalError`. Wirft der Scaler im Adapter, endet der Lauf über die bestehende Regel des Laufkerns mit **CRASH**. Ein kaputter eigener Screenshot ist ein Fehler in unserer Kette, nicht beim Modell. Der Adapter bleibt unverändert.
 
 ## 6. Tests (für den `test-writer`)
 Ort: `tests/deciders/test_image_scaler*.py`. Keine Golden-Bytes, die zwischen Plattformen brechen. Testbilder werden in Fixtures bzw. Funktionen mit Pillow erzeugt, nicht auf Modulebene (wegen mutmut, siehe [TEST-STRATEGIE.md](TEST-STRATEGIE.md)).
@@ -78,7 +78,7 @@ Ort: `tests/deciders/test_image_scaler*.py`. Keine Golden-Bytes, die zwischen Pl
   - Ein kaputter Screenshot im Runner führt zum Ende mit CRASH.
 - **Laufzeit:** Die ganze Datei soll in wenigen Sekunden laufen. Große Bilder (8K) nur über handgebaute Kopfdaten, nie wirklich dekodiert. Echte 1920×1200-Bilder höchstens in einzelnen Beispielen.
 
-## 7. Klarstellungen 1.1 (Rückfragen des `test-writer`, Entscheidungen des Nutzers 2026-12-06)
+## 7. Klarstellungen 1.1 (Rückfragen des `test-writer`, Entscheidungen 2026-12-06)
 1. **IDAT-Prüfsumme:** Pillow prüft die CRC der IDAT-Chunks nicht, und der Scaler prüft sie auch nicht selbst. Abgelehnt wird, was sich nicht dekodieren lässt, also kaputte komprimierte Daten. Ein Bild mit falscher IDAT-CRC, aber lesbaren Daten wird normal skaliert.
 2. **Fehlendes `IEND`:** Sind die Pixel vollständig, wird ein PNG ohne `IEND` akzeptiert und normal skaliert. Die Ausgabe hat wie immer ein `IEND`.
 3. **Riesige Kopfdaten über Pillows Bombengrenze:** Pillow lehnt sie schon in `Image.open` ab, also vor der eigenen Grenzprüfung. Verlangt ist nur `ImageScaleError`, nicht „zu groß“ mit Maßen. Der Scaler liest die Kopfdaten nicht selbst.

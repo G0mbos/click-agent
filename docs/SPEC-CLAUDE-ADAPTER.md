@@ -1,6 +1,6 @@
 # Spezifikation: Claude-Adapter (Meilenstein 1, Baustein 3)
 
-**Stand:** 2026-12-06 · **Status:** Version 1.3 (is_error nur Text, Bild als eigener Block, Abschnitt 6); 1.2 (Klarstellungen aus den Tests, Abschnitt 12); 1.1 (408 und 499 vorübergehend, Entscheidung des Nutzers 2026-12-06); 1.0 freigegeben am 2026-12-06 (einschließlich der drei Hauptagent-Entscheidungen: ImageScaler, refusal, Kontextfenster)
+**Stand:** 2026-12-06 · **Status:** Version 1.3 (is_error nur Text, Bild als eigener Block, Abschnitt 6); 1.2 (Klarstellungen aus den Tests, Abschnitt 12); 1.1 (408 und 499 vorübergehend, 2026-12-06); 1.0 freigegeben am 2026-12-06 (einschließlich der drei Hauptagent-Entscheidungen: ImageScaler, refusal, Kontextfenster)
 **Grundlage:**
 - [RECHERCHE-CLAUDE-ADAPTER.md](RECHERCHE-CLAUDE-ADAPTER.md) (Fakten zur API)
 - [RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md), Abschnitt F (Modellwahl)
@@ -39,7 +39,7 @@ Der `ClaudeDecider` setzt das Protocol `Decider` um, also `decide(ctx) -> Decisi
 | `ImageScaler` | Protocol: `scale(png: bytes, size: ImageSize) -> bytes`. Liefert ein PNG genau in `size`. |
 | `ClaudeDecider(config, client, scaler)` | **eine Instanz pro Lauf**, mit Zustand (Gesprächsverlauf) |
 
-- Der Adapter liest **keine Umgebungsvariablen und keinen API-Key**. Den echten Client baut der Aufrufer. Dabei gilt: `max_retries=0` und `timeout=config.timeout_seconds` (Entscheidung des Nutzers).
+- Der Adapter liest **keine Umgebungsvariablen und keinen API-Key**. Den echten Client baut der Aufrufer. Dabei gilt: `max_retries=0` und `timeout=config.timeout_seconds`.
 - Eine Hilfsfunktion dafür ist nicht Teil dieses Bausteins.
 
 ## 4. Request
@@ -76,7 +76,7 @@ Der Adapter wertet die Antwort in dieser Reihenfolge aus.
 **2. Tool-Aufrufe:** Es zählt das **erste** `tool_use` in `content`. Hat die Antwort weitere `tool_use`-Blöcke, bekommen sie im nächsten Request `is_error: true` und den Text „Not executed: an earlier computer action in this turn failed.“
 
 **3. Ohne `tool_use`:** Die Texte aller `text`-Blöcke werden mit Leerzeile verbunden.
-- Ist das Ergebnis nicht leer, entsteht `RequestInput(question=<Text>)`. **Reiner Text gilt nie als Erfolg** (Entscheidung des Nutzers). So werden auch Rückfragen der Injection-Klassifikatoren abgefangen.
+- Ist das Ergebnis nicht leer, entsteht `RequestInput(question=<Text>)`. **Reiner Text gilt nie als Erfolg.** So werden auch Rückfragen der Injection-Klassifikatoren abgefangen.
 - Ist er leer, ist das ein `DecisionError` („leere Antwort“).
 
 **4. Abbildung des `tool_use`** (Member aus dem Toolset, Koordinaten `[x, y]` in Bildpixeln):
@@ -110,7 +110,7 @@ Der Adapter wertet die Antwort in dieser Reihenfolge aus.
 
 **5. `screenshot`:** Der Adapter beantwortet den Aufruf sofort mit dem aktuellen, verkleinerten Bild und fragt Claude erneut. Das passiert höchstens **einmal pro `decide`**.
 - Kommt danach wieder `screenshot`, ist das ein `DecisionError`.
-- Die Usage beider Requests wird summiert und als **eine** `Usage` zurückgegeben (Entscheidung des Nutzers).
+- Die Usage beider Requests wird summiert und als **eine** `Usage` zurückgegeben.
 
 ## 6. Verlauf
 - **Neues Gespräch:** `ctx.history` ist leer. Der Adapter leert seinen Verlauf. Die erste Nutzer-Nachricht enthält das Ziel `ctx.task.goal` als Text und den Screenshot.
@@ -143,7 +143,7 @@ Der Adapter wertet die Antwort in dieser Reihenfolge aus.
 - **`DecisionError` nach einer Antwort** (Fehler beim Abbilden, leere Antwort, `max_tokens`) trägt die `Usage` dieser Antwort. Grund: fehlerhafte Antworten zählen ins Kostenbudget (Laufkern).
 - **Fehler ohne Antwort** (HTTP-Fehler, Timeout) gibt es mit `usage=None`.
 
-## 8. API-Fehler (Entscheidung des Nutzers: nach Art trennen)
+## 8. API-Fehler (nach Art trennen)
 
 | Fehler aus dem SDK | Ergebnis |
 |---|---|
@@ -192,7 +192,7 @@ Der Adapter wertet die Antwort in dieser Reihenfolge aus.
   - tatsächliche Thinking-Tokens bei `medium`
 - Thinking-Text in die Aufzeichnung übernehmen (Erklärbarkeit).
 
-## 12. Klarstellungen 1.2 (Entscheidungen des Nutzers, 2026-12-06)
+## 12. Klarstellungen 1.2 (2026-12-06)
 Beim Schreiben der Tests fielen offene Stellen auf:
 1. **Zweiter `screenshot` in einem `decide`:** Der `DecisionError` trägt die **Summe** der Usage beider Requests, wie Garantie 6.
 2. **Leere Antwort:** Eine Antwort ohne Blöcke oder nur mit leerem Text kommt **nicht** in den Verlauf. Der nächste Request bringt Hinweistext und neues Bild (Abschnitt 6). Text, der nur aus Leerraum besteht, gilt als leer und ist ein `DecisionError`.

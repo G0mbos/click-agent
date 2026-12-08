@@ -17,5 +17,5 @@
 7. **Ergebnis** als kurzen Eintrag „Harness-Pflege Mx“ in [PROTOKOLL.md](PROTOKOLL.md).
 
 ## Regeln für neue Regeln
-- Jede neue Regel bekommt eine ID in [HARNESS-REGELN.md](HARNESS-REGELN.md) mit **Anlass** (Vorfall, Vorgabe des Nutzers oder präventiv) und, wenn möglich, einem Mechanismus.
+- Jede neue Regel bekommt eine ID in [HARNESS-REGELN.md](HARNESS-REGELN.md) mit **Anlass** (Vorfall oder präventiv) und, wenn möglich, einem Mechanismus.
 - Bei Harness-Änderungen am Click Agent selbst: messen statt annehmen. Gleiche Aufgaben, gleiches Modell, gleiche Startumgebung, mehrere Läufe mit und ohne Änderung; auch Aufgaben prüfen, für die die Regel nicht gedacht war.

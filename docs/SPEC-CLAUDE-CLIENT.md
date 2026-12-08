@@ -1,5 +1,5 @@
 # Spezifikation: echter Claude-Client (M1, Baustein 5)
-Version 1.3 · Stand 2026-12-06 · Grundlage: Entscheidungen des Nutzers 2026-12-06 (siehe `docs/PROTOKOLL.md`), Recherche des `researcher` vom 2026-12-06 (SDK-Code 2.17.0, pydantic-settings 2.16.4)
+Version 1.3 · Stand 2026-12-06 · Grundlage: Entscheidungen 2026-12-06 (siehe `docs/PROTOKOLL.md`), Recherche des `researcher` vom 2026-12-06 (SDK-Code 2.17.0, pydantic-settings 2.16.4)
 
 ## 1. Ziel
 Der Adapter (`docs/SPEC-CLAUDE-ADAPTER.md`) arbeitet mit einem `MessagesClient` und liest bewusst keinen Key. Dieser Baustein ergänzt drei Teile:

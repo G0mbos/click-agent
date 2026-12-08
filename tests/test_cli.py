@@ -45,11 +45,11 @@ def task_data(**overrides: object) -> dict[str, object]:
     data: dict[str, object] = {
         "task": {
             "id": "editor",
-            "goal": "Schreibe Hallo BDS421 und speichere.",
+            "goal": "Schreibe Hallo Welt und speichere.",
             "screen": {"width": 1280, "height": 800},
             "allowed_kinds": ["click", "type_text", "key"],
         },
-        "goal": {"path": "/out/notiz.txt", "contains": ["Hallo BDS421"]},
+        "goal": {"path": "/out/notiz.txt", "contains": ["Hallo Welt"]},
         "launch": ["mousepad"],
     }
     data.update(overrides)
@@ -75,7 +75,7 @@ def test_load_valid_task_file_with_defaults(tmp_path: Path) -> None:
     )
     assert isinstance(loaded.goal, FileGoal)  # ohne `kind` ein Datei-Ziel (SPEC-RECHNER 2)
     assert loaded.goal.path == "/out/notiz.txt"
-    assert loaded.goal.contains == ("Hallo BDS421",)
+    assert loaded.goal.contains == ("Hallo Welt",)
     assert loaded.launch == ("mousepad",)
     assert loaded.startup_seconds == 5.0
     assert loaded.budget == BudgetLimits()
@@ -278,14 +278,14 @@ def test_summary_shows_short_typed_text_completely() -> None:
             "history": (
                 StepRecord(
                     step=1,
-                    action=TypeText(text="Hallo BDS421"),
+                    action=TypeText(text="Hallo Welt"),
                     outcome=StepOutcome.EXECUTED,
                     detail="",
                 ),
             )
         }
     )
-    assert "Hallo BDS421" in format_summary(result)
+    assert "Hallo Welt" in format_summary(result)
 
 
 def test_summary_for_aborted_run_names_state() -> None:

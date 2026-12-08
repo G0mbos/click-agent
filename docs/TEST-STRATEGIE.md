@@ -1,6 +1,6 @@
 # Teststrategie – Click Agent
 
-> Stand: 2026-12-03 · Vorgabe des Nutzers: alle sinnvollen Testarten, **Tests vor dem Code**.
+> Stand: 2026-12-08 · Grundsatz: alle sinnvollen Testarten, **Tests vor dem Code**.
 
 ## Grundsatz: Test-first mit getrennten Rollen
 Tests, die nach dem Code entstehen, prüfen oft nur, was der Code ohnehin tut. Deshalb:
@@ -33,7 +33,7 @@ Tests, die nach dem Code entstehen, prüfen oft nur, was der Code ohnehin tut. D
 
 Nicht vorgesehen (mit Grund): visuelle Regressionstests der Demo-Oberfläche (sie ist ein Hilfsmittel, geprüft werden Verhalten und Schnittstellen, nicht Pixel), Lasttests (ein Agent pro Sandbox).
 
-## Keine Typfehler (Vorgabe des Nutzers, 2026-12-03)
+## Keine Typfehler
 Python prüft Type Hints zur Laufzeit nicht. Deshalb zwei Ebenen:
 1. **Statisch:** `mypy --strict` über das ganze Paket, inklusive Tests. Läuft im pre-commit-Hook, in CI und beim `verifier`. Ein einziger Typfehler blockiert Commit bzw. Merge.
 2. **Zur Laufzeit an den Grenzen:** Alles, was von außen kommt (Modell-Antworten, `.env`-Konfiguration, gespeicherte Abläufe), wird mit **Pydantic** validiert, bevor es weiterverarbeitet wird. Ungültige Modell-Aktionen werden abgelehnt, nicht ausgeführt.

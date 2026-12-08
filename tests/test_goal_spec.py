@@ -61,11 +61,11 @@ def load(goal: object) -> TaskFile:
 
 
 def test_goal_without_kind_is_file_goal() -> None:
-    loaded = load({"path": "/out/notiz.txt", "contains": ["Hallo BDS421"]})
+    loaded = load({"path": "/out/notiz.txt", "contains": ["Hallo Welt"]})
     assert isinstance(loaded.goal, FileGoal)
     assert loaded.goal.kind == "file"
     assert loaded.goal.path == "/out/notiz.txt"
-    assert loaded.goal.contains == ("Hallo BDS421",)
+    assert loaded.goal.contains == ("Hallo Welt",)
 
 
 def test_goal_with_kind_file_is_file_goal() -> None:

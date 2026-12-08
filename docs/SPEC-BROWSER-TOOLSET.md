@@ -2,7 +2,7 @@
 Version 1.1 · Stand 2026-12-07 (Präzisierungen nach dem test-writer, Abschnitt 12)
 
 **Grundlagen:**
-- Entscheidungen des Nutzers vom 2026-12-07 (`docs/PROTOKOLL.md`, Einträge „Claude bekommt auf der Website den Accessibility Tree“ und „Zuschnitt von `browser_toolset`“).
+- Entscheidungen vom 2026-12-07 (`docs/PROTOKOLL.md`, Einträge „Claude bekommt auf der Website den Accessibility Tree“ und „Zuschnitt von `browser_toolset`“).
 - Fakten zur API: `docs/RECHERCHE-BROWSER-TOOLSET.md` (im Folgenden kurz „Recherche“).
 - Prozess: schlank, Test-first, ein gemeinsamer Commit über den verifier, kein Mutation Testing.
 
@@ -152,7 +152,7 @@ Wie oft Claude ausweicht, steht im Ablauf: `Click` ist ein Klick auf Koordinaten
 - Messwert-Code zum Ausweichen.
 
 ## 12. Präzisierungen (Version 1.1, nach Hinweisen des test-writers)
-1. **Freitext im Browser-Modus:** Der Freitext bleibt erlaubt (Entscheidung des Nutzers, nur im gewählten Programm). Die Umgebung nimmt `cdp_url` aus dem `DomGoal` der **Vorlage**, auch wenn der Freitext die Zielprüfung entfallen lässt (`RunPlan.goal = None`). Dafür bekommt `RunPlan` das Feld `cdp_url: str | None`. Im Computer-Modus ist es immer `None`, auch wenn die Vorlage ein `DomGoal` hat.
+1. **Freitext im Browser-Modus:** Der Freitext bleibt erlaubt (nur im gewählten Programm). Die Umgebung nimmt `cdp_url` aus dem `DomGoal` der **Vorlage**, auch wenn der Freitext die Zielprüfung entfallen lässt (`RunPlan.goal = None`). Dafür bekommt `RunPlan` das Feld `cdp_url: str | None`. Im Computer-Modus ist es immer `None`, auch wenn die Vorlage ein `DomGoal` hat.
 2. **`expectation`** gibt es bei `ClickRef` **und** `FillRef` (`str | None = None`).
 3. **`FillRef` und Enter:** Ein `str`-Wert mit Zeilenumbruch (`\n` oder `\r`) zählt für `ConfirmKey(enter)` wie bei `TypeText`, ein Tabulator (`\t`) zählt als `tab`. Ein `bool`-Wert drückt keine Taste.
 `) zählt für `ConfirmKey(enter)` wie bei `TypeText`, ein Tabulator (`	`) zählt als `tab`. Ein `bool`-Wert drückt keine Taste.

@@ -3,7 +3,7 @@
 **Stand:** 2026-12-04 · Recherche durch den `researcher`, geprüft und abgelegt vom Hauptagenten.
 **Grundlage:** [PROJEKT.md](PROJEKT.md), [RECHERCHE-COMPUTER-USE.md](RECHERCHE-COMPUTER-USE.md), [RECHERCHE-UNSICHERHEIT.md](RECHERCHE-UNSICHERHEIT.md), [PROTOKOLL.md](PROTOKOLL.md)
 **Markierungen:** **[NEU]** heißt neu gegenüber den Recherche-Dateien vom 2026-11-27. „Belegt“ heißt aus einer Primärquelle gelesen, „Einschätzung“ ist eine Bewertung oder stammt aus Sekundärquellen.
-**Status:** Empfehlung (C) am 2026-12-04 vom Nutzer angenommen. Die Fragen E1–E6 sind durch die Umsetzung entschieden: E1 Thinking adaptiv, E2 rohe Messages API, E3 `zoom` aus (alle drei in [SPEC-CLAUDE-ADAPTER.md](SPEC-CLAUDE-ADAPTER.md)), E4 Budgets im Laufkern ([SPEC-LAUFKERN.md](SPEC-LAUFKERN.md)), E5 Rückfrage über CLI und Web-Demo-UI ([SPEC-RUECKFRAGE.md](SPEC-RUECKFRAGE.md)), E6 DOM und Accessibility Tree schon in Meilenstein 1 ([SPEC-WEB-DOM.md](SPEC-WEB-DOM.md), [SPEC-BROWSER-TOOLSET.md](SPEC-BROWSER-TOOLSET.md)). E7 ist in Abschnitt F beantwortet. E8–E9 sind offen.
+**Status:** Empfehlung (C) am 2026-12-04 angenommen. Die Fragen E1–E6 sind durch die Umsetzung entschieden: E1 Thinking adaptiv, E2 rohe Messages API, E3 `zoom` aus (alle drei in [SPEC-CLAUDE-ADAPTER.md](SPEC-CLAUDE-ADAPTER.md)), E4 Budgets im Laufkern ([SPEC-LAUFKERN.md](SPEC-LAUFKERN.md)), E5 Rückfrage über CLI und Web-Demo-UI ([SPEC-RUECKFRAGE.md](SPEC-RUECKFRAGE.md)), E6 DOM und Accessibility Tree schon in Meilenstein 1 ([SPEC-WEB-DOM.md](SPEC-WEB-DOM.md), [SPEC-BROWSER-TOOLSET.md](SPEC-BROWSER-TOOLSET.md)). E7 ist in Abschnitt F beantwortet. E8–E9 sind offen.
 
 ---
 
@@ -27,7 +27,7 @@ Das widerspricht der früheren Annahme eines rollenden Puffers mit den letzten 3
 - Etwa **4.500 Eingabe-Tokens** Mehraufwand pro Request für die Toolset-Definition (ohne `zoom` etwa 410 weniger). Prompt-Caching ist Pflicht.
 - Mehrere `tool_use`-Blöcke laufen der Reihe nach; beim ersten Fehler wird gestoppt, die folgenden bekommen „Not executed …“. Bestätigung muss vor jedem Block laufen.
 - Injection-Klassifikatoren prüfen Tool-Ausgaben (Screenshots) und lenken das Modell zu einer Rückfrage. Opt-out nur über den Support.
-- **Einschätzung:** Die Klassifikatoren sollten auch in einer eigenen Schleife mit Toolset-Deklaration greifen (nicht ausdrücklich belegt, einmal mit präparierter Seite testen). Die Kostenschätzung in PROJEKT.md (Abschnitt 13) enthält den Toolset-Aufwand nicht; aktuelle Richtwerte stehen in Abschnitt F.
+- **Einschätzung:** Die Klassifikatoren sollten auch in einer eigenen Schleife mit Toolset-Deklaration greifen (nicht ausdrücklich belegt, einmal mit präparierter Seite testen). Die Kostenschätzung in PROJEKT.md (Abschnitt 12) enthält den Toolset-Aufwand nicht; aktuelle Richtwerte stehen in Abschnitt F.
 
 ### A3. [NEU] SDK-Treiberklasse und Tool Runner (Beta)
 **Belegt** ([SDK-Toolsets](https://platform.claude.com/docs/en/agents-and-tools/tool-use/browser-use-sdk), [Tool Runner](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner), 2026-12-04):
@@ -161,7 +161,7 @@ Das widerspricht der früheren Annahme eines rollenden Puffers mit den letzten 3
 
 ---
 
-## E) Offene Fragen an den Nutzer
+## E) Fragen E1–E9 (Status: siehe Kopf der Datei)
 1. Thinking bei Sonnet 5.5 adaptiv an? (Vorschlag: ja, Verlauf append-only, Compaction.)
 2. Claude-Adapter: rohe Messages API (empfohlen) oder SDK-Treiberklasse (Beta)?
 3. `zoom` aktivieren? (+410 Tokens pro Request; GUI-Owl hat kein Zoom.)
@@ -226,7 +226,7 @@ Das widerspricht der früheren Annahme eines rollenden Puffers mit den letzten 3
 - Zur Klickgenauigkeit der 5.5er gibt es keine Primärquelle.
 - Ob Opus die Thinking-Blöcke von Sonnet lesen kann, ist ungeprüft.
 
-**Entscheidung des Nutzers (2026-12-06):**
+**Entschieden (2026-12-06):**
 - Sonnet 5.5 ist die Referenz.
 - Haiku 5.5 dient der Fehlersuche.
 - Der Effort steht auf `medium`.
@@ -268,7 +268,7 @@ Das widerspricht der früheren Annahme eines rollenden Puffers mit den letzten 3
   - ScreenSpot-Pro: etwa 79–93 %
   - GUI-Owl-1.5-8B: etwa 52 % auf OSWorld-Verified
 
-**Einordnung (ehrlich):**
+**Einordnung:**
 - **Üblich:**
   - die Schleife aus Screenshot, Modell und Aktion
   - Docker mit Xvfb
@@ -284,8 +284,6 @@ Das widerspricht der früheren Annahme eines rollenden Puffers mit den letzten 3
   - die Ersten
   - besser in Benchmarks
   - ein Produkt (der PoC deckt 1–2 Programme ab)
-
-**Positionierungssatz für BDS421:** „Neu ist nicht das Klicken an sich, sondern wie man so einen Agenten verlässlich und erklärbar betreibt: Regeln, Budgets und Bestätigungen sind geprüfter Code, jeder Lauf endet in genau einem Endzustand, und weil lokales Modell und Claude im selben Harness laufen, können wir ehrlich messen, wann sich welches lohnt.“
 
 ## Unsicher oder widersprüchlich
 - OSWorld-Verified-Spitzenwerte (Aggregatoren widersprechen sich).

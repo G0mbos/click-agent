@@ -2,7 +2,7 @@
 Version 1.1 · Stand 2026-12-07
 
 **Grundlagen:**
-- Entscheidungen des Nutzers 2026-12-07 (`docs/PROTOKOLL.md`):
+- Entscheidungen 2026-12-07 (`docs/PROTOKOLL.md`):
   - genau 2 Zielprogramme, Web-Formular und **galculator**; er ersetzt Mousepad
   - Freitext nur im gewählten Programm
   - Aufgabe 127 × 48 − 1234 = 4862, nur das Ergebnis zählt

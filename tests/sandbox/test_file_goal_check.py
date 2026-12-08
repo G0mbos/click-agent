@@ -67,9 +67,9 @@ def test_directory_instead_of_file_is_false(tmp_path: Path, task: Task) -> None:
 
 def test_check_reads_current_content_each_time(tmp_path: Path, task: Task) -> None:
     path = tmp_path / "notiz.txt"
-    goal = FileGoalCheck(path, ("Hallo BDS421",))
+    goal = FileGoalCheck(path, ("Hallo Welt",))
     assert goal.check(task) is False
-    path.write_bytes(b"Hallo BDS421")
+    path.write_bytes(b"Hallo Welt")
     assert goal.check(task) is True
 
 

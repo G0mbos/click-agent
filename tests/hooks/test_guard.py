@@ -361,9 +361,6 @@ CONFIG_FILES = (
     ".github/workflows/sub/x.yml",
 )
 OTHER_FILES = (
-    "docs/HARNESS-REGELN.md",
-    "CLAUDE.md",
-    "README.md",
     "pyproject.toml",
     "tests-alt/notiz.md",
     "srcs/notiz.md",
@@ -502,10 +499,16 @@ def test_relative_path_without_cwd_is_resolved_against_project_dir() -> None:
     assert_denied(decision, "T1")
 
 
-def test_relative_path_to_docs_is_allowed() -> None:
-    payload = file_payload(str(Path("docs") / "x.md"), agent="developer")
+def test_relative_path_to_docs_needs_confirmation_for_doku() -> None:
+    # D3 (2026-12-08): versionierte Doku schreibt nur `doku`, und nur nach Freigabe (ask D3;
+    # Tests: test_guard_doku.py).
+    payload = file_payload(str(Path("docs") / "x.md"), agent="doku")
     payload["cwd"] = str(PROJECT)
-    assert_allowed(decide(payload, project_dir=PROJECT, current_branch=FEATURE))
+    decision = decide(payload, project_dir=PROJECT, current_branch=FEATURE)
+    assert decision.action == "ask", decision.reason
+    assert decision.rule == "D3"
+    assert "D3" in decision.reason
+    assert "Freigabe" in decision.reason
 
 
 @pytest.mark.parametrize("tool", ["Read", "Glob", "Grep", "WebFetch"])
@@ -523,7 +526,9 @@ def test_unknown_tools_are_allowed(tool: str) -> None:
 def test_notebook_edit_uses_file_path_or_notebook_path(key: str) -> None:
     denied = decide_file("tests/analyse.ipynb", agent="developer", tool="NotebookEdit", key=key)
     assert_denied(denied, "T1")
-    allowed = decide_file("docs/analyse.ipynb", agent="developer", tool="NotebookEdit", key=key)
+    allowed = decide_file(
+        "notebooks/analyse.ipynb", agent="developer", tool="NotebookEdit", key=key
+    )
     assert_allowed(allowed)
 
 
@@ -647,8 +652,9 @@ def test_property_developer_never_writes_under_tests(segments: list[str], tool: 
 
 
 @given(segments=st.lists(PATH_SEGMENT, min_size=1, max_size=4), agent=st.sampled_from(AGENTS))
-def test_property_docs_are_writable_for_every_agent(segments: list[str], agent: str | None) -> None:
-    path = PROJECT.joinpath("docs", *segments)
+def test_property_docsx_is_writable_for_every_agent(segments: list[str], agent: str | None) -> None:
+    # D3 (2026-12-08): `docs/` ist geschützt, ein ähnlich benannter Ordner nicht.
+    path = PROJECT.joinpath("docsx", *segments)
     decision = decide(
         file_payload(str(path), agent=agent), project_dir=PROJECT, current_branch=FEATURE
     )
@@ -816,15 +822,24 @@ def test_main_asks_for_config_change_and_logs_it(tmp_path: Path) -> None:
     assert_log_entry(entries[0], rule="C1", action="ask", tool="Write", agent="developer")
 
 
-def test_main_allows_docs_edit_without_output_or_log(tmp_path: Path) -> None:
+def test_main_asks_for_doku_docs_edit_and_logs_it(tmp_path: Path) -> None:
     target = str(tmp_path / "docs" / "notiz.md")
-    stdin = hook_input(tmp_path, {"file_path": target}, "Edit", agent_type="developer")
+    stdin = hook_input(tmp_path, {"file_path": target}, "Edit", agent_type="doku")
 
     result = run_guard(stdin, project_dir=tmp_path, cwd=tmp_path)
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == ""
-    assert read_log(tmp_path) == []
+    assert result.stdout.strip(), "Hook hat nichts ausgegeben (allow statt ask)"
+    specific = parse_hook_output(result.stdout)
+    assert specific["hookEventName"] == "PreToolUse"
+    assert specific["permissionDecision"] == "ask"
+    reason = str(specific["permissionDecisionReason"])
+    assert "D3" in reason
+    assert "Freigabe" in reason
+    entries = read_log(tmp_path)
+    assert len(entries) == 1
+    assert_log_entry(entries[0], rule="D3", action="ask", tool="Edit", agent="doku")
+    assert "notiz.md" in str(entries[0]["target"])
 
 
 def test_main_uses_payload_cwd_when_project_dir_variable_is_missing(tmp_path: Path) -> None:

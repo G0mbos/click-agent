@@ -3,7 +3,7 @@ Version 1.1 · Stand 2026-12-06
 
 **Grundlagen:**
 - `docs/RECHERCHE-ANTHROPIC-QUICKSTART.md` (Abschnitte 2 und 5)
-- Freigabe des Nutzers 2026-12-06: „womit wir das beste Ergebnis kriegen“, Anthropics Guidelines folgen, unsere Voraussetzungen berücksichtigen
+- Grundsatz (2026-12-06): Anthropics Guidelines folgen und unsere Voraussetzungen berücksichtigen
 - Prozess schlank: Test-first, Tests und Code dürfen im selben Commit stehen, **kein Mutation Testing**
 
 ## 1. Ziel

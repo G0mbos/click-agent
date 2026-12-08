@@ -1,7 +1,7 @@
 # Spezifikation: Demo-Oberfläche mit Live-Bildschirm (M1, Baustein 7)
 Version 1.3 · Stand 2026-12-07 (Chromium statt Firefox, DOM-Ziel: `docs/SPEC-WEB-DOM.md`, Baustein 10; vorher 1.2: Vorlage `editor` durch `rechner` ersetzt, Baustein 9: `docs/SPEC-RECHNER.md`)
 **Grundlage:**
-- Entscheidungen des Nutzers vom 2026-12-06 (`docs/PROTOKOLL.md`)
+- Entscheidungen vom 2026-12-06 (`docs/PROTOKOLL.md`)
 - Recherche in `docs/RECHERCHE-HARNESS.md`, Abschnitt G
 - Technik-Recherche des `researcher` vom 2026-12-06 (Zusammenfassung in Abschnitt 12)
 

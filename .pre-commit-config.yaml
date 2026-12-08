@@ -43,6 +43,12 @@ repos:
         entry: uv run python scripts/check_doc_refs.py
         language: system
         pass_filenames: false
+      - id: check-doku
+        name: Doku-Form und Herkunftsformeln (R2)
+        entry: uv run python scripts/check_doku.py
+        language: system
+        pass_filenames: false
+        files: ^(docs/.*\.md|CLAUDE\.md|README\.md)$
       - id: pytest
         name: pytest
         entry: uv run pytest -q

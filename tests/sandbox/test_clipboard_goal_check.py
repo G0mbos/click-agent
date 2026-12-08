@@ -365,12 +365,12 @@ def test_correct_first_value_is_not_retried(task: Task) -> None:
 
 def test_build_goal_check_for_file_goal_checks_the_file(tmp_path: Path, task: Task) -> None:
     target = tmp_path / "notiz.txt"
-    spec = FileGoal.model_validate({"path": str(target), "contains": ["Hallo BDS421"]})
+    spec = FileGoal.model_validate({"path": str(target), "contains": ["Hallo Welt"]})
     runner = Galculator()
     check = build_goal_check(spec, runner)
     assert isinstance(check, FileGoalCheck)
     assert check.check(task) is False
-    target.write_text("Hallo BDS421", encoding="utf-8")
+    target.write_text("Hallo Welt", encoding="utf-8")
     assert check.check(task) is True
     assert runner.calls == []
 

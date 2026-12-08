@@ -1,5 +1,5 @@
 # Recherche: `browser_toolset_20260801` für den Claude-Adapter
-Stand 2026-12-07 · Recherche des `researcher` · Grundlage: Entscheidung des Nutzers, auf der Website den Accessibility Tree zu nutzen (`docs/PROTOKOLL.md`, Eintrag 2026-12-07)
+Stand 2026-12-07 · Recherche des `researcher` · Grundlage: Entscheidung, auf der Website den Accessibility Tree zu nutzen (`docs/PROTOKOLL.md`, Eintrag 2026-12-07)
 
 ## Quellen (abgerufen 2026-12-07)
 - **[A]** Tool-Referenz, Status stable: https://platform.claude.com/docs/en/agents-and-tools/tool-use/browser-use-tool
