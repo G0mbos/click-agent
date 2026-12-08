@@ -18,6 +18,12 @@
 
 ---
 
+## 2026-12-08 – Freigabe vor jeder Doku-Änderung
+**Problem:** Was in die versionierte Doku kommt, war vor dem Schreiben nicht sichtbar; Abweichungen fielen erst im Diff auf.
+**Ansätze:** (1) Vorschau des Textes im Chat. (2) Bestätigungsdialog per Hook. (3) Beides.
+**Gewählt:** (3). Der Hauptagent zeigt vor jedem `doku`-Auftrag den genauen Text; `guard.py` fragt bei jedem Schreibzugriff von `doku` auf die Doku nach (ask statt allow, D3). Grund: Die Vorschau zeigt den Zusammenhang, der Dialog stellt sicher, dass nichts ohne Freigabe geschrieben wird.
+**Verworfen:** (1) allein, weil nicht erzwungen; (2) allein, weil ohne Überblick vorab.
+
 ## 2026-12-08 – Doku nur über den Subagent `doku`
 **Problem:** Die versionierte Doku enthielt Inhalte, die keine Entscheidungswege sind (Motivation, Meinungen, Fragen an Claude, Herkunftsangaben). Geschrieben hat der Hauptagent nach Textregeln, nichts hat das erzwungen.
 **Ansätze:** (1) Regeln im Text schärfen. (2) Subagent `doku` ohne Sperre. (3) Subagent `doku` plus Erzwingung.

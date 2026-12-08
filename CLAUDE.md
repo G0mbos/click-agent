@@ -107,6 +107,7 @@ docs/                     ← Projekt, Protokoll, Regeln, Strategie, Recherchen
 - **Fragen vor Annahmen:** Ist nicht eindeutig, was genau gemacht werden soll (Ziel, Umfang, Variante, Werte), zuerst den Nutzer fragen, statt selbst zu entscheiden und loszulegen. Lieber eine Frage zu viel. Fragen gebündelt stellen, jeweils mit Empfehlung. Erst arbeiten, wenn der Auftrag klar ist.
 - **Lernmodus:** Bei nicht-trivialen Änderungen kurz erklären, was und warum (Alternativen in einem Satz); neue Begriffe beim ersten Auftreten erklären; im Zweifel die verständlichere Lösung.
 - **Protokoll-Pflicht:** Probleme, Ansätze und Entscheidungen mit sachlichem Grund gehen sofort über den Subagent `doku` in [docs/PROTOKOLL.md](docs/PROTOKOLL.md) (Format erzwungen: `scripts/check_doku.py`, R2). Nicht eintragen, wenn der Nutzer „tracke das nicht“ sagt.
+- **Freigabe vor Doku-Änderungen:** Vor jedem `doku`-Auftrag zeigt der Hauptagent im Chat den genauen neuen Text (bei Änderungen vorher/nachher) und wartet auf die Freigabe. Jeder Schreibzugriff von `doku` wird zusätzlich im Dialog bestätigt (erzwungen: D3).
 - **Versionierte Doku = Arbeitsweise und Entscheidungswege:** keine Lern-Fragen oder Q&A, keine Sitzungsnotizen, nichts Persönliches, keine Herkunftsangaben; geschrieben nur vom Agenten `doku`. Erklärungen für den Nutzer gehören in den Chat.
 - Neue Infos in die passende Datei in `docs/`, Datum aktualisieren, bei Widersprüchen nachfragen, relative Zeitangaben als Datum.
 - In der README festhalten, wie KI eingesetzt wurde.

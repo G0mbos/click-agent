@@ -20,7 +20,7 @@
 | Q2 | Keine Secrets | gitleaks in pre-commit und CI | Security-Guide |
 | M1 | `mutmut print-time-estimates` nicht ausführen (leert in mutmut 3.10.0 die Zuordnung Test → Funktion in `mutants/mutmut-stats.json`, danach gilt jeder Mutant als „no tests“) | Claude-Hook `guard.py` | Befund des `researcher`, 2026-12-06 (`docs/PROTOKOLL.md`) |
 | R1 | Verweise in `CLAUDE.md`, `docs/` und `.claude/rules/` zeigen auf existierende Dateien; `CLAUDE.md` ≤ 200 Zeilen | `scripts/check_doc_refs.py` in pre-commit | Falsche oder fehlende Dateien kosten Tokens; Claude-Doku: „target under 200 lines“ |
-| D3 | Versionierte Doku (`docs/**`, `CLAUDE.md`, `README.md`) schreibt nur der Subagent `doku` | Claude-Hook `guard.py` (Edit/Write) | Doku enthielt Motivation, Meinungen und Fragen an Claude statt Entscheidungswegen (2026-12-08) |
+| D3 | Versionierte Doku (`docs/**`, `CLAUDE.md`, `README.md`) schreibt nur der Subagent `doku`, jeder Schreibzugriff mit Bestätigung im Dialog | Claude-Hook `guard.py` (Edit/Write) | Doku enthielt Motivation, Meinungen und Fragen an Claude statt Entscheidungswegen (2026-12-08) |
 | R2 | Protokoll im festen Format (nur Felder Problem, Ansätze, Gewählt, Verworfen, Ergebnis; Problem keine Frage); keine Herkunftsformeln (Liste in der Spezifikation von `check_doku.py`) in der Doku | `scripts/check_doku.py` in pre-commit | wie D3 |
 
 Nicht erzwingbar und deshalb weiter als Text: Inhalt der Doku (was ein Entscheidungsweg ist; Form und Schreibrecht erzwingen D3 und R2), Lernmodus, Kostenregel für Pushes (teilweise: Push nur über den `verifier`).
@@ -68,7 +68,7 @@ Pfade werden normalisiert (Backslash → Slash, unter Windows ohne Beachtung der
 | `src/**` | `developer`, `test-writer` | Hauptagent → deny **D1**; andere → deny **D2** |
 | `scripts/**`, `.claude/hooks/**` (die Guards selbst) | `developer`, `test-writer` → **ask** (**C1**) | Hauptagent → deny **D1**; andere → deny **D2** |
 | `.claude/settings.json`, `.claude/settings.local.json`, `.claude/agents/**`, `.claude/rules/**`, `.pre-commit-config.yaml`, `.github/workflows/**` | – | alle → **ask** (**C1**), der Nutzer bestätigt |
-| `docs/**`, `CLAUDE.md`, `README.md` (versionierte Doku) | `doku` | Hauptagent und alle anderen Subagents → deny **D3** |
+| `docs/**`, `CLAUDE.md`, `README.md` (versionierte Doku) | `doku` (nur nach Bestätigung, ask **D3**) | Hauptagent und alle anderen Subagents → deny **D3** |
 | alles andere (z. B. `CLAUDE.local.md`, `.claude/handoffs/`, `pyproject.toml`) | alle | – |
 
 Begründungstexte nennen das Ziel, z. B. D1: „Code schreibt der `developer` (Tests: `test-writer`). Bitte delegieren.“
@@ -138,7 +138,7 @@ Begründungstexte nennen das Ziel, z. B. D1: „Code schreibt der `developer` (T
 
 ### D3 (2026-12-08): Doku nur durch `doku`
 - Gilt für Edit, Write und NotebookEdit auf `docs/**` (alle Dateitypen, auch `ARBEITSWEISE.html`), `CLAUDE.md` und `README.md` im Projektwurzelverzeichnis. Normalisierung wie bei den übrigen Dateiregeln (Backslash, `..`, unter Windows ohne Beachtung der Groß-/Kleinschreibung, relative Pfade über `cwd`).
-- `agent_type == "doku"` → allow. Hauptagent (leer/fehlend) und jeder andere Subagent → deny **D3**. Die Meldung enthält „D3“ und „an `doku` delegieren“.
+- `agent_type == "doku"` → **ask D3**; die Meldung enthält „D3“ und „Freigabe“, der Dialog zeigt den Diff. Hauptagent (leer/fehlend) und jeder andere Subagent → deny **D3** wie bisher; diese Meldung enthält „D3“ und „an `doku` delegieren“.
 - Nicht betroffen (allow wie bisher): `CLAUDE.local.md`, `docs`-ähnliche Namen außerhalb des Ordners (z. B. `docsx/a.md`, `src/docs/a.md` folgt der Regel für `src/`), `CLAUDE.md` bzw. `README.md` in Unterordnern (z. B. `sandbox/README.md`), Pfade außerhalb des Projekts.
 - Vorrang: Die Regeln für geschützte Konfiguration (C1), `tests/`, `src/` und Guard-Code bleiben unverändert.
 - Grenze: Schreiben per Shell (`sed -i`, `>`) erkennt der Hook nicht; dagegen steht R2 beim Commit.

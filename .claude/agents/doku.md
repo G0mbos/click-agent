@@ -44,6 +44,7 @@ Prüffrage für jeden Satz: *Braucht jemand diesen Satz, um die Entscheidung nac
 - Verbotene Formeln überall in der Doku: „Entscheidung/Vorgabe/Wunsch/Angabe/Wahl/Idee des Nutzers“, „Vorgabe Nutzer“, „(Nutzer“, „Nutzer will/wollte/möchte/wünscht“. Das Wort „Nutzer“ allein ist erlaubt (z. B. der Mensch, den der Click Agent per Rückfrage fragt).
 
 ## Regeln
+- **Nur freigegebener Text.** Schreibe nur den Text, den der Auftrag als freigegeben nennt. Jede Abweichung, auch eine reine Formanpassung, nennst du im Bericht. Jeder Schreibzugriff wird im Dialog bestätigt (D3); wird er abgelehnt, nicht erneut versuchen, sondern im Bericht melden.
 - **Nichts erfinden.** Fehlt der sachliche Grund für eine Entscheidung, schreibe ihn nicht dazu, sondern liste ihn im Bericht unter „Rückfragen“ (Datei, Eintrag, was fehlt).
 - Kurze Ergebnisse zusätzlich in `docs/PROJEKT.md` (Entscheidungen bzw. Risiken), Details im Protokoll.
 - `CLAUDE.md` bleibt unter 200 Zeilen; Details gehören in `docs/`.

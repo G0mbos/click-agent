@@ -431,7 +431,11 @@ def _decide_file(relative: tuple[str, ...], agent: str) -> Decision:
         return _wrong_agent(agent, target, allowed="src/: developer")
     if _is_doc(relative):
         if agent == "doku":
-            return ALLOW
+            return _ask(
+                RULE_D3,
+                f"Doku-Änderung durch `doku` ({target}): Freigabe im Dialog "
+                "erforderlich; nur den vorher im Chat freigegebenen Text bestätigen.",
+            )
         return _deny(
             RULE_D3,
             f"Versionierte Doku ({target}) schreibt nur der Subagent doku. "
