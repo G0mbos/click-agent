@@ -3,7 +3,7 @@
 > Einstieg für jede Sitzung: Inhaltsverzeichnis, harte Regeln, Befehle. Details stehen in `docs/`.
 > Diese Datei bleibt unter 200 Zeilen (erzwungen durch `scripts/check_doc_refs.py`). Neues Wissen kommt in die passende Datei in `docs/`, hier nur ein Verweis.
 
-**Stand:** 2026-12-08 · **Status:** Meilenstein 1: Bausteine 1–12 fertig und in `main`, Repo öffentlich · **Deadline:** keine · **Branch:** `feat/doku-agent`
+**Stand:** 2026-12-08 · **Status:** Meilenstein 1: Bausteine 1–12 fertig und in `main`, Repo öffentlich · **Deadline:** keine · **Branch:** `docs/branch-schutz`
 
 ## Worum es geht
 Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) über Screenshots bedient, innerhalb eines eigenen **Agent Harness** (Schleife beobachten → entscheiden → ausführen → prüfen). Lokal mit GUI-Owl-1.5-8B (vLLM), Referenz und Fallback Claude Sonnet 5.5. Proof of Concept an 1–2 Programmen, gemessen mit 6 Messwerten (lokal, Sonnet, hybrid).
@@ -39,9 +39,7 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Security-Guide-Notizen | [docs/SECURITY-GUIDE-NOTIZEN.md](docs/SECURITY-GUIDE-NOTIZEN.md) |
 
 ## Als Nächstes
-1. Entscheiden: Branch-Schutz für `main` (kein direkter Push oder Force-Push, Merge nur mit grünen Checks), möglich seit das Repo öffentlich ist.
-2. Später: Live-Test Subagents (Kompaktier-Hooks, 200k-Grenze, `maxTurns`), siehe `docs/RECHERCHE-KONTEXT.md`; danach `SubagentStop`-Hook zur Berichtsprüfung (Test-first).
-3. Meilenstein 2 und 3 laut `docs/PROJEKT.md` (Eskalation zu GUI-Owl und Sonnet in M3).
+1. Meilenstein 2 und 3 laut `docs/PROJEKT.md` (Eskalation zu GUI-Owl und Sonnet in M3).
 
 ## Harte Regeln
 **Sicherheit**
@@ -85,7 +83,7 @@ uv run ruff check; uv run ruff format --check
 uv run pre-commit run --all-files
 ```
 - Git-Workflow: Feature-Branch → `gh pr create` → CI: „Checks“ und gitleaks (kostenlos); „Security Gate (Claude)“ (bezahlt) nur mit Label `security-review` und nach grünen Checks. ✅ mergen, ❌ Befunde beheben, gesammelt pushen.
-- Repo öffentlich (seit 2026-12-07). Branch-Schutz für `main` ist damit möglich, aber noch nicht eingerichtet: Bis dahin blockiert nichts den Merge-Button **technisch**.
+- Repo öffentlich (seit 2026-12-07). Branch-Schutz für `main` (seit 2026-12-08): Merge nur per PR mit grünen Checks „Checks (ruff, mypy, pytest)“ und „Secret Scanning (gitleaks)“, gilt auch für Admins; kein Force-Push, kein Löschen. Gemergte Branches löscht GitHub automatisch.
 
 ## Projektstruktur
 ```

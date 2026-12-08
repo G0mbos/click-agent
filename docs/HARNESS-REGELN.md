@@ -8,7 +8,7 @@
 
 | ID | Regel | Mechanismus | Anlass |
 |---|---|---|---|
-| G1 | Kein Commit bzw. Push, während `main` ausgecheckt ist; kein Push nach `main` | Claude-Hook `guard.py` + pre-commit `no-commit-to-branch` | GitHub Free hat keinen Branch-Schutz |
+| G1 | Kein Commit bzw. Push, während `main` ausgecheckt ist; kein Push nach `main` | Claude-Hook `guard.py` + pre-commit `no-commit-to-branch` | Lokale Sperre vor dem Push; serverseitig zusätzlich Branch-Schutz für `main` (seit 2026-12-08) |
 | G2 | Hooks nicht umgehen (`--no-verify`, `commit -n`, `SKIP=`, `core.hooksPath`) | Claude-Hook `guard.py` | Regel in der Definition des `verifier` |
 | G3 | Kein Force-Push, kein `reset --hard`, kein `clean -f` | Claude-Hook `guard.py` | Datenverlust |
 | G4 | Unprüfbare Shell-Befehle (zu tief verschachtelt, kodiert) | Claude-Hook `guard.py` | Befund des `verifier`, 2026-12-03 |
