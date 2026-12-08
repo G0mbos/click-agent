@@ -17,6 +17,11 @@
 
 ---
 
+## 2026-12-08 – GPU-Server verfügbar
+**Problem:** Meilenstein 3 braucht einen GPU-Server für GUI-Owl-1.5-8B mit vLLM. Bisher war nur die Hardware aus dem Briefing bekannt (Hetzner GEX45, 24 GB VRAM), nicht geprüft.
+**Ergebnis:** BDS421 hat den Server bereitgestellt, der SSH-Zugang per Schlüssel funktioniert. Geprüft: Debian 13, Docker 29.10.1, NVIDIA RTX 4000 SFF Ada mit **20 GB VRAM** (nicht 24 GB), NVIDIA Container Toolkit läuft (GPU im Container sichtbar). Zugangsdaten stehen nicht im Repo.
+**Folge:** Mit 20 GB wird es für GUI-Owl-1.5-8B in BF16 (rund 16–17 GB Gewichte) samt KV-Cache und Screenshot-Tokens eng; die Quantisierungsfrage (FP8, AWQ) wird damit wichtiger. Programme mit Oberfläche laufen auf dem Server ohne Bildschirm im Sandbox-Container (virtuelles X11-Display); die Demo-Oberfläche ist per SSH-Tunnel erreichbar.
+
 ## 2026-12-07 – Repo öffentlich statt Einladung
 **Problem:** BDS421 braucht Lesezugriff. Bei GitHub Free gibt es für private Repos in einem persönlichen Konto keine Rolle „Read“: Collaborators bekommen immer Schreibrechte.
 **Gewählt (Entscheidung des Nutzers):** Repo öffentlich gemacht (nach dem Merge von PR #3). Grund: Es enthält nichts Vertrauliches, und die alte Historie, die über die Seiten von PR #1/#2 sichtbar bleibt, ist unkritisch. Vorher lief gitleaks über alle Refs, einschließlich der PR-Refs. Einziger Treffer war der absichtliche Fake-Key aus dem Gate-Gegentest (PR #2, geschlossen).

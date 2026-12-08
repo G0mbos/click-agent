@@ -111,11 +111,11 @@ Wiederverwendet werden Ideen aus der Docker-Umgebung der Anthropic-Computer-Use-
 | Claude-Anbindung | `anthropic`-SDK (feste Version, `max_retries=3`) | Adapter `deciders/claude.py`, echter Client `deciders/claude_client.py` |
 | Demo-Oberfläche | Starlette, uvicorn, websockets, noVNC (Live-Bildschirm) | `ui/`; Stopp, Begründung und Rückfrage in der Web-UI |
 | Konfiguration und Validierung | pydantic, pydantic-settings | Daten von außen werden zur Laufzeit validiert |
-| Hardware | Hetzner GEX45, 24 GB VRAM, ca. 214 €/Monat | Specs und Preis noch nicht geprüft |
+| Hardware | Hetzner-GPU-Server mit NVIDIA RTX 4000 SFF Ada, **20 GB VRAM** | verfügbar seit 2026-12-08, von BDS421 bereitgestellt; Specs geprüft, Preis nicht |
 | Programmiersprache | **Python** | festgelegt, passt zu vLLM, Anthropic-SDK, Playwright und pyautogui |
 | Paketmanager | **uv** 0.13.10 (installiert am 2026-12-01) | schnell, verwaltet venv und Abhängigkeiten über `pyproject.toml` und `uv.lock` |
 | Agent-Umgebung | **Debian-Container (Docker)** mit Xvfb, openbox, x11vnc, Chromium und galculator (`sandbox/`) | isoliert, per Neustart zurücksetzbar, Standard bei Computer-Use; Windows-VM später möglich |
-| GPU-Server | Linux (Ubuntu) | vLLM läuft unter Linux |
+| GPU-Server | Debian 13, Docker 29.10.1, NVIDIA Container Toolkit | vLLM läuft unter Linux; Zugang per SSH-Schlüssel (nicht im Repo) |
 | Entwicklungsrechner | Windows 11 | Docker Desktop 4.100.1 (Engine 29.9.3, aktualisiert am 2026-11-27) und WSL2 (Ubuntu) sind installiert. |
 | MCP-Server (vorgemerkt) | Doku-Server (z. B. Context7), Playwright-MCP | noch nicht installiert. Doku-Server ab M1, falls veraltete Doku stört; Playwright-MCP ab M2 zum Erkunden der Testprogramme |
 | Claude-Tools | Computer-Use-Tool und `browser_toolset` der Claude API | Doku: platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool; Fakten in den Recherche-Dateien |
@@ -187,9 +187,9 @@ Das Briefing setzt den Server an Schritt 1. **Entschieden:** zuerst die Basis mi
 - Ist KI-Nutzung beim Coden erlaubt bzw. soll sie offengelegt werden?
 
 **Intern:**
-- **Welche Quantisierung nehmen wir für GUI-Owl-1.5-8B?** Infrage kommen BF16 (keine), FP8, AWQ bzw. GPTQ 4-Bit. Kriterien: passt es mit KV-Cache und Screenshot-Tokens in 24 GB VRAM, wie stark sinkt die Klickgenauigkeit (Action Accuracy), unterstützt vLLM das Format, gibt es fertige quantisierte Gewichte? → **Wird getestet, sobald die GPU gemietet ist** (Meilenstein 3).
+- **Welche Quantisierung nehmen wir für GUI-Owl-1.5-8B?** Infrage kommen BF16 (keine), FP8, AWQ bzw. GPTQ 4-Bit. Kriterien: passt es mit KV-Cache und Screenshot-Tokens in 20 GB VRAM, wie stark sinkt die Klickgenauigkeit (Action Accuracy), unterstützt vLLM das Format, gibt es fertige quantisierte Gewichte? → **Wird getestet, sobald die GPU gemietet ist** (Meilenstein 3).
 - ~~Agent Harness: eigener oder bestehender?~~ **Entschieden am 2026-12-04: eigener Harness**, siehe [RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md).
-- Modellversion, Server-Specs und Preis aus dem Briefing sind noch nicht nachgeprüft.
+- Modellversion und Preis aus dem Briefing sind noch nicht nachgeprüft. Die Server-Specs sind geprüft (2026-12-08): 20 GB statt 24 GB VRAM.
 
 ## 11. Verbesserungsvorschläge fürs Team
 1. Erst prüfen, ob die Zielprogramme eine API, CLI oder einen Import haben. Klicken nur, wo es keinen anderen Weg gibt.
