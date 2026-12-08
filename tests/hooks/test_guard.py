@@ -817,9 +817,9 @@ def test_main_asks_for_config_change_and_logs_it(tmp_path: Path) -> None:
     assert_log_entry(entries[0], rule="C1", action="ask", tool="Write", agent="developer")
 
 
-def test_main_allows_docs_edit_without_output_or_log(tmp_path: Path) -> None:
+def test_main_allows_doku_docs_edit_without_output_or_log(tmp_path: Path) -> None:
     target = str(tmp_path / "docs" / "notiz.md")
-    stdin = hook_input(tmp_path, {"file_path": target}, "Edit", agent_type="developer")
+    stdin = hook_input(tmp_path, {"file_path": target}, "Edit", agent_type="doku")
 
     result = run_guard(stdin, project_dir=tmp_path, cwd=tmp_path)
 
