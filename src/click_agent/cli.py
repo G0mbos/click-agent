@@ -241,7 +241,7 @@ def build_decider(
     toolset: Toolset,
     claude: ClaudeSettings | None,
     gui_owl: GuiOwlSettings | None,
-) -> Decider:  # pragma: no cover  (baut echte Clients; nur mit Key nutzbar)
+) -> Decider:
     """Neuer Decider für genau einen Lauf; wirft `ValueError`, wenn die Einstellungen fehlen."""
     if model == "gui-owl":
         if gui_owl is None:
