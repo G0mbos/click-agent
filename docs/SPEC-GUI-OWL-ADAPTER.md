@@ -1,6 +1,6 @@
 # Spezifikation: GUI-Owl-Adapter und Modellwahl (M2, Baustein 13)
 
-**Stand:** 2026-12-09 · **Version:** 1.0
+**Stand:** 2026-12-09 · **Version:** 1.1
 
 ## 1. Ziel und Umfang
 - GUI-Owl-1.5-8B (lokal über vLLM) entscheidet als zweiter `Decider` neben Claude.
@@ -30,6 +30,7 @@
 - **Ergebnis des vorigen Schritts** steht als Text vor dem nächsten Bild, wenn er nicht normal ausgeführt wurde:
   - `DENIED`, `EXECUTION_ERROR`, `DECISION_ERROR`: `(not executed: <detail>)`
   - `HUMAN_ANSWER`: `Answer from the user: <detail>`
+  - `GOAL_NOT_MET` (Erfolg gemeldet, `GoalCheck` sagt nein): `(not finished: the goal is not reached yet)`
   - In der `Step N:`-Zeile steht derselbe Zusatz.
 - Steht die Historie des Laufkerns auf leer, beginnt der Adapter von vorn (wie Claude).
 
@@ -48,10 +49,10 @@
 | `left_click` / `right_click` / `middle_click` | `Click(button)` | |
 | `double_click` / `triple_click` | `Click(left, count=2/3)` | |
 | `left_click_drag` | `Drag(start, end=coordinate)` | `start` = letzte Mausposition (letzter Punkt von Click, Drag oder Scroll in diesem Lauf). Gibt es keine → `DecisionError` |
-| `scroll` | `Scroll(point, dx=0, dy=−pixels)` | GUI-Owl: positiv = hoch, bei uns `dy` positiv = runter. Die Einheit sind Mausrad-Rasten wie in der Referenz (pyautogui). `point` = `coordinate`, sonst letzte Mausposition, sonst Bildschirmmitte. `pixels == 0` → `DecisionError` |
+| `scroll` | `Scroll(point, dx=0, dy=−pixels)` | GUI-Owl: positiv = hoch, bei uns `dy` positiv = runter. Die Einheit sind Mausrad-Rasten wie in der Referenz (pyautogui). `point` = `coordinate`, sonst letzte Mausposition, sonst Bildschirmmitte. `pixels` fehlt, ist `null` oder `0` → `DecisionError`; maßgeblich ist nur `pixels`. |
 | `hscroll` | `Scroll(point, dx=pixels, dy=0)` | positiv = rechts (pyautogui, unsicher). Punkt wie bei `scroll` |
 | `type` | `TypeText(text)` | |
-| `key` | `Key(keys)` | Ein Eintrag wie `"ctrl+c"` wird an `+` getrennt. Unbekannte Namen → `DecisionError` |
+| `key` | `Key(keys)` | `keys` muss eine nicht leere Liste von Tastennamen sein. Ein Eintrag wie `"ctrl+c"` wird an `+` getrennt. Unbekannte oder leere Namen → `DecisionError` |
 | `wait` | `Wait(seconds=time)` | `time` fehlt → 1 s |
 | `terminate` | `Finish(claimed=status, reason=Action-Text)` | Den Erfolg entscheidet `GoalCheck` |
 | `answer` | `Finish(success, reason=text)` | |
@@ -68,6 +69,7 @@ Erlaubte Aktionsarten, Bestätigungen und Budgets prüft danach die Policy wie b
 ## 8. Fehler
 - Verbindungsfehler, Timeout, 408/409/429/5xx nach den Retries des SDK → `DecisionError` (der Laufkern zählt Fehlversuche).
 - 400, 401, 403, 404 → `GuiOwlFatalError` (der Lauf endet mit `CRASH`). Die Meldung enthält nie den Key.
+- Die Meldung nennt den Typ der SDK-Ausnahme und, falls vorhanden, den HTTP-Statuscode, nie den Key.
 
 ## 9. Modellwahl
 - `ModelChoice = Literal["claude-haiku-5-5", "claude-sonnet-5-5", "gui-owl"]`, Standard `claude-haiku-5-5`.

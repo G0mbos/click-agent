@@ -262,6 +262,62 @@ def test_decision_error_step_does_not_break_the_window() -> None:
     assert "(not executed: mouse_move nicht unterstützt)" in user_text(request)
 
 
+# --- Abgelehntes Ende: GOAL_NOT_MET (Abschnitt 4) --------------------------------------------
+
+NOT_FINISHED = "(not finished: the goal is not reached yet)"
+GOAL_NOT_MET_DETAIL = "Ziel laut GoalCheck nicht erreicht"
+
+
+def _run_rejected_finishes(steps: int, *, window: int = 5) -> FakeChatClient:
+    """Das Modell meldet in jedem Schritt Erfolg; der Laufkern lehnt jedes Mal ab (GOAL_NOT_MET)."""
+    replies = [
+        answer(f"The task is done ({k}).", "terminate", status="success")
+        for k in range(1, steps + 1)
+    ]
+    decider, client, _ = make_decider(replies, GuiOwlConfig(image_window=window))
+    history: list[StepRecord] = []
+    for k in range(1, steps + 1):
+        decision = decider.decide(context(history, screen=screen_2560(), image=shot(k)))
+        history.append(step(k, decision.action, StepOutcome.GOAL_NOT_MET, GOAL_NOT_MET_DETAIL))
+    return client
+
+
+def test_goal_not_met_is_noted_before_next_image() -> None:
+    client = _run_rejected_finishes(2)
+    parts = parts_of(messages_of(client.requests[1])[-1])
+    note_indices = [
+        i for i, p in enumerate(parts) if p["type"] == "text" and NOT_FINISHED in str(p["text"])
+    ]
+    assert note_indices, f"Zusatz {NOT_FINISHED!r} fehlt in der letzten Nutzernachricht"
+    assert note_indices[0] < [p["type"] for p in parts].index("image_url")
+
+
+def test_goal_not_met_step_line_carries_not_finished_note() -> None:
+    client = _run_rejected_finishes(3, window=1)
+    lines = step_lines(client.requests[2])
+    assert lines[0].startswith("Step 1:")
+    assert "The task is done (1)." in lines[0]
+    assert NOT_FINISHED in lines[0]
+    assert lines[1].startswith("Step 2:")
+    assert NOT_FINISHED in lines[1]
+
+
+@pytest.mark.parametrize("window", [1, 5])
+def test_goal_not_met_note_does_not_leak_german_detail(window: int) -> None:
+    client = _run_rejected_finishes(3, window=window)
+    text = user_text(client.requests[2])
+    assert NOT_FINISHED in text
+    assert GOAL_NOT_MET_DETAIL not in text
+    assert "not executed" not in text
+
+
+@pytest.mark.parametrize("window", [1, 5])
+@pytest.mark.parametrize("outcome", [o for o in StepOutcome if o is not StepOutcome.GOAL_NOT_MET])
+def test_other_outcomes_get_no_not_finished_note(outcome: StepOutcome, window: int) -> None:
+    client, _ = _run(2, window=window, outcomes={1: (outcome, "irgendein Detail")})
+    assert "not finished" not in user_text(client.requests[1])
+
+
 # --- Neustart --------------------------------------------------------------------------------
 
 
