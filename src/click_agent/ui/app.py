@@ -26,6 +26,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from click_agent.cli import TaskFile
+from click_agent.model_choice import ModelChoice
 from click_agent.ui.plan import StartRequest, build_run_plan
 from click_agent.ui.session import RunSession, SessionBusy, Subscription
 
@@ -110,6 +111,7 @@ def create_app(
     allowed_origins: Sequence[str],
     novnc_dir: Path,
     vnc_address: str,
+    models: Sequence[ModelChoice] = ("claude-haiku-5-5",),
 ) -> Starlette:
     origins = frozenset(allowed_origins)
     vnc_host, _, vnc_port = vnc_address.rpartition(":")

@@ -22,6 +22,7 @@ from pydantic import (
 from click_agent.cli import DomGoal, FileGoal, GoalSpec, TaskFile, Toolset, load_task_file
 from click_agent.core.budget import BudgetLimits
 from click_agent.domain.task import Task
+from click_agent.model_choice import ModelChoice
 
 MAX_COST_USD = Decimal("0.30")
 MAX_STEPS = 30
@@ -37,6 +38,7 @@ class StartRequest(BaseModel):
     template: str
     goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
     max_cost_usd: Decimal = Field(gt=0, le=MAX_COST_USD, allow_inf_nan=False)
+    model: ModelChoice = "claude-haiku-5-5"
 
     @field_validator("max_cost_usd", mode="before")
     @classmethod
@@ -59,6 +61,7 @@ class RunPlan(BaseModel):
     goal: GoalSpec | None  # None: Freitext, ungeprüft
     verified: bool
     toolset: Toolset = "computer"
+    model: ModelChoice
     cdp_url: str | None = None  # nur im Browser-Modus, aus dem `DomGoal` der Vorlage
 
 
@@ -93,6 +96,7 @@ def build_run_plan(template: TaskFile, template_name: str, request: StartRequest
         goal=template.goal if verified else None,
         verified=verified,
         toolset=template.toolset,
+        model=request.model,
         cdp_url=cdp_url,
     )
 

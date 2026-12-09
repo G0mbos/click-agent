@@ -33,6 +33,7 @@ from click_agent.deciders.claude_client import (
 from click_agent.deciders.image_scaler import PillowImageScaler
 from click_agent.domain.actions import ClickRef, FillRef, TypeText
 from click_agent.domain.task import ScreenSize, Task
+from click_agent.model_choice import ModelChoice as ModelChoice
 from click_agent.record.jsonl import JsonlRecorder, events_path
 from click_agent.sandbox.browser import BrowserEnvironment, CdpPageDriver
 from click_agent.sandbox.commands import SubprocessRunner

@@ -18,6 +18,11 @@
 
 ---
 
+## 2026-12-09 – GUI-Owl-Server: 5 Bilder pro Anfrage
+**Problem:** Der Server nahm 2 Bilder pro Anfrage an; damit sieht GUI-Owl nur das aktuelle und ein früheres Bild. Im Training waren es 5 (aktuelles Bild und die letzten 4 Schritte).
+**Gewählt:** `--limit-mm-per-prompt {"image":5,"video":0}`, Bildfenster im Adapter konfigurierbar (Standard 5). Grund: Format wie im Training; 5 Bilder à ca. 1000 Tokens passen in 16384 Tokens. Der Speicher der GPU blieb beim Neustart unverändert (17,7 von 20 GB).
+**Verworfen:** 2 Bilder beibehalten (weniger Kontext als im Training), 3 Bilder (Vorschlag der Entwickler nur bei Speichermangel).
+
 ## 2026-12-09 – Reihenfolge: zuerst Vergleich GUI-Owl gegen Sonnet
 **Problem:** Die Zwischenmeilensteine für ein Kanzlei-Zielprogramm standen vor dem Vergleich der Modelle. Damit hätte die Messung auf die Auswahl und den Bau des Zielprogramms gewartet.
 **Ansätze:** (A) Zuerst das Kanzlei-Zielprogramm, dann vergleichen. (B) Zuerst GUI-Owl-Adapter und Vergleich auf den vorhandenen Zielen, danach das Kanzlei-Zielprogramm.
