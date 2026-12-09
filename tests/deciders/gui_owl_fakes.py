@@ -36,7 +36,7 @@ RETRY_HINT = (
     "<tool_call>{...}</tool_call>."
 )
 SCALED_PREFIX = b"SCALED|"
-ALL_KINDS = frozenset(ActionKind)
+EXECUTABLE_KINDS = frozenset(ActionKind) - {ActionKind.REQUEST_INPUT, ActionKind.FINISH}
 
 
 # --- Antworten bauen ------------------------------------------------------------------------
@@ -165,7 +165,7 @@ def make_task(screen: ScreenSize | None = None, goal: str = GOAL) -> Task:
         id="t-gui-owl",
         goal=goal,
         screen=screen if screen is not None else screen_1280(),
-        allowed_kinds=ALL_KINDS,
+        allowed_kinds=EXECUTABLE_KINDS,
     )
 
 
