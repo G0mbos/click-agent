@@ -56,6 +56,7 @@ function setRunning(value) {
   $('start').disabled = value;
   $('stop').disabled = !value;
   $('template').disabled = value;
+  $('model').disabled = value;
   $('goal').disabled = value;
   $('budget').disabled = value;
 }
@@ -292,6 +293,18 @@ async function loadTemplates() {
   fillTemplates(await response.json());
 }
 
+async function loadModels() {
+  const response = await fetch('/api/models');
+  const models = await response.json();
+  const select = $('model');
+  select.replaceChildren();
+  for (const model of models) {
+    const option = el('option', '', model.title);
+    option.value = model.name;
+    select.append(option);
+  }
+}
+
 function message(text) {
   $('form-message').textContent = text;
 }
@@ -301,11 +314,13 @@ async function onStart(event) {
   message('');
   const body = {
     template: $('template').value,
+    model: $('model').value,
     goal: $('goal').value,
     max_cost_usd: Number($('budget').value).toFixed(2),
   };
   const { status, data } = await postJson('/api/start', body);
   if (status === 409) message('Es läuft bereits ein Lauf.');
+  else if (status === 400) message(data.error || 'Modell nicht verfügbar.');
   else if (status === 422) message('Eingabe ungültig: ' + (data.fields || []).join(', '));
   else if (status !== 202) message('Start fehlgeschlagen (' + status + ').');
 }
@@ -339,7 +354,7 @@ $('goal').addEventListener('input', () => {
   updateGoalHint();
 });
 
-loadTemplates().then(() => {
+Promise.all([loadTemplates(), loadModels()]).then(() => {
   connectEvents();
   connectScreen();
 });

@@ -9,7 +9,7 @@ import time
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import IO, Annotated, Literal
+from typing import IO, Annotated, Literal, get_args
 
 from pydantic import (
     BaseModel,
@@ -21,7 +21,7 @@ from pydantic import (
 )
 
 from click_agent.core.budget import BudgetLimits
-from click_agent.core.protocols import Environment, RecordedEvent
+from click_agent.core.protocols import Decider, Environment, RecordedEvent
 from click_agent.core.runner import RunConfig, RunnerDeps, RunResult, run
 from click_agent.core.state_machine import RunState
 from click_agent.deciders.claude import ClaudeConfig, ClaudeDecider
@@ -30,10 +30,18 @@ from click_agent.deciders.claude_client import (
     ClaudeSettings,
     build_anthropic,
 )
+from click_agent.deciders.gui_owl import GuiOwlConfig, GuiOwlDecider
+from click_agent.deciders.gui_owl_client import GuiOwlSettings, OpenAIChatClient, build_openai
 from click_agent.deciders.image_scaler import PillowImageScaler
 from click_agent.domain.actions import ClickRef, FillRef, TypeText
 from click_agent.domain.task import ScreenSize, Task
-from click_agent.model_choice import ModelChoice as ModelChoice
+from click_agent.model_choice import (
+    DEFAULT_MODEL,
+    KEY_VARIABLES,
+)
+from click_agent.model_choice import (
+    ModelChoice as ModelChoice,
+)
 from click_agent.record.jsonl import JsonlRecorder, events_path
 from click_agent.sandbox.browser import BrowserEnvironment, CdpPageDriver
 from click_agent.sandbox.commands import SubprocessRunner
@@ -174,6 +182,9 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     run_parser = sub.add_parser("run", help="Eine Aufgabe ausführen")
     run_parser.add_argument("task_file", type=Path)
     run_parser.add_argument("--out", type=Path, required=True)
+    run_parser.add_argument(
+        "--model", choices=get_args(ModelChoice.__value__), default=DEFAULT_MODEL
+    )
     ui_parser = sub.add_parser("ui", help="Demo-Oberfläche mit Live-Bildschirm starten")
     ui_parser.add_argument("--port", type=int, default=8080)
     ui_parser.add_argument("--host", default="0.0.0.0")  # noqa: S104  (im Container, Port nur lokal)
@@ -199,33 +210,93 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
         process.wait()
 
 
+def _claude_settings() -> ClaudeSettings | None:
+    try:
+        return ClaudeSettings(_env_file=None)
+    except ValidationError:
+        return None
+
+
+def _gui_owl_settings() -> GuiOwlSettings | None:
+    try:
+        return GuiOwlSettings(_env_file=None)
+    except ValidationError:
+        return None
+
+
+def available_models(
+    claude: ClaudeSettings | None, gui_owl: GuiOwlSettings | None
+) -> tuple[ModelChoice, ...]:
+    """Modelle, deren Einstellungen gültig sind (für die Demo-Oberfläche)."""
+    models: list[ModelChoice] = []
+    if claude is not None:
+        models += ["claude-haiku-5-5", "claude-sonnet-5-5"]
+    if gui_owl is not None:
+        models.append("gui-owl")
+    return tuple(models)
+
+
+def build_decider(
+    model: ModelChoice,
+    toolset: Toolset,
+    claude: ClaudeSettings | None,
+    gui_owl: GuiOwlSettings | None,
+) -> Decider:  # pragma: no cover  (baut echte Clients; nur mit Key nutzbar)
+    """Neuer Decider für genau einen Lauf; wirft `ValueError`, wenn die Einstellungen fehlen."""
+    if model == "gui-owl":
+        if gui_owl is None:
+            msg = f"{KEY_VARIABLES[model]} fehlt oder ist ungültig"
+            raise ValueError(msg)
+        owl_config = GuiOwlConfig()
+        return GuiOwlDecider(
+            owl_config, OpenAIChatClient(build_openai(gui_owl, owl_config)), PillowImageScaler()
+        )
+    if claude is None:
+        msg = f"{KEY_VARIABLES[model]} fehlt oder ist ungültig"
+        raise ValueError(msg)
+    config = ClaudeConfig(model=model, toolset=toolset)
+    return ClaudeDecider(
+        config, AnthropicMessagesClient(build_anthropic(claude, config)), PillowImageScaler()
+    )
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse(argv)
-    try:
-        settings = ClaudeSettings(_env_file=None)
-    except ValidationError:
-        print(
-            "Fehler: ANTHROPIC_API_KEY fehlt oder ist ungültig (Umgebungsvariable prüfen).",
-            file=sys.stderr,
-        )
-        return 2
     if args.command == "ui":
         from click_agent.ui.live import serve
 
+        claude = _claude_settings()
+        gui_owl = _gui_owl_settings()
         return serve(  # pragma: no cover
-            settings,
+            claude,
+            gui_owl,
+            models=available_models(claude, gui_owl),
             host=args.host,
             port=args.port,
             tasks=args.tasks,
             out=args.out,
             novnc=args.novnc,
         )
+    model: ModelChoice = args.model
+    claude = None
+    gui_owl = None
+    if model == "gui-owl":
+        gui_owl = _gui_owl_settings()
+        valid = gui_owl is not None
+        hint = "GUI_OWL_API_KEY fehlt oder ist ungültig, oder GUI_OWL_BASE_URL ist nicht erlaubt"
+    else:
+        claude = _claude_settings()
+        valid = claude is not None
+        hint = f"{KEY_VARIABLES[model]} fehlt oder ist ungültig"
+    if not valid:
+        print(f"Fehler: {hint} (Umgebungsvariable prüfen).", file=sys.stderr)
+        return 2
     try:
         taskfile = load_task_file(args.task_file)
     except ValueError as error:
         print(f"Fehler: {error}", file=sys.stderr)
         return 2
-    return _run_task(args.out, settings, taskfile)  # pragma: no cover
+    return _run_task(args.out, model, claude, gui_owl, taskfile)  # pragma: no cover
 
 
 def make_environment(
@@ -240,15 +311,16 @@ def make_environment(
 
 # Nicht testbar: startet ein Programm, nutzt Netzwerk und wartet; läuft nur im Container (e2e).
 def _run_task(  # pragma: no cover
-    out: Path, settings: ClaudeSettings, taskfile: TaskFile
+    out: Path,
+    model: ModelChoice,
+    claude: ClaudeSettings | None,
+    gui_owl: GuiOwlSettings | None,
+    taskfile: TaskFile,
 ) -> int:
     out.mkdir(parents=True, exist_ok=True)
-    config = ClaudeConfig(model="claude-haiku-5-5", toolset=taskfile.toolset)
     cdp_url = taskfile.goal.cdp_url if isinstance(taskfile.goal, DomGoal) else None
     deps = RunnerDeps(
-        decider=ClaudeDecider(
-            config, AnthropicMessagesClient(build_anthropic(settings, config)), PillowImageScaler()
-        ),
+        decider=build_decider(model, taskfile.toolset, claude, gui_owl),
         environment=make_environment(taskfile.toolset, cdp_url, taskfile.task.screen),
         human=ConsoleHumanGate(),
         goal_check=build_goal_check(taskfile.goal, SubprocessRunner()),

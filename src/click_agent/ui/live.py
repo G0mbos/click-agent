@@ -7,21 +7,24 @@ Programm. Nicht testbar ohne Bildschirm und Modell, deshalb ohne Abdeckung.
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
 import uvicorn
 
-from click_agent.cli import _MonotonicClock, _stop, launch_logged, make_environment
+from click_agent.cli import (
+    _MonotonicClock,
+    _stop,
+    build_decider,
+    launch_logged,
+    make_environment,
+)
 from click_agent.core.protocols import GoalCheck, RecordedEvent, Recorder
 from click_agent.core.runner import RunConfig, RunnerDeps, RunResult, run
-from click_agent.deciders.claude import ClaudeConfig, ClaudeDecider
-from click_agent.deciders.claude_client import (
-    AnthropicMessagesClient,
-    ClaudeSettings,
-    build_anthropic,
-)
-from click_agent.deciders.image_scaler import PillowImageScaler
+from click_agent.deciders.claude_client import ClaudeSettings
+from click_agent.deciders.gui_owl_client import GuiOwlSettings
+from click_agent.model_choice import ModelChoice
 from click_agent.record.jsonl import JsonlRecorder, events_path
 from click_agent.sandbox.commands import SubprocessRunner
 from click_agent.sandbox.goal import build_goal_check
@@ -42,20 +45,17 @@ class _Tee:
         self._second.append(event)
 
 
-def _make_runner(settings: ClaudeSettings, out: Path) -> RunnerFactory:
+def _make_runner(
+    claude: ClaudeSettings | None, gui_owl: GuiOwlSettings | None, out: Path
+) -> RunnerFactory:
     def factory(plan: RunPlan, hooks: RunnerHooks) -> RunResult:
-        config = ClaudeConfig(model="claude-haiku-5-5", toolset=plan.toolset)
         goal_check: GoalCheck = (
             build_goal_check(plan.goal, SubprocessRunner())
             if plan.goal is not None
             else ClaimedGoalCheck()
         )
         deps = RunnerDeps(
-            decider=ClaudeDecider(
-                config,
-                AnthropicMessagesClient(build_anthropic(settings, config)),
-                PillowImageScaler(),
-            ),
+            decider=build_decider(plan.model, plan.toolset, claude, gui_owl),
             environment=make_environment(plan.toolset, plan.cdp_url, plan.task.screen),
             human=hooks.human,
             goal_check=goal_check,
@@ -77,10 +77,18 @@ def _make_runner(settings: ClaudeSettings, out: Path) -> RunnerFactory:
 
 
 def serve(
-    settings: ClaudeSettings, *, host: str, port: int, tasks: Path, out: Path, novnc: Path
+    claude: ClaudeSettings | None,
+    gui_owl: GuiOwlSettings | None,
+    *,
+    models: Sequence[ModelChoice],
+    host: str,
+    port: int,
+    tasks: Path,
+    out: Path,
+    novnc: Path,
 ) -> int:
     out.mkdir(parents=True, exist_ok=True)
-    session = RunSession(_make_runner(settings, out), _MonotonicClock())
+    session = RunSession(_make_runner(claude, gui_owl, out), _MonotonicClock())
     app = create_app(
         session,
         load_templates(tasks),
@@ -88,6 +96,7 @@ def serve(
         allowed_origins=[f"http://localhost:{port}", f"http://127.0.0.1:{port}"],
         novnc_dir=novnc,
         vnc_address="127.0.0.1:5900",
+        models=models,
     )
     uvicorn.run(app, host=host, port=port, log_level="warning")
     return 0
