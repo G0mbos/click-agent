@@ -18,6 +18,11 @@
 
 ---
 
+## 2026-12-09 – GUI-Owl: abgelehntes „fertig“ wird nicht zurückgemeldet
+**Problem:** Im ersten Live-Lauf (Taschenrechner) meldete GUI-Owl ab Schritt 14 wiederholt Erfolg. `GoalCheck` lehnte jedes Mal ab, der Adapter gab `GOAL_NOT_MET` aber nicht an das Modell weiter. Es wiederholte „terminate“ bis zum Schrittlimit. Dazu verwechselte das Modell einzelne Tasten (gleiche Stelle für × und =, „4“ statt „1“ getroffen).
+**Gewählt:** Vermerk `(not finished: the goal is not reached yet)` im Verlauf nach `GOAL_NOT_MET` (SPEC-GUI-OWL-ADAPTER Abschnitt 4). Danach Wiederholung mit 2–3 Läufen, einer davon mit englischer Aufgabe, um den Einfluss der Sprache zu sehen.
+**Verworfen:** Den deutschen `detail`-Text des Laufkerns durchreichen, weil GUI-Owl vor allem auf Englisch und Chinesisch trainiert ist.
+
 ## 2026-12-09 – GUI-Owl-Server: 5 Bilder pro Anfrage
 **Problem:** Der Server nahm 2 Bilder pro Anfrage an; damit sieht GUI-Owl nur das aktuelle und ein früheres Bild. Im Training waren es 5 (aktuelles Bild und die letzten 4 Schritte).
 **Gewählt:** `--limit-mm-per-prompt {"image":5,"video":0}`, Bildfenster im Adapter konfigurierbar (Standard 5). Grund: Format wie im Training; 5 Bilder à ca. 1000 Tokens passen in 16384 Tokens. Der Speicher der GPU blieb beim Neustart unverändert (17,7 von 20 GB).

@@ -181,6 +181,9 @@ _NOT_EXECUTED: Final = frozenset(
 )
 
 
+_NOT_FINISHED: Final = "(not finished: the goal is not reached yet)"
+
+
 class GuiOwlConfig(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -409,6 +412,8 @@ def _note(record: StepRecord | None) -> str:
         return ""
     if record.outcome in _NOT_EXECUTED:
         return f"(not executed: {record.detail})"
+    if record.outcome is StepOutcome.GOAL_NOT_MET:
+        return _NOT_FINISHED
     if record.outcome is StepOutcome.HUMAN_ANSWER:
         return f"Answer from the user: {record.detail}"
     return ""
