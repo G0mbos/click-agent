@@ -98,3 +98,46 @@ def test_api_error_during_retry_after_format_error_is_still_mapped() -> None:
     decider, _, _ = make_decider([completion("kaputt"), _status_error(openai.NotFoundError, 404)()])
     with pytest.raises(GuiOwlFatalError):
         decider.decide(context())
+
+
+NAMED: list[tuple[str, str, Callable[[], Exception]]] = [
+    ("timeout", "APITimeoutError", lambda: openai.APITimeoutError(request=_request())),
+    ("connection", "APIConnectionError", lambda: openai.APIConnectionError(request=_request())),
+    ("429", "RateLimitError", _status_error(openai.RateLimitError, 429)),
+    ("503", "InternalServerError", _status_error(openai.InternalServerError, 503)),
+    ("404", "NotFoundError", _status_error(openai.NotFoundError, 404)),
+    ("401", "AuthenticationError", _status_error(openai.AuthenticationError, 401)),
+]
+
+
+@pytest.mark.parametrize(
+    ("name", "build"), [(n, b) for _, n, b in NAMED], ids=[i for i, _, _ in NAMED]
+)
+def test_error_message_names_the_sdk_exception_type(
+    name: str, build: Callable[[], Exception]
+) -> None:
+    """Zur Fehlersuche nennt die Meldung die SDK-Klasse, aber weiterhin nie den Key."""
+    decider, _, _ = make_decider([build()])
+    with pytest.raises((DecisionError, GuiOwlFatalError)) as info:
+        decider.decide(context())
+    assert name in str(info.value)
+    assert "NoneType" not in str(info.value)
+    assert KEY not in str(info.value)
+
+
+@pytest.mark.parametrize(
+    ("status", "build"),
+    [
+        (429, _status_error(openai.RateLimitError, 429)),
+        (503, _status_error(openai.InternalServerError, 503)),
+        (404, _status_error(openai.NotFoundError, 404)),
+    ],
+    ids=["429", "503", "404"],
+)
+def test_status_error_message_names_the_status_code(
+    status: int, build: Callable[[], Exception]
+) -> None:
+    decider, _, _ = make_decider([build()])
+    with pytest.raises((DecisionError, GuiOwlFatalError)) as info:
+        decider.decide(context())
+    assert str(status) in str(info.value)

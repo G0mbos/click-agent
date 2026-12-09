@@ -301,3 +301,84 @@ def test_coordinates_use_screen_size_of_the_observation() -> None:
     )
     decision = decider.decide(context(screen=screen_1280()))
     assert decision.action == Click(point=Point(x=1279, y=799))
+
+
+# --- Grenzwerte beim Scrollen und bei Tasten (Abschnitt 6, Tabelle) ----------------------------
+
+
+@pytest.mark.parametrize(
+    ("action", "pixels", "expected"),
+    [
+        pytest.param("scroll", 1, Scroll(point=Point(x=640, y=400), dx=0, dy=-1), id="scroll+1"),
+        pytest.param("scroll", -1, Scroll(point=Point(x=640, y=400), dx=0, dy=1), id="scroll-1"),
+        pytest.param("hscroll", 1, Scroll(point=Point(x=640, y=400), dx=1, dy=0), id="hscroll+1"),
+        pytest.param("hscroll", -1, Scroll(point=Point(x=640, y=400), dx=-1, dy=0), id="hscroll-1"),
+    ],
+)
+def test_smallest_scroll_amount_is_valid_with_correct_direction(
+    action: str, pixels: int, expected: Scroll
+) -> None:
+    """Nur 0 ist verboten; ±1 Raste ist der kleinste gültige Wert."""
+    assert _decide(action, coordinate=CENTER, pixels=pixels) == expected
+
+
+@pytest.mark.parametrize("action", ["scroll", "hscroll"])
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param({"pixels": 0}, id="null"),
+        pytest.param({"pixels": 0.0}, id="null-als-kommazahl"),
+        pytest.param({}, id="fehlt"),
+        pytest.param({"pixels": None}, id="none"),
+        pytest.param({"amount": 3}, id="anderer-schluessel"),
+        pytest.param({"clicks": -3}, id="pyautogui-schluessel"),
+        pytest.param({"dy": 3}, id="dy-schluessel"),
+    ],
+)
+def test_scroll_amount_must_come_from_nonzero_pixels(
+    action: str, arguments: dict[str, object]
+) -> None:
+    """Die Menge steht nur in `pixels`; fehlt sie oder ist sie 0, ist das ein Abbildungsfehler."""
+    assert _rejects(action, coordinate=CENTER, **arguments) == 1
+
+
+def test_scroll_ignores_other_amount_keys_next_to_pixels() -> None:
+    assert _decide("scroll", coordinate=CENTER, pixels=2, amount=9, clicks=7) == Scroll(
+        point=Point(x=640, y=400), dx=0, dy=-2
+    )
+
+
+@pytest.mark.parametrize(
+    "keys",
+    [
+        pytest.param("a", id="einzelner-buchstabe-als-text"),
+        pytest.param("enter", id="tastenname-als-text"),
+        pytest.param("ctrl+c", id="akkord-als-text"),
+        pytest.param(5, id="zahl"),
+        pytest.param(0, id="null"),
+        pytest.param(None, id="none"),
+        pytest.param(True, id="bool"),
+        pytest.param({"ctrl": True}, id="objekt"),
+        pytest.param({}, id="leeres-objekt"),
+        pytest.param("", id="leerer-text"),
+        pytest.param([], id="leere-liste"),
+    ],
+)
+def test_keys_must_be_a_nonempty_list(keys: object) -> None:
+    """`keys` ist laut Abschnitt 6 eine Liste; nur deren Einträge werden an `+` getrennt."""
+    assert _rejects("key", keys=keys) == 1
+
+
+@pytest.mark.parametrize(
+    "keys",
+    [
+        pytest.param([5], id="zahl-in-liste"),
+        pytest.param([None], id="none-in-liste"),
+        pytest.param([["ctrl", "c"]], id="verschachtelt"),
+        pytest.param(["ctrl", 1], id="gemischt"),
+        pytest.param([""], id="leerer-eintrag"),
+        pytest.param(["ctrl+"], id="plus-am-ende"),
+    ],
+)
+def test_key_list_entries_must_be_known_key_names(keys: list[object]) -> None:
+    assert _rejects("key", keys=keys) == 1
