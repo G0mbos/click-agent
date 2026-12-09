@@ -18,6 +18,16 @@
 
 ---
 
+## 2026-12-09 – Reihenfolge: zuerst Vergleich GUI-Owl gegen Sonnet
+**Problem:** Die Zwischenmeilensteine für ein Kanzlei-Zielprogramm standen vor dem Vergleich der Modelle. Damit hätte die Messung auf die Auswahl und den Bau des Zielprogramms gewartet.
+**Ansätze:** (A) Zuerst das Kanzlei-Zielprogramm, dann vergleichen. (B) Zuerst GUI-Owl-Adapter und Vergleich auf den vorhandenen Zielen, danach das Kanzlei-Zielprogramm.
+**Gewählt:** (B), nacheinander statt parallel. Grund: Die Messung zeigt früh, an welchen Schwächen von GUI-Owl der Harness ansetzen muss; die vorhandenen Ziele reichen dafür. Die Sandbox bleibt Linux.
+**Verworfen:** (A), weil der Vergleich das wichtigste offene Ergebnis ist und nicht vom Zielprogramm abhängt.
+
+## 2026-12-09 – Zwischenmeilensteine für ein Beispiel-Zielprogramm
+**Problem:** Die Zielgruppe nutzt ältere Kanzlei- und Buchhaltungssoftware, die oft keine API bietet und für Tests nicht zugänglich ist. Die bisherigen Zielprogramme (Web-Formular, Taschenrechner) bilden solche Abläufe nicht ab.
+**Gewählt:** Zwei Zwischenmeilensteine vor M2: (1a) ein Beispiel-Zielprogramm auswählen, das typische Software dieser Art nachempfindet, ohne ein bestimmtes Produkt nachzubauen; (1b) es in der Sandbox mit Testdaten und prüfbarem Endzustand bereitstellen. Die Optionen (vorhandene Software installieren oder eigenes Programm bauen) werden vorher recherchiert. Grund: Die Test-Abläufe in M2 sollen der späteren Anwendung nahekommen.
+
 ## 2026-12-08 – Branch-Schutz für `main`
 **Problem:** Ein Merge mit roten Checks oder ein direkter Push nach `main` war auf GitHub technisch möglich; gesperrt war das nur lokal durch `guard.py` und pre-commit.
 **Ansätze:** (1) Branch-Schutz, Admins einbezogen. (2) Branch-Schutz mit Umgehung für Admins. (3) Zusätzlich „strict“ (Branch muss auf dem Stand von `main` sein).

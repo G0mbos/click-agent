@@ -12,7 +12,7 @@
 2. **Nie gegriffen?** Regel prüfen: präventive Sicherheitsregel → bleibt. Sonst: Ist der Anlass noch aktuell? Wenn nicht → streichen (Protokoll-Eintrag mit Grund).
 3. **Nur Text, aber erzwingbar?** Für jede Regel in `CLAUDE.md`, `~/.claude/CLAUDE.md`, den Agent-Dateien (Kopie in `.claude/agents/`) und `.claude/rules/` fragen: Hook, pre-commit, Linter, CI oder Skript möglich? Dann umsetzen und den Text auf einen Verweis kürzen.
 4. **Nur an einer Stelle?** Dieselbe Regel darf nicht in mehreren Dateien ausführlich stehen (Drift). Eine Quelle, sonst Verweise.
-5. **Aktuell?** Modelle, Versionen, Pfade, Branch, Status und „Als Nächstes“ in `CLAUDE.md`; `autoMode.environment` in `~/.claude/settings.json`; Modelle in den Agent-Dateien (Kopie in `.claude/agents/`).
+5. **Aktuell?** Modelle, Versionen und Pfade in `CLAUDE.md`; Meilensteine in `docs/PROJEKT.md` Abschnitt 8; `autoMode.environment` in `~/.claude/settings.json`; Modelle in den Agent-Dateien (Kopie in `.claude/agents/`).
 6. **Pipeline-Nutzen:** Hat der `verifier` echte Fehler gefunden? Wie viele Übergaben zwischen Agenten waren nötig? Lohnt sich der Aufwand? (Ergebnis ins Protokoll.)
 7. **Ergebnis** als kurzen Eintrag „Harness-Pflege Mx“ in [PROTOKOLL.md](PROTOKOLL.md).
 
