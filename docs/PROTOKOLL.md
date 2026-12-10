@@ -18,6 +18,11 @@
 
 ---
 
+## 2026-12-10 – GUI-Owl-Kalibrierung: Versatz in der Bildmitte
+**Problem:** Der zweite Lauf der Kalibriermessung war rot mit x: a = 0,9914, b = 5,54 px (y: a = 1,0003, b = −0,60 px), obwohl der Versatz in der Mitte der Tasten 0,04 px beträgt. `b` hat einen Standardfehler von etwa 6 px, `a` von etwa 0,009. Trefferquote wieder 23/27, dieselben 4 Verwechslungen („=“ → Finish, „(“, „*“, „-“).
+**Gewählt:** Versatz in der Bildmitte (640, 400) prüfen: `versatz_x = a · 640 + b − 640`, `versatz_y = a · 400 + b − 400`; Grenzen unverändert (|a − 1| ≤ 0,02, |versatz| ≤ 3 px, mindestens 15 Treffer). Grund: `b` verlängert die Gerade um über 500 px aus dem Messbereich (x ≈ 509–774) heraus; in der Bildmitte liegt der Standardfehler unter 1 px. Spezifikation: `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 10, Version 1.5.
+**Verworfen:** Grenze für `b` lockern, weil das die Ursache (Extrapolation) verschleiert. Versatz am Mittelwert der Tastenmitten, weil er von den Referenzdaten abhängt; die Bildmitte ist fest und leicht nachvollziehbar.
+
 ## 2026-12-10 – GUI-Owl-Kalibrierung: Regression nur über Treffer
 **Problem:** Die erste Kalibriermessung GUI-Owl an galculator war rot (x: a = 0,80, b = 120 px; y: a = 0,84, b = 50 px), weil die Regression über alle 26 Klicks lief und 3 Verwechslungen (157–316 px daneben) sie verzerrten. Nur über die 23 Treffer ergibt sich x: a = 0,996, b = 1,9 px; y: a = 1,0006, b = −0,75 px. Die Umrechnung ist damit korrekt, es gibt keinen Faktor- oder Versatzfehler. Trefferquote 23/27 (85 %). Fehler des Modells: „(“ → „C“; „*“ und „-“ → Klick bei y = 249 (Anzeigebereich); „=“ → Finish statt Klick. Rechenzeichen sind die Schwachstelle; das passt zur Verwechslung „×“ statt „=“ aus der Testserie.
 **Gewählt:** Regression nur über Treffer, mindestens 15 Treffer, Grenzwerte unverändert (|a − 1| ≤ 0,02, |b| ≤ 3 px). Grund: Eine Verwechslung ist ein Modellfehler, kein Umrechnungsfehler, und Ausreißer verzerren die Kleinste-Quadrate-Regression; ein echter Maßstabsfehler von 2 % bleibt bei ca. 50 px breiten Tasten messbar. Spezifikation: `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 10, Version 1.4.

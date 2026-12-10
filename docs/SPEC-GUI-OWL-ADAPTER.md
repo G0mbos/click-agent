@@ -1,6 +1,6 @@
 # Spezifikation: GUI-Owl-Adapter und Modellwahl (M2, Baustein 13)
 
-**Stand:** 2026-12-10 · **Version:** 1.4
+**Stand:** 2026-12-10 · **Version:** 1.5
 
 ## 1. Ziel und Umfang
 - GUI-Owl-1.5-8B (lokal über vLLM) entscheidet als zweiter `Decider` neben Claude.
@@ -91,8 +91,10 @@ Erlaubte Aktionsarten, Bestätigungen und Budgets prüft danach die Policy wie b
   - **Referenzdaten** unter `tests/e2e/data/`: `galculator-1280x800.png` (Basic-Ansicht, Fenster wie beim Start in der Sandbox) und `galculator-buttons.json` (Liste von Objekten mit `label`, `left`, `top`, `width`, `height` in Bildschirmpixeln). Einmalig erzeugt mit `sandbox/tools/capture_galculator_buttons.py`. Befehl: siehe Kopf des Skripts.
   - **Erzeugung** in einem Wegwerf-Container aus dem Image `click-agent-sandbox`: dort werden per `apt-get` `at-spi2-core`, `python3-gi`, `gir1.2-atspi-2.0` und `dbus-x11` nachinstalliert, Xvfb 1280×800 und galculator gestartet. Das Skript liest über AT-SPI (Accessibility) Name und Bildschirmausdehnung jeder Taste und macht den Screenshot mit `import -window root`. Das Dockerfile bleibt unverändert. Grund: AT-SPI wird nur für diese einmalige Messung gebraucht.
   - **Messung:** pro Taste `decide` mit „Click the button labeled X“, nur `click` erlaubt. Treffer = Klick liegt im Rechteck der Taste. Die Regression je Achse `klick = a · mitte + b` läuft mit `statistics.linear_regression(mitte, klick)` (Standardbibliothek, keine neue Abhängigkeit) **nur über Treffer** (Click-Punkt im Rechteck der Taste), nicht über alle Click-Antworten. Grund: Ein Klick auf eine falsche Taste ist eine Verwechslung des Modells, kein Umrechnungsfehler; Ausreißer von über 100 px verzerren die Kleinste-Quadrate-Regression. Verwechslungen zeigt die Trefferquote getrennt an. Ein echter Maßstabsfehler von 2 % verschiebt die Klicks um mehr als 10 px und bleibt damit bei ca. 50 px breiten Tasten messbar. Gibt es weniger als 15 Treffer, ist die Messung rot (Regression nicht aussagekräftig).
-  - Ausgabe: Tabelle pro Taste (Ziel, Klick, Abweichung, Treffer), Trefferquote (Klick innerhalb der Taste) als Messwert ohne Grenzwert, und pro Achse `a` und `b` der linearen Regression `klick = a · mitte + b`.
-  - Akzeptanz: |a − 1| ≤ 0,02 und |b| ≤ 3 px.
+  - Ausgabe: Tabelle pro Taste (Ziel, Klick, Abweichung, Treffer), Trefferquote (Klick innerhalb der Taste) als Messwert ohne Grenzwert, und pro Achse `a`, `b` und der Versatz in der Bildmitte.
+  - Versatz in der Bildmitte: `versatz_x = a · 640 + b − 640`, `versatz_y = a · 400 + b − 400`.
+  - Akzeptanz: |a − 1| ≤ 0,02 und |versatz| ≤ 3 px je Achse, mindestens 15 Treffer.
+  - Grund für den Versatz in der Mitte statt `b`: Die Tasten liegen bei x ≈ 509–774; `b` (Wert bei x = 0 bzw. y = 0) verlängert die Gerade um über 500 px aus dem Messbereich heraus und hat einen Standardfehler von etwa 6 px, die Grenze von 3 px würde allein zufällig etwa jeden zweiten Lauf verfehlen. In der Bildmitte liegt der Standardfehler unter 1 px.
   - Plausibilität der Referenzdaten: mindestens 15 Tasten, alle Rechtecke liegen im Bild 1280×800.
   - Grund: Ein Umrechnungsfehler zeigt sich als Faktor oder Versatz; reine Streuung ist eine Eigenschaft des Modells.
 - **e2e, schneller Gegencheck:** `tests/e2e/test_gui_owl_live.py` (künstlicher Screenshot, Abweichung ≤ 15 px) bleibt bestehen.

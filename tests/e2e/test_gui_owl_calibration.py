@@ -9,8 +9,10 @@ Nicht in CI, braucht Tunnel und Server. Nur manuell starten:
 - Pro Taste ein `decide` mit „Click the button labeled X“, nur `click` erlaubt. Treffer = Klick im
   Rechteck der Taste. Regression je Achse `klick = a · mitte + b` nur über die Treffer: Klicks auf
   eine falsche Taste sind Verwechslungen des Modells (Ausreißer), kein Umrechnungsfehler.
-- Akzeptanz: mindestens 15 Treffer, |a - 1| ≤ 0,02 und |b| ≤ 3 px je Achse. Die Trefferquote ist
-  sonst nur ein Messwert.
+- Akzeptanz: mindestens 15 Treffer, |a - 1| ≤ 0,02 und Versatz in der Bildschirmmitte
+  |a · mitte + b - mitte| ≤ 3 px je Achse. Nicht |b|: b ist der Wert bei 0, weit außerhalb der
+  Tasten (x ≈ 509-774), dort ist der Standardfehler ≈ 6 px, in der Bildmitte < 1 px. Die
+  Trefferquote ist sonst nur ein Messwert.
 """
 
 from __future__ import annotations
@@ -42,7 +44,9 @@ HEIGHT = 800
 MIN_BUTTONS = 15
 MIN_HITS = 15
 MAX_SLOPE_DEVIATION = 0.02
-MAX_INTERCEPT_PX = 3.0
+MAX_CENTER_OFFSET_PX = 3.0
+CENTER_X = WIDTH / 2
+CENTER_Y = HEIGHT / 2
 
 
 class ButtonRef(BaseModel):
@@ -187,11 +191,20 @@ def test_click_coordinates_have_no_scale_or_offset_error(request: pytest.Fixture
     )
     a_x, b_x = _fit("x", centers_x, clicks_x)
     a_y, b_y = _fit("y", centers_y, clicks_y)
+    # Versatz in der Bildschirmmitte statt b (Wert bei 0, weit außerhalb der Tasten).
+    offset_x = a_x * CENTER_X + b_x - CENTER_X
+    offset_y = a_y * CENTER_Y + b_y - CENTER_Y
     print(f"Regression über {hits} Treffer:")
-    print(f"x: a = {a_x:.4f}, b = {b_x:.2f} px")
-    print(f"y: a = {a_y:.4f}, b = {b_y:.2f} px")
+    print(f"x: a = {a_x:.4f}, b = {b_x:.2f} px, Versatz bei {CENTER_X:g} = {offset_x:.2f} px")
+    print(f"y: a = {a_y:.4f}, b = {b_y:.2f} px, Versatz bei {CENTER_Y:g} = {offset_y:.2f} px")
 
     assert abs(a_x - 1) <= MAX_SLOPE_DEVIATION, f"x: Faktor a = {a_x:.4f}, erwartet 1 ± 0,02"
-    assert abs(b_x) <= MAX_INTERCEPT_PX, f"x: Versatz b = {b_x:.2f} px, erwartet |b| ≤ 3"
+    assert abs(offset_x) <= MAX_CENTER_OFFSET_PX, (
+        f"x: Versatz in der Mitte ({CENTER_X:g}) = {offset_x:.2f} px, "
+        f"erwartet |Versatz| ≤ {MAX_CENTER_OFFSET_PX:g}"
+    )
     assert abs(a_y - 1) <= MAX_SLOPE_DEVIATION, f"y: Faktor a = {a_y:.4f}, erwartet 1 ± 0,02"
-    assert abs(b_y) <= MAX_INTERCEPT_PX, f"y: Versatz b = {b_y:.2f} px, erwartet |b| ≤ 3"
+    assert abs(offset_y) <= MAX_CENTER_OFFSET_PX, (
+        f"y: Versatz in der Mitte ({CENTER_Y:g}) = {offset_y:.2f} px, "
+        f"erwartet |Versatz| ≤ {MAX_CENTER_OFFSET_PX:g}"
+    )
