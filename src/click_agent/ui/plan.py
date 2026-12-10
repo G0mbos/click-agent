@@ -19,7 +19,15 @@ from pydantic import (
     field_validator,
 )
 
-from click_agent.cli import DomGoal, FileGoal, GoalSpec, TaskFile, Toolset, load_task_file
+from click_agent.cli import (
+    DomGoal,
+    FileGoal,
+    GoalSpec,
+    SqliteGoal,
+    TaskFile,
+    Toolset,
+    load_task_file,
+)
 from click_agent.core.budget import BudgetLimits
 from click_agent.core.protocols import GoalCheck
 from click_agent.domain.task import Task
@@ -116,7 +124,7 @@ def load_templates(directory: Path) -> dict[str, TaskFile]:
     templates: dict[str, TaskFile] = {}
     for path in sorted(directory.glob("*.json")):
         template = load_task_file(path)
-        if isinstance(template.goal, FileGoal):
+        if isinstance(template.goal, FileGoal | SqliteGoal):
             _check_goal_path(path.stem, template.goal.path)
         templates[path.stem] = template
     return templates

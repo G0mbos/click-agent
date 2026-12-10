@@ -52,9 +52,17 @@ smoke() {
     import -window root "png:$OUT/smoke-web.png"
     xdotool mousemove 100 100 click 1
     galculator >/dev/null 2>&1 &
-    pids+=("$!")
+    galculator_pid=$!
+    pids+=("$galculator_pid")
     sleep 4
     import -window root "png:$OUT/smoke-galculator.png"
+    kill "$galculator_pid" 2>/dev/null || true
+    /app/sandbox/gnucash/start.sh smoke >/dev/null 2>&1 &
+    gnucash_pid=$!
+    pids+=("$gnucash_pid")
+    sleep 20
+    import -window root "png:$OUT/smoke-gnucash.png"
+    kill "$gnucash_pid" 2>/dev/null || true
     sleep 1
 }
 

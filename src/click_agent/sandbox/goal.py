@@ -1,10 +1,11 @@
-"""Zielprüfung über eine Datei, die Zwischenablage oder den DOM.
+"""Zielprüfung über eine Datei, eine SQLite-Datei, die Zwischenablage oder den DOM.
 
 Spezifikation: docs/SPEC-SANDBOX.md, Abschnitt 6, und docs/SPEC-RECHNER.md, Abschnitt 3.
 """
 
 from __future__ import annotations
 
+import sqlite3
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -35,15 +36,40 @@ class FileGoalCheck:
 
 
 class SqliteGoalCheck:
-    """Gerüst ohne Logik (Spezifikation: docs/SPEC-GNUCASH.md, Abschnitt 2)."""
+    """Prüft eine SQLite-Datei nur lesend per SQL (Spezifikation: docs/SPEC-GNUCASH.md, 3).
+
+    Je Check werden alle Ergebniszeilen zu einem Text (Spalten `|`, Zeilen `;`, NULL leer)
+    und genau mit `equals` verglichen. Jede Ausnahme ergibt `False` (fail closed).
+    """
 
     def __init__(
         self, path: Path, checks: Sequence[tuple[str, str]], *, timeout: float = 2.0
     ) -> None:
-        raise NotImplementedError
+        if not checks:
+            raise ValueError("checks darf nicht leer sein")
+        self._path = path
+        self._checks = tuple(checks)
+        self._timeout = timeout
 
     def check(self, task: Task) -> bool:
-        raise NotImplementedError
+        try:
+            connection = sqlite3.connect(
+                f"file:{self._path}?mode=ro", uri=True, timeout=self._timeout
+            )
+            try:
+                connection.execute("PRAGMA query_only=ON")
+                return all(
+                    _rows_as_text(connection.execute(query).fetchall()) == equals
+                    for query, equals in self._checks
+                )
+            finally:
+                connection.close()
+        except Exception:
+            return False
+
+
+def _rows_as_text(rows: Sequence[Sequence[object]]) -> str:
+    return ";".join("|".join("" if value is None else str(value) for value in row) for row in rows)
 
 
 class ClipboardGoalCheck:
@@ -111,5 +137,7 @@ def build_goal_check(spec: GoalSpec, runner: CommandRunner) -> GoalCheck:
     if spec.kind == "dom":
         return DomGoalCheck(CdpPageReader(spec.cdp_url), spec.heading, spec.lines)
     if spec.kind == "sqlite":
-        raise NotImplementedError  # Gerüst: Verdrahtung folgt (SPEC-GNUCASH 2)
+        return SqliteGoalCheck(
+            Path(spec.path), tuple((check.query, check.equals) for check in spec.checks)
+        )
     return FileGoalCheck(Path(spec.path), spec.contains)

@@ -1,0 +1,42 @@
+{
+  "title": "GnuCash: Erlös mit Umsatzsteuer buchen",
+  "task": {
+    "id": "gnucash-erloes",
+    "goal": "Buche in GnuCash einen Zahlungseingang auf dem Bankkonto 1200: 1.190,00 € brutto für „Beratung November“, Belegdatum 05.11.2026, Belegnummer AR-2026-011. Teile den Betrag auf: 1.000,00 € auf 8400 Erlöse USt. 19 % und 190,00 € auf 1776 Umsatzsteuer 19 %. Schließe die Buchung mit Enter ab.",
+    "screen": {
+      "width": 1280,
+      "height": 800
+    },
+    "allowed_kinds": [
+      "click",
+      "type_text",
+      "key",
+      "wait"
+    ],
+    "confirm_rules": []
+  },
+  "goal": {
+    "kind": "sqlite",
+    "path": "/out/gnucash/gnucash-erloes.gnucash",
+    "checks": [
+      {
+        "query": "SELECT count(*) FROM transactions WHERE num='AR-2026-011'",
+        "equals": "1"
+      },
+      {
+        "query": "SELECT t.description, substr(t.post_date,1,10), a.code, s.value_num*100/s.value_denom FROM transactions t JOIN splits s ON s.tx_guid=t.guid JOIN accounts a ON a.guid=s.account_guid WHERE t.num='AR-2026-011' ORDER BY a.code",
+        "equals": "Beratung November|2026-11-05|1200|119000;Beratung November|2026-11-05|1776|-19000;Beratung November|2026-11-05|8400|-100000"
+      }
+    ]
+  },
+  "launch": [
+    "/app/sandbox/gnucash/start.sh",
+    "gnucash-erloes"
+  ],
+  "startup_seconds": 10,
+  "budget": {
+    "max_steps": 30,
+    "max_cost_usd": "0.30",
+    "max_seconds": 300
+  }
+}
