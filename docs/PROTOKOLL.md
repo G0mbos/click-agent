@@ -18,6 +18,31 @@
 
 ---
 
+## 2026-12-10 – GnuCash-Praxistest im Wegwerf-Container
+**Problem:** Vor dem Bau von Sandbox-Anteil und Aufgaben war offen, ob GnuCash 4.13 im Container deutsch, ohne Startdialog und mit während des Laufs lesbarem Endzustand läuft.
+**Gewählt:** Praxistest in einem Wegwerf-Container. Ergebnisse, jeweils mit Folge für die Umsetzung:
+- Buchung und Lieferant stehen sofort nach Enter bzw. OK in der SQLite-Datei und sind während des Laufs nur lesend abrufbar; ohne Enter steht nichts darin. Folge: Zielprüfung per SQL auf der laufenden Datei.
+- Mit einem glib-Override für den Tipp des Tages gibt es keinen Startdialog.
+- Das Konto 1000 Kasse fehlt in der SKR03-Vorlage. Folge: Das Mandanten-Skript ergänzt es.
+- Bindings 4.13: Eine neue SQLite-Datei muss erst leer angelegt, dann neu geöffnet und befüllt werden, sonst UNIQUE-Fehler auf books.guid.
+- Das slim-Image lässt Übersetzungen weg. Folge: dpkg-Ausnahme für `/usr/share/locale/de`.
+- `glib-compile-schemas` braucht das Paket libglib2.0-bin.
+- Der Lieferant hat kein Feld „Ort“. Folge: Prüfung über die Adresszeilen.
+- Das Fenster startet mit 800×600. Folge: `start.sh` maximiert es per xdotool.
+**Ergebnis:** Spezifikation `docs/SPEC-GNUCASH.md`. Offen: Das Buchungsregister ist breiter als der Bildschirm, die Betragsspalten liegen rechts außerhalb.
+
+## 2026-12-10 – Zielprogramm GnuCash gewählt (M3a)
+**Problem:** Für den Modellvergleich fehlt ein Zielprogramm nahe an Steuerberater- und Buchhaltungssoftware, das in der Linux-Sandbox läuft und einen maschinell prüfbaren Endzustand hat.
+**Ansätze:** Lexware oder DATEV unter Wine, EasyCash&Tax unter Wine, KMyMoney, kivitendo, GnuCash, Eigenbau einer DATEV-ähnlichen Maske.
+**Gewählt:** GnuCash 4.13 (GPL, Debian-Paket) mit deutscher Oberfläche, Kontenrahmen SKR03 und Lieferanten-Stammdaten; das SQLite-Backend dient als Prüfgrundlage. Die Basis bleibt Debian bookworm, damit galculator, Chromium und die Kalibrier-Referenz unverändert bleiben. Einstieg mit drei Aufgaben: Porto bar buchen, Erlös mit Umsatzsteuer, Lieferant anlegen. Spezifikation: `docs/SPEC-GNUCASH.md`.
+**Verworfen:**
+- Lexware und DATEV unter Wine: laut Berichten nicht lauffähig, proprietär.
+- EasyCash&Tax: nur über Wine, Stabilität unbelegt.
+- KMyMoney: Privatfinanzen, kein Vorteil gegenüber GnuCash.
+- kivitendo: Web-Anwendung, kein Desktop-Programm.
+- Eigenbau einer DATEV-ähnlichen Maske: vorerst nicht, weil sie eigene Annahmen statt Fremdsoftware testet; bleibt Option.
+- Debian trixie mit GnuCash 5.10: Alle Pakete würden wechseln.
+
 ## 2026-12-10 – GUI-Owl-Kalibrierung bestanden
 **Problem:** Offen war, ob die Fehlklicks aus der Testserie (Verwechslung ×/=, 5–10 px neben der Mitte) von der Koordinaten-Umrechnung kommen.
 **Gewählt:** Messung nach `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 10 (v1.5), Ergebnis grün. Regression über 23 Treffer: x: a = 0,9914, Versatz in der Bildmitte 0,03 px; y: a = 1,0003, Versatz −0,49 px. Trefferquote 23/27 (85 %). Die Umrechnung ist korrekt; zwei Läufe waren identisch (deterministisch). Es bleiben 4 feste Verwechslungen: „=“ → Finish statt Klick, „(“ → „C“, „*“ → Anzeigefeld, „-“ → „AC“ (die Glyphen auf den Tasten sind tatsächlich * und -). Ursache vermutlich der Prompt: Der Agent nutzt den Computer-Use-Prompt (mit terminate), GUI-Owl wird beim Grounding mit einem eigenen Prompt (nur left_click/mouse_move) gemessen. Prompt-Effekt laut Messung Dritter ca. 19 Punkte, FP8 vs. BF16 ca. 2 Punkte (siehe `docs/RECHERCHE-MODELLE.md`).
