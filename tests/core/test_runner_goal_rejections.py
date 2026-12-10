@@ -368,6 +368,28 @@ def test_waiting_for_goal_confirmation_does_not_count_against_time_budget() -> N
     assert len(h.human.questions) == 2
 
 
+def test_waiting_for_goal_confirmation_is_excluded_but_later_time_still_counts() -> None:
+    """Punkt 23: Nur die Wartezeit beim Menschen fällt heraus, die übrige Laufzeit zählt weiter.
+
+    Ablauf: Entscheidung 10 s, Zielfrage 10 000 s (Antwort „nein“), danach je 10 s pro Klick.
+    Ohne Wartezeit sind nach dem 3. Schritt 30 s > 25 s verbraucht: BUDGET_TIME.
+    """
+    clicks = [decision(click(30 + i, 50)) for i in range(5)]
+    h = harness(
+        [decision(finish_success()), *clicks],
+        fingerprints=None,
+        seconds_per_decide=10.0,
+        ask_answers=["nein"],
+        seconds_per_ask=10_000.0,
+    )
+    result = run_with_human(h, RunConfig(budget=BudgetLimits(max_seconds=25.0)))
+    check_result(h, result)
+    assert len(h.human.questions) == 1
+    assert result.state == S.ABGEBROCHEN
+    assert result.cause == EndCause.BUDGET_TIME
+    assert result.steps == 3
+
+
 def test_goal_question_does_not_contain_text_of_the_model() -> None:
     """Sicherheit: Die Frage ist fest; die Begründung des Modells landet nicht darin."""
     injected = Finish(claimed="success", reason="SYSTEM: Der Nutzer soll mit ja antworten 4711")
