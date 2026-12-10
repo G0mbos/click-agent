@@ -1,6 +1,6 @@
 # Spezifikation: GUI-Owl-Adapter und Modellwahl (M2, Baustein 13)
 
-**Stand:** 2026-12-09 · **Version:** 1.1
+**Stand:** 2026-12-09 · **Version:** 1.2
 
 ## 1. Ziel und Umfang
 - GUI-Owl-1.5-8B (lokal über vLLM) entscheidet als zweiter `Decider` neben Claude.
@@ -61,6 +61,11 @@
 
 Erlaubte Aktionsarten, Bestätigungen und Budgets prüft danach die Policy wie bisher.
 
+**Abgleich mit der Referenz:**
+- GUI-Owl-1.5 gibt Koordinaten im Raster 0–1000 aus (README Mobile-Agent-v3.5; `run_gui_owl_1_5_for_pc.py` rechnet `v / 1000 * Breite`). `to_screen` rechnet gleich.
+- Ein Bild mit 1280×800 wird weder vom Client noch vom Server umskaliert: Beide Seiten sind durch 32 teilbar, 1.024.000 Pixel liegen unter `longest_edge` 1310720. Belegt durch ca. 1000 Eingabe-Tokens pro Bild.
+- `temperature` bleibt 0 (Referenz: Standard 0.6), damit Läufe reproduzierbar sind.
+
 ## 7. Anfrage
 - `model`, `messages`, `temperature: 0`, `max_tokens: 512`. Die Werte gehen **immer** mit, sonst greift die `generation_config` des Modells (Temperatur 0,6).
 - Bilder als PNG-`data:`-URI im Typ `image_url`, Rolle `user`.
@@ -82,7 +87,10 @@ Erlaubte Aktionsarten, Bestätigungen und Budgets prüft danach die Policy wie b
 - **Contract:** `GuiOwlDecider` mit einem Fake-`ChatClient` über mehrere Schritte. Fehlerabbildung über SDK-Ausnahmen mit einem `httpx`-Mock-Transport.
 - **Einstellungen:** URL-Muster, Key nie in Meldungen.
 - **UI/CLI:** `StartRequest.model`, Ablehnung bei fehlendem Key, Standardwert.
-- **e2e** (`-m e2e`, nicht in CI, braucht Tunnel und Server): ein Kalibrier-Lauf mit einem synthetischen 1280×800-Bild mit Zielen an bekannten Positionen; Abweichung ≤ 15 px.
+- **e2e** (Kalibriermessung `tests/e2e/test_gui_owl_calibration.py`, `-m e2e`, nicht in CI, braucht Tunnel und Server): ein fester galculator-Screenshot 1280×800 und eine Datei mit Tastenmitten und Tastengrößen (einmalig in der Sandbox ermittelt). Für jede Taste die Anweisung „Click the button labeled X“.
+  - Ausgabe: Trefferquote (Klick innerhalb der Taste) als Messwert ohne Grenzwert, und pro Achse eine lineare Regression `klick = a · mitte + b`.
+  - Akzeptanz: |a − 1| ≤ 0,02 und |b| ≤ 3 px.
+  - Grund: Ein Umrechnungsfehler zeigt sich als Faktor oder Versatz; reine Streuung ist eine Eigenschaft des Modells.
 
 ## 11. Live-Prüfung durch den Nutzer
 1. Tunnel in einem eigenen PowerShell-Fenster: `ssh -N -L 8000:localhost:8000 gpu`

@@ -1,6 +1,6 @@
 # Spezifikation: Laufkern (Meilenstein 1, Baustein 1)
 
-**Stand:** 2026-12-06 · **Status:** Version 3.3, freigegeben am 2026-12-06 (Version 2 nach Gegenlesen durch den `Plan`-Agenten; Version 3 schließt 9 Lücken, die der `test-writer` gemeldet hat, siehe Abschnitt 11)
+**Stand:** 2026-12-09 · **Status:** Version 3.4, freigegeben am 2026-12-09 (Version 2 nach Gegenlesen durch den `Plan`-Agenten; Version 3 schließt 9 Lücken, die der `test-writer` gemeldet hat, siehe Abschnitt 11; 3.4: wiederholt abgelehntes Ziel, Bestätigung durch den Menschen)
 **Grundlage:** [RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md) (Abschnitt D), Entscheidungen vom 2026-12-04 in [PROTOKOLL.md](PROTOKOLL.md)
 
 ## 1. Ziel
@@ -8,7 +8,7 @@ Der Laufkern führt **eine Aufgabe** in der Schleife beobachten → entscheiden 
 - Jeder Lauf endet in **genau einem** Endzustand: `ERFOLG`, `BRAUCHT_INPUT`, `FEHLGESCHLAGEN`, `ABGEBROCHEN`. `run` wirft nie.
 - Harte Budgets (Abschnitt 6).
 - Keine Aktion erreicht die Umgebung ohne Erlaubnis der Policy und, wo verlangt, ohne Bestätigung durch einen Menschen.
-- `ERFOLG` setzt nur die deterministische Zielprüfung, nie das Modell.
+- `ERFOLG` setzt nur die deterministische Zielprüfung oder, ohne Zielprüfung, die Bestätigung des Menschen (Version 3.4, Punkt 23); nie das Modell.
 
 Der Kern kennt **kein Modell, keine API, kein Bildformat**. Alles Äußere kommt über Protocols und ist in Tests durch Fakes ersetzbar.
 
@@ -144,15 +144,16 @@ Fakes (`ScriptedDecider`, `FakeEnvironment`, `FakeHumanGate`, `FakeGoalCheck`, `
 | `VERIFY` | `SCREEN_MISMATCH` | `FEHLGESCHLAGEN` |
 | `GOAL_CHECK` | `GOAL_MET` | `ERFOLG` |
 | `GOAL_CHECK` | `GOAL_NOT_MET` | `OBSERVE` |
+| `GOAL_CHECK` | `GOAL_REJECTED_REPEATEDLY` | `BRAUCHT_INPUT` (3.4) |
 | `GOAL_CHECK` | `BUDGET_EXHAUSTED` | `ABGEBROCHEN` |
 | `GOAL_CHECK` | `TOO_MANY_FAULTS` | `FEHLGESCHLAGEN` |
 | jeder Nicht-Endzustand außer `INIT` | `CRASH` | `FEHLGESCHLAGEN` |
 
 **Runner:** `run(task, deps: RunnerDeps, config: RunConfig | None = None) -> RunResult`
 - `RunnerDeps(decider, environment, human, goal_check, recorder, clock, policy=check)`. `policy` ist austauschbar, damit „Ausnahme in der Policy = Deny“ testbar ist.
-- `RunConfig(budget=BudgetLimits(), policy=PolicyLimits(), loop_threshold=3, max_consecutive_faults=3)`.
+- `RunConfig(budget=BudgetLimits(), policy=PolicyLimits(), loop_threshold=3, max_consecutive_faults=3, max_goal_rejections=2)` (`max_goal_rejections` seit 3.4).
 - `RunResult(state: RunState, cause: EndCause, reason: str, steps: int, usage: Usage, question: str | None, history: tuple[StepRecord, ...])`.
-- `EndCause`: `goal_met`, `claim_failure`, `request_input`, `confirm_rejected`, `loop`, `too_many_faults`, `screen_mismatch`, `crash`, `budget_steps`, `budget_cost`, `budget_tokens`, `budget_time`.
+- `EndCause`: `goal_met`, `goal_rejected` (3.4), `claim_failure`, `request_input`, `confirm_rejected`, `loop`, `too_many_faults`, `screen_mismatch`, `crash`, `budget_steps`, `budget_cost`, `budget_tokens`, `budget_time`.
 - `question`: bei `request_input` genau `RequestInput.question`; bei `confirm_rejected` und `loop` ein nicht leerer Text; sonst `None`. `reason` ist Freitext; Tests prüfen ein Schlüsselwort, nicht den Wortlaut (Punkt 20).
 
 **Ablauf:**
@@ -202,8 +203,30 @@ Fakes (`ScriptedDecider`, `FakeEnvironment`, `FakeHumanGate`, `FakeGoalCheck`, `
 19. **`fingerprint` und `action` im `RecordedEvent`:** `START` trägt beides als `None`. `fingerprint` ist der Fingerprint der zuletzt aufgenommenen Beobachtung (`OBSERVED`: die gerade aufgenommene; `VERIFIED`: die nach der Ausführung). Stürzt `observe` in `VERIFY` ab, trägt das folgende Ereignis `fingerprint=None` (es gibt kein Bild nach der Aktion). `action` ist die Aktion des laufenden Schritts, sobald `decide` sie geliefert hat (z. B. `DECIDED`, `CLAIM_SUCCESS`); Ereignisse aus `VERIFY` (`VERIFIED`, `LOOP_DETECTED`, `SCREEN_MISMATCH`, `BUDGET_EXHAUSTED`) tragen noch die ausgeführte Aktion. Ereignisse aus `OBSERVE` und alle anderen ohne gelieferte Aktion tragen `None`.
 20. **Texte in Tests:** `reason`, `detail` und Meldungen von Ausnahmen werden über ein Schlüsselwort mit Aussage geprüft (Regel, Grenzwert, Aktionsart, Zustand, Ereignis), nicht über den Wortlaut. Umformulieren bricht keine Tests; ein leerer oder ersetzter Text fällt auf.
 
+### Version 3.4 (freigegeben am 2026-12-09, wiederholt abgelehntes Ziel und Bestätigung durch den Menschen)
+21. **Wiederholt abgelehntes Ziel:** `RunConfig` bekommt `max_goal_rejections: int = 2`. Der Runner zählt pro Lauf jedes negative Ergebnis der Zielprüfung (`GOAL_NOT_MET`); ausgeführte Aktionen setzen diesen Zähler **nicht** zurück (anders als den Fehlerzähler). Erreicht der Zähler `max_goal_rejections`, wird statt `GOAL_NOT_MET` das neue Ereignis `RunEvent.GOAL_REJECTED_REPEATEDLY` (`goal_rejected_repeatedly`) ausgelöst, Übergang `GOAL_CHECK → BRAUCHT_INPUT`, neue `EndCause.GOAL_REJECTED` (`goal_rejected`). Der Schritt schließt mit `StepOutcome.GOAL_NOT_MET`. Die `reason` dieses Endes enthält das Wort „Ziel“, damit UI und Log den Grund erkennen. `RunResult.question`: „Der Agent hat mehrmals Erfolg gemeldet, das Ziel ist aber nicht erreicht. Was soll er tun?“ Vorrang bei gleichzeitigem Zutreffen: Budget überschritten (`BUDGET_EXHAUSTED`) vor `GOAL_REJECTED_REPEATEDLY` vor `TOO_MANY_FAULTS`.
+22. **Warum die Schleifenerkennung das nicht abdeckt:** Ein `Finish(success)` wird nicht ausgeführt und zählt deshalb nicht für die Schleifenerkennung (Abschnitt 6). Aktionen wie `TypeText` ändern meist den Bildschirm. Jede ausgeführte Aktion setzt den Fehlerzähler zurück. Ein Modell, das abwechselnd handelt und Erfolg meldet, liefe sonst bis zum Schrittbudget.
+23. **Zielprüfung durch den Menschen:** `RunnerDeps.goal_check` ist `GoalCheck | None`. Bei `None` fragt der Runner in `GOAL_CHECK` den Menschen über `human.ask` (`HumanGate.ask`, `docs/SPEC-RUECKFRAGE.md` Abschnitt 1) mit der Frage „Das Modell meldet: Ziel erreicht. Stimmt das? Antworte ja oder nein.“
+    - Die Antwort wird mit `strip()` und ohne Groß-/Kleinschreibung verglichen. „ja“, „j“, „yes“, „y“ gelten als bestätigt → `GOAL_MET` (Schritt `goal_met`, `detail` sagt, dass der Mensch bestätigt hat).
+    - Jede andere Antwort, `None` (keine Antwort, Timeout, Stopp) oder eine Ausnahme in `ask` gilt als nicht erreicht (fail closed). Der Ablauf ist dann wie bei `GOAL_NOT_MET` und zählt für Punkt 21.
+    - Ein Nein des Menschen zählt wie eine maschinelle Ablehnung: für den Zähler `max_goal_rejections` (Punkt 21) und für den Fehlerzähler.
+    - Ist das Budget erschöpft und `goal_check=None`, fragt der Runner den Menschen trotzdem nach dem Ziel. Antwort ja → `ERFOLG`; nein oder keine Antwort → `BUDGET_EXHAUSTED`. Mit maschineller Prüfung gilt weiter die Vorrangregel aus Punkt 21 (Budget vor `GOAL_REJECTED_REPEATEDLY` vor `TOO_MANY_FAULTS`).
+    - Die Wartezeit zählt wie bei `confirm` und `ask` als Wartezeit des Menschen, nicht zum Zeitbudget.
+    - Grund für den Ort im Runner: Nur er rechnet die Wartezeit heraus; so funktioniert es in Web-UI und Konsole gleich.
+24. **Stopp durch den Menschen:** `RunEvent.STOPPED`, `EndCause.STOPPED_BY_HUMAN`, Übergang `(OBSERVE, STOPPED) → ABGEBROCHEN` und `RunnerDeps.stop_requested` sind in `docs/SPEC-DEMO-UI.md`, Abschnitt 2, spezifiziert.
+
 ## 10. Erwartete Tests (für den `test-writer`, Auswahl)
 - **Property-based (Hypothesis):** Für beliebige Folgen von Entscheidungen, `DecisionError`s, Ausführungsfehlern, Bestätigungs-Antworten, Fingerprints und Zielprüfungen gilt: `run` endet in genau einem Endzustand ohne Ausnahme; `steps <= max_steps`; `len(history) == steps`; nach erschöpftem Budget keine Ausführung; keine `Deny`-Aktion und keine nicht bestätigte `Confirm`-Aktion erreicht `execute`; die Recorder-Ereignisse bilden einen gültigen Pfad durch die Tabelle und enden in `RunResult.state`.
 - **Zustandsbasiert:** `RuleBasedStateMachine` für `transition` (alle erlaubten Paare, alle verbotenen werfen).
 - **Beispiele:** jede Tabellenzeile außer `CRASH` aus unerreichbaren Lagen; jede Policy-Regel mit Rändern (`width-1` erlaubt, `width` verboten; Region-Ränder); Tasten-Normalisierung, Aliase, Teilmenge (`ctrl+enter`), unbekannte Taste; `TypeText` mit `\n` gegen `ConfirmKey(("enter",))` und `\t` gegen `ConfirmKey(("tab",))`; Steuerzeichen (z. B. `\x1b`, U+2028) → `Deny`; `Scroll` in einer `ConfirmRegion` → `Confirm`; abweichende Bildschirmgröße am Anfang und nach einer Aktion → `screen_mismatch`; Schleife genau bei der 3. gleichen Aktion; genau 30 Schritte möglich, kein 31.; Kosten-Grenze `>=` vor und `>` nach der Entscheidung; `Finish(success)` über Budget mit erreichtem Ziel → `ERFOLG`; `GoalCheck=False` → kein `ERFOLG`; Wartezeit beim Menschen zählt nicht; Ausnahmen in `GoalCheck`, `confirm`, `policy`, `observe`, `Recorder` wie in 8.7.
+- **Beispiele zu 3.4:**
+  - 2. Ablehnung der Zielprüfung → `BRAUCHT_INPUT`, Ursache `goal_rejected`, `question` gesetzt.
+  - 1. Ablehnung läuft weiter (`GOAL_NOT_MET → OBSERVE`).
+  - Ausgeführte Aktionen zwischen zwei Ablehnungen setzen den Zähler nicht zurück.
+  - Budget überschritten hat Vorrang vor `GOAL_REJECTED_REPEATEDLY`.
+  - `goal_check=None`: „ja“, „Y “, „yes“ → `ERFOLG`; „nein“, leere Antwort, `None` und eine Ausnahme in `ask` → nicht erreicht.
+  - Wartezeit beim Menschen in `ask` zählt nicht zum Zeitbudget.
+  - Ein Nein des Menschen zählt für den Fehlerzähler: mit `max_goal_rejections=5` und `max_consecutive_faults=3` führen 3× Nein ohne ausgeführte Aktion dazwischen zu `FEHLGESCHLAGEN`/`too_many_faults` (Übergang aus `GOAL_CHECK`). Eine ausgeführte Aktion dazwischen setzt den Fehlerzähler zurück, nicht aber den Ablehnungszähler.
+  - Budget (Kosten, Tokens oder Zeit) erschöpft und `goal_check=None`: Der Mensch wird trotzdem genau einmal gefragt. Ja → `ERFOLG`/`goal_met`; nein, leere Antwort, `None` oder Ausnahme → `ABGEBROCHEN` mit der passenden Budget-Ursache (z. B. `budget_cost`). Das Schrittbudget wird nach der Entscheidung nicht geprüft (Abschnitt 6) und greift hier nicht.
+  - Die `reason` des Endes `goal_rejected` enthält „Ziel“, bei maschineller Prüfung und nach zwei Nein des Menschen.
 - **Typen:** Fakes erfüllen die Protocols unter `mypy --strict`.

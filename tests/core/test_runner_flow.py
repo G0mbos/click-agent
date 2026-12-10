@@ -23,10 +23,13 @@ from fakes import (
     finish_success,
     harness,
     make_task,
+    rejection_config,
     request_input,
 )
 from spec_tables import (
     CAUSE_TO_STATE,
+    GOAL_REJECTED_CAUSE,
+    GOAL_REJECTED_EVENT,
     STOPPED_EVENT,
     TRANSITIONS,
     TRANSITIONS_WITHOUT_CRASH,
@@ -184,9 +187,11 @@ def test_model_claim_alone_never_yields_erfolg() -> None:
     result = h.run()
     check_result(h, result)
     assert result.state != S.ERFOLG
-    assert result.state == S.FEHLGESCHLAGEN
-    assert result.cause == EndCause.TOO_MANY_FAULTS
-    assert h.goal_check.calls == 3
+    # Version 3.4, Punkt 21: die 2. Ablehnung endet in BRAUCHT_INPUT (vorher: 3 Fehler in Folge).
+    assert result.state == S.BRAUCHT_INPUT
+    assert GOAL_REJECTED_CAUSE is not None
+    assert result.cause == GOAL_REJECTED_CAUSE
+    assert h.goal_check.calls == 2
 
 
 def test_usage_is_summed_over_decisions_and_decision_errors() -> None:
@@ -365,8 +370,9 @@ def test_three_denies_in_a_row_fail() -> None:
 
 
 def test_three_unmet_goals_in_a_row_fail_from_goal_check() -> None:
+    # Version 3.4: Grenze für Ablehnungen über dem Fehlerzähler, damit dieser zuerst greift.
     h = harness(default=decision(finish_success()), goal_default=False)
-    result = h.run()
+    result = h.run(config=rejection_config(5))
     check_result(h, result)
     assert result.cause == EndCause.TOO_MANY_FAULTS
     assert h.transitions()[-1] == (S.GOAL_CHECK, E.TOO_MANY_FAULTS, S.FEHLGESCHLAGEN)
@@ -389,7 +395,9 @@ def test_unmet_goal_adds_to_other_faults() -> None:
         [decision(finish_success()), decision_error(), decision(finish_success())],
         goal_answers=[False, False],
     )
-    result = h.run()
+    # Version 3.4: mit der Standardgrenze 2 hätte GOAL_REJECTED_REPEATEDLY Vorrang (eigener Test in
+    # test_runner_goal_rejections.py); hier zählt nur der Fehlerzähler.
+    result = h.run(config=rejection_config(3))
     check_result(h, result)
     assert result.cause == EndCause.TOO_MANY_FAULTS
     assert h.transitions()[-1] == (S.GOAL_CHECK, E.TOO_MANY_FAULTS, S.FEHLGESCHLAGEN)
@@ -546,7 +554,12 @@ SCENARIOS: dict[str, Scenario] = {
         make_task(),
         None,
     ),
-    "goal-not-met-thrice": lambda: _simple(
+    "goal-not-met-thrice": lambda: (
+        harness(default=decision(finish_success()), goal_default=False),
+        make_task(),
+        rejection_config(5),  # Version 3.4: Fehlerzähler greift vor der Ablehnungsgrenze
+    ),
+    "goal-rejected-twice": lambda: _simple(  # Version 3.4, Punkt 21
         harness(default=decision(finish_success()), goal_default=False)
     ),
     "stop-at-start": lambda: _simple(_stopped(harness())),  # docs/SPEC-DEMO-UI.md, 2
@@ -585,6 +598,12 @@ ROW_SCENARIO: dict[tuple[RunState, RunEvent], str] = {
     (S.GOAL_CHECK, E.GOAL_NOT_MET): "goal-not-met-then-met",
     (S.GOAL_CHECK, E.BUDGET_EXHAUSTED): "goal-not-met-over-budget",
     (S.GOAL_CHECK, E.TOO_MANY_FAULTS): "goal-not-met-thrice",
+    # Version 3.4, Punkt 21
+    **(
+        {}
+        if GOAL_REJECTED_EVENT is None
+        else {(S.GOAL_CHECK, GOAL_REJECTED_EVENT): "goal-rejected-twice"}
+    ),
     # docs/SPEC-DEMO-UI.md, Abschnitte 2 und 13.1
     **(
         {}

@@ -18,6 +18,19 @@
 
 ---
 
+## 2026-12-09 – GUI-Owl: Testserie und Abgleich der Koordinaten mit der Referenz
+**Problem:** Eine Serie mit 10 Aufgaben × 3 Läufen (nur GUI-Owl, jeder Lauf in eigenem Container) zeigte zwei Fehler. (A) In der englischen Rechner-Aufgabe nennt das Modell „=“ als Ziel, klickt aber auf die ×-Taste; in der deutschen Fassung trifft es „=“. (B) Bei Eingabe über die Tastatur tippt es „56 * 3“, drückt nie `=` oder Enter und meldet Erfolg. Nach jeder Ablehnung wiederholt es denselben Ablauf bis zum Schrittlimit. `LOOP_DETECTED` greift dabei nicht: Ein `finish` wird nicht ausgeführt, `type_text` ändert den Bildschirm, und jede ausgeführte Aktion setzt den Fehlerzähler zurück. Außerdem liegen die Klicks 5–10 px neben der Tastenmitte, und ein Freitext-Ziel in der Web-UI wird nicht geprüft.
+**Ansätze:** (a) Bildgröße und Koordinaten-Umrechnung gegen die Referenz prüfen. (b) Klickziel vor dem Klick vergrößert prüfen lassen. (c) Nach wiederholter Ablehnung früh eskalieren oder an Claude übergeben. (d) Inhaltliche Hinweise im Vermerk nach `GOAL_NOT_MET`.
+**Gewählt:** (a) zuerst, vor dem Vergleich mit Sonnet, weil ein Umrechnungsfehler den Vergleich verfälschen würde. Ergebnis: Umrechnung und Bildgröße stimmen mit der Referenz (`run_gui_owl_1_5_for_pc.py`, Mobile-Agent-v3.5) überein. GUI-Owl-1.5 gibt Koordinaten im Raster 0–1000 aus, `to_screen` rechnet gleich, und 1280×800 wird weder im Client noch auf dem Server umskaliert (Eingabe-Tokens: ca. 1000 pro Bild bei Kacheln von 32 px). Fehler A ist eine Verwechslung durch das Modell. Ob die 5–10 px zufällig streuen oder systematisch sind, klärt eine Kalibriermessung. `temperature` bleibt 0 (Referenz: 0.6), damit Läufe reproduzierbar sind.
+**Verworfen:** (d), weil der Harness damit die Aufgabe selbst lösen würde und der Hinweis nur zu diesem Programm passt. (b) und (c) folgen in M3, falls nach (a) Fehlgriffe bleiben.
+**Ergebnis:** Rechner 18/24, Formular 9/9; alle 3 Läufe einer Aufgabe identisch (deterministisch), künftige Serien deshalb mit 1 Lauf je Aufgabe.
+
+## 2026-12-09 – Wiederholt abgelehntes Ziel und Freitext-Ziel
+**Problem:** Ein Modell, das wiederholt Erfolg meldet, ohne das Ziel zu erreichen, verbraucht das ganze Schrittbudget. Ein Freitext-Ziel in der Web-UI hat keine maschinelle Prüfbedingung, deshalb wird schon die erste Erfolgsmeldung angenommen.
+**Ansätze:** Schleife: Eskalation nach der 2. oder 3. Ablehnung, zusätzlich Zyklen aus mehreren Aktionen erkennen. Freitext: Mensch bestätigt, Prüfbedingung mit eingeben, zweites Modell urteilt, nichts ändern.
+**Gewählt:** Nach der 2. Ablehnung eines Laufs (`max_goal_rejections = 2`) geht der Lauf in `BRAUCHT_INPUT`. Grund: Das Modell ist deterministisch, ein weiterer Versuch bringt kaum etwas. Freitext: Meldet das Modell Erfolg, bestätigt der Mensch über die Rückfrage der UI; ein Nein zählt als `GOAL_NOT_MET`. Grund: verlässlich, ohne Kosten, passt zur Eskalation bis zum Menschen.
+**Verworfen:** 3. Ablehnung (mehr Schritte ohne Nutzen), Zyklenerkennung (aufwändig, kann bei Aufgaben mit gewollter Wiederholung anschlagen). Prüfbedingung mit eingeben (mehr UI-Felder und Eingaben), zweites Modell (Kosten, nicht verlässlich), nichts ändern (Erfolg bleibt ungeprüft).
+
 ## 2026-12-09 – GUI-Owl: abgelehntes „fertig“ wird nicht zurückgemeldet
 **Problem:** Im ersten Live-Lauf (Taschenrechner) meldete GUI-Owl ab Schritt 14 wiederholt Erfolg. `GoalCheck` lehnte jedes Mal ab, der Adapter gab `GOAL_NOT_MET` aber nicht an das Modell weiter. Es wiederholte „terminate“ bis zum Schrittlimit. Dazu verwechselte das Modell einzelne Tasten (gleiche Stelle für × und =, „4“ statt „1“ getroffen).
 **Gewählt:** Vermerk `(not finished: the goal is not reached yet)` im Verlauf nach `GOAL_NOT_MET` (SPEC-GUI-OWL-ADAPTER Abschnitt 4). Danach Wiederholung mit 2–3 Läufen, einer davon mit englischer Aufgabe, um den Einfluss der Sprache zu sehen.

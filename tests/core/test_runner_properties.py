@@ -33,7 +33,7 @@ from fakes import (
 )
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from spec_tables import CAUSE_TO_STATE, TRANSITIONS
+from spec_tables import CAUSE_TO_STATE, QUESTION_CAUSES, TRANSITIONS
 
 from click_agent.core.budget import BudgetLimits
 from click_agent.core.policy import Allow, Confirm, PolicyLimits, check
@@ -286,7 +286,8 @@ def test_usage_counts_every_decision_and_overrun_is_bounded(sc: Scenario) -> Non
 @given(scenarios)
 def test_question_is_set_exactly_for_input_causes(sc: Scenario) -> None:
     _, result, _ = run_scenario(sc)
-    if result.cause in {EndCause.REQUEST_INPUT, EndCause.CONFIRM_REJECTED, EndCause.LOOP}:
+    # Version 3.4, Punkt 21: auch bei `goal_rejected` (in QUESTION_CAUSES, sobald es sie gibt).
+    if result.cause in QUESTION_CAUSES:
         assert result.question is not None
         assert result.question.strip()
     else:
