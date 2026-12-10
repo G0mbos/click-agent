@@ -3,8 +3,6 @@
 > Einstieg für jede Sitzung: Inhaltsverzeichnis, harte Regeln, Befehle. Details stehen in `docs/`.
 > Diese Datei bleibt unter 200 Zeilen (erzwungen durch `scripts/check_doc_refs.py`). Neues Wissen kommt in die passende Datei in `docs/`, hier nur ein Verweis.
 
-**Stand:** 2026-12-08 · **Status:** Meilenstein 1: Bausteine 1–12 fertig und in `main`, Repo öffentlich · **Deadline:** keine · **Branch:** `docs/branch-schutz`
-
 ## Worum es geht
 Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) über Screenshots bedient, innerhalb eines eigenen **Agent Harness** (Schleife beobachten → entscheiden → ausführen → prüfen). Lokal mit GUI-Owl-1.5-8B (vLLM), Referenz und Fallback Claude Sonnet 5.5. Proof of Concept an 1–2 Programmen, gemessen mit 6 Messwerten (lokal, Sonnet, hybrid).
 
@@ -30,8 +28,10 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Spezifikation Taschenrechner galculator mit Zwischenablage-Prüfung (M1, Baustein 9) | [docs/SPEC-RECHNER.md](docs/SPEC-RECHNER.md) |
 | Spezifikation Web-Ziel über den DOM (Chromium, Playwright über CDP; M1, Baustein 10) | [docs/SPEC-WEB-DOM.md](docs/SPEC-WEB-DOM.md) |
 | Fakten zu Anthropics `browser_toolset` (Member, Refs, Results, Playwright, Policy) für Baustein 11 | [docs/RECHERCHE-BROWSER-TOOLSET.md](docs/RECHERCHE-BROWSER-TOOLSET.md) |
+| Modelle für Computer Use: GUI-Owl FP8/BF16, Prompt-Einfluss, Marktvergleich | [docs/RECHERCHE-MODELLE.md](docs/RECHERCHE-MODELLE.md) |
 | Spezifikation Website über den Accessibility Tree, `browser_toolset` (M1, Baustein 11) | [docs/SPEC-BROWSER-TOOLSET.md](docs/SPEC-BROWSER-TOOLSET.md) |
 | Spezifikation Rückfrage in der Web-UI beantworten, App-Logs, eine Ereignisdatei pro Lauf (M1, Baustein 12) | [docs/SPEC-RUECKFRAGE.md](docs/SPEC-RUECKFRAGE.md) |
+| Spezifikation GUI-Owl-Adapter und Modellwahl (M2, Baustein 13) | [docs/SPEC-GUI-OWL-ADAPTER.md](docs/SPEC-GUI-OWL-ADAPTER.md) |
 | Kontextgröße, Subagent-Limits, Übergaben (`.claude/handoffs/`) | [docs/RECHERCHE-KONTEXT.md](docs/RECHERCHE-KONTEXT.md) |
 | Teststrategie (Test-first, Testarten, keine Typfehler) | [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md) |
 | Code-Regeln (laden automatisch bei Code-Dateien) | [.claude/rules/code.md](.claude/rules/code.md) |
@@ -39,7 +39,7 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Security-Guide-Notizen | [docs/SECURITY-GUIDE-NOTIZEN.md](docs/SECURITY-GUIDE-NOTIZEN.md) |
 
 ## Als Nächstes
-1. Meilenstein 2 und 3 laut `docs/PROJEKT.md` (Eskalation zu GUI-Owl und Sonnet in M3).
+Aktueller Meilenstein und nächste Schritte: Tabelle in [docs/PROJEKT.md](docs/PROJEKT.md), Abschnitt 8.
 
 ## Harte Regeln
 **Sicherheit**

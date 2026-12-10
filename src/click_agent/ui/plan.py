@@ -21,7 +21,11 @@ from pydantic import (
 
 from click_agent.cli import DomGoal, FileGoal, GoalSpec, TaskFile, Toolset, load_task_file
 from click_agent.core.budget import BudgetLimits
+from click_agent.core.protocols import GoalCheck
 from click_agent.domain.task import Task
+from click_agent.model_choice import ModelChoice
+from click_agent.sandbox.commands import CommandRunner
+from click_agent.sandbox.goal import build_goal_check
 
 MAX_COST_USD = Decimal("0.30")
 MAX_STEPS = 30
@@ -37,6 +41,7 @@ class StartRequest(BaseModel):
     template: str
     goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
     max_cost_usd: Decimal = Field(gt=0, le=MAX_COST_USD, allow_inf_nan=False)
+    model: ModelChoice = "claude-haiku-5-5"
 
     @field_validator("max_cost_usd", mode="before")
     @classmethod
@@ -59,14 +64,15 @@ class RunPlan(BaseModel):
     goal: GoalSpec | None  # None: Freitext, ungeprüft
     verified: bool
     toolset: Toolset = "computer"
+    model: ModelChoice
     cdp_url: str | None = None  # nur im Browser-Modus, aus dem `DomGoal` der Vorlage
 
 
-class ClaimedGoalCheck:
-    """Freitext-Lauf: Es gibt keine automatische Prüfung, die Meldung des Modells zählt."""
-
-    def check(self, task: Task) -> bool:
-        return True
+def goal_check_for(plan: RunPlan, runner: CommandRunner) -> GoalCheck | None:
+    """Freitext (kein Ziel): keine maschinelle Prüfung, der Runner fragt den Menschen."""
+    if plan.goal is None:
+        return None
+    return build_goal_check(plan.goal, runner)
 
 
 def build_run_plan(template: TaskFile, template_name: str, request: StartRequest) -> RunPlan:
@@ -93,6 +99,7 @@ def build_run_plan(template: TaskFile, template_name: str, request: StartRequest
         goal=template.goal if verified else None,
         verified=verified,
         toolset=template.toolset,
+        model=request.model,
         cdp_url=cdp_url,
     )
 

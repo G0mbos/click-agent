@@ -10,7 +10,9 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
+from typing import Any
 
+from click_agent.core.budget import BudgetLimits
 from click_agent.core.policy import PolicyLimits, PolicyVerdict
 from click_agent.core.policy import check as policy_check
 from click_agent.core.protocols import (
@@ -438,6 +440,45 @@ def harness(
         ),
         goal_check=FakeGoalCheck(goal_answers, default=goal_default),
         recorder=InMemoryRecorder(),
+    )
+
+
+def deps_with_human_goal_check(h: Harness) -> RunnerDeps:
+    """`RunnerDeps` ohne Zielprüfung (`goal_check=None`): Der Mensch bestätigt das Ziel.
+
+    docs/SPEC-LAUFKERN.md, Version 3.4, Punkt 23. Die Antworten kommen aus `h.human.ask_answers`.
+    """
+    # Typneutral über `**kwargs`: Heute hat `RunnerDeps.goal_check` noch den Typ `GoalCheck`,
+    # nach der Umsetzung `GoalCheck | None`. Ein direktes `goal_check=None` wäre vorher ein
+    # mypy-Fehler, ein `# type: ignore` danach ein „unused ignore“ (warn_unused_ignores).
+    kwargs: dict[str, Any] = {
+        "decider": h.decider,
+        "environment": h.environment,
+        "human": h.human,
+        "goal_check": None,
+        "recorder": h.recorder,
+        "clock": h.clock,
+    }
+    return RunnerDeps(**kwargs)
+
+
+def rejection_config(
+    max_goal_rejections: int,
+    *,
+    budget: BudgetLimits | None = None,
+    max_consecutive_faults: int = 3,
+) -> RunConfig:
+    """`RunConfig` mit `max_goal_rejections` (Version 3.4, Punkt 21).
+
+    Über `model_validate`, damit die Tests schon vor der Umsetzung typsauber sind; solange das Feld
+    fehlt, lehnt `RunConfig` (`extra="forbid"`) es mit `ValidationError` ab.
+    """
+    return RunConfig.model_validate(
+        {
+            "budget": budget if budget is not None else BudgetLimits(),
+            "max_consecutive_faults": max_consecutive_faults,
+            "max_goal_rejections": max_goal_rejections,
+        }
     )
 
 

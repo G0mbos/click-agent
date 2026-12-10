@@ -1,5 +1,5 @@
 # Spezifikation: Demo-Oberfläche mit Live-Bildschirm (M1, Baustein 7)
-Version 1.3 · Stand 2026-12-07 (Chromium statt Firefox, DOM-Ziel: `docs/SPEC-WEB-DOM.md`, Baustein 10; vorher 1.2: Vorlage `editor` durch `rechner` ersetzt, Baustein 9: `docs/SPEC-RECHNER.md`)
+Version 1.4 · Stand 2026-12-09 (Freitext: der Mensch bestätigt das Ziel, siehe `docs/SPEC-LAUFKERN.md` 3.4; vorher 1.3: Chromium statt Firefox, DOM-Ziel: `docs/SPEC-WEB-DOM.md`, Baustein 10; vorher 1.2: Vorlage `editor` durch `rechner` ersetzt, Baustein 9: `docs/SPEC-RECHNER.md`)
 **Grundlage:**
 - Entscheidungen vom 2026-12-06 (`docs/PROTOKOLL.md`)
 - Recherche in `docs/RECHERCHE-HARNESS.md`, Abschnitt G
@@ -14,7 +14,7 @@ Der Click Agent soll sich wie bei den großen Anbietern als Live-Demo zeigen las
 - **Dazu:**
   - (a) Begründung pro Schritt (Adapter und Laufkern)
   - (b) Stopp durch den Menschen als eigene Endursache (Laufkern)
-  - (c) Freitext-Läufe ohne automatische Zielprüfung, angezeigt als „ungeprüft“
+  - (c) Freitext-Läufe ohne automatische Zielprüfung; meldet das Modell Erfolg, bestätigt der Mensch über die Rückfrage
 
 Nicht Teil davon: „Übernehmen“ durch den Menschen, mehrere Läufe gleichzeitig, Nachbearbeitung des Videos.
 
@@ -30,7 +30,7 @@ Nicht Teil davon: „Übernehmen“ durch den Menschen, mehrere Läufe gleichzei
 - Wirft `stop_requested` eine Ausnahme, endet der Lauf wie jede unerwartete Ausnahme in CRASH, also FEHLGESCHLAGEN (fail closed).
 - Ein offener Schritt existiert in OBSERVE nicht. Deshalb gibt es keinen StepRecord für den Stopp.
 - **Wartet der Lauf auf eine Bestätigung,** wenn der Stopp kommt: Die Rückfrage liefert `False` (Abschnitt 6.3). Der Lauf endet dann wie bisher mit `REJECTED → BRAUCHT_INPUT`, Ursache `confirm_rejected`. Das ist bewusst akzeptiert und wird im Log als „Rückfrage abgelehnt (Stopp)“ angezeigt.
-- `docs/SPEC-LAUFKERN.md` erhält einen Verweis auf diesen Abschnitt, Klarstellung 3.4.
+- Verweis in `docs/SPEC-LAUFKERN.md`, Abschnitt 11, Version 3.4, Punkt 24.
 
 ## 3. Änderung Adapter und Laufkern: Begründung pro Schritt
 - `Decision` (`core/protocols.py`) bekommt `rationale: str = ""`.
@@ -63,17 +63,19 @@ Nicht Teil davon: „Übernehmen“ durch den Menschen, mehrere Läufe gleichzei
 - **Budget:** `max_cost_usd` aus der Anfrage, `max_steps = min(Vorlage, 30)`, `max_seconds = min(Vorlage, 300)`.
 - **Zielprüfung:**
   - **Text gleich dem Vorlagenziel** (nach dem Trimmen): `FileGoalCheck` der Vorlage, das Ergebnis heißt `verified=True`. Vor dem Start wird die Zieldatei gelöscht, falls vorhanden, damit kein altes Ergebnis zählt. Gelöscht wird nur unter `/out/`, sonst gibt es einen Fehler beim Laden der Vorlage.
-  - **Freitext:** `ClaimedGoalCheck`. `check` liefert immer `True`, das Ergebnis heißt `verified=False`.
-    - Die Seite zeigt ERFOLG dann als „ERFOLG (vom Modell gemeldet, nicht geprüft)“.
+  - **Freitext:** `goal_check=None` (kein `ClaimedGoalCheck` mehr). Der Runner fragt den Menschen (`docs/SPEC-LAUFKERN.md` 3.4, Punkt 23). Das Ergebnis heißt `verified=False`.
+    - Die Seite zeigt ERFOLG dann als „ERFOLG (vom Menschen bestätigt)“.
     - Das Ende-Ereignis trägt `verified=False`.
-- **Pure Funktion:** `build_run_plan(template: TaskFile, template_name: str, request: StartRequest) -> RunPlan` mit den Feldern `task`, `budget`, `launch`, `startup_seconds`, `goal_file: Path | None` und `verified: bool`.
+    - Die Frage läuft über das vorhandene Textfeld der Rückfrage (`input_request`, `docs/SPEC-RUECKFRAGE.md`), ohne Ja/Nein-Knöpfe, damit die Oberfläche einfach bleibt.
+    - Begründung: Ohne maschinelle Prüfung ist `ERFOLG` nur nach einem „ja“ des Menschen möglich, deshalb braucht es kein neues Feld.
+- **Pure Funktion:** `build_run_plan(template: TaskFile, template_name: str, request: StartRequest) -> RunPlan` mit den Feldern `template_name: str`, `task: Task`, `budget: BudgetLimits`, `launch: tuple[str, ...]`, `startup_seconds: float`, `goal: GoalSpec | None` (`None` = Freitext), `verified: bool`, `toolset` (Standard `"computer"`), `model: ModelChoice` und `cdp_url: str | None` (nur im Browser-Modus).
 
 ## 5. Module und öffentliche Namen
 Neues Paket `src/click_agent/ui/`:
 
 | Datei | Inhalt |
 |---|---|
-| `plan.py` | `StartRequest` (Pydantic, `extra="forbid"`), `RunPlan`, `build_run_plan`, `ClaimedGoalCheck`, `load_templates(dir) -> dict[str, TaskFile]` |
+| `plan.py` | `StartRequest` (Pydantic, `extra="forbid"`), `RunPlan`, `build_run_plan`, `goal_check_for`, `load_templates(dir) -> dict[str, TaskFile]` |
 | `events.py` | `to_ui_event(event: RecordedEvent, totals: Usage) -> dict[str, object] \| None` und `end_event(result: RunResult, verified: bool) -> dict[str, object]` |
 | `session.py` | `RunSession`, `WebHumanGate`, `SessionBusy` |
 | `app.py` | `create_app(session, templates, *, allowed_hosts, allowed_origins, novnc_dir, vnc_address) -> Starlette` |
@@ -123,7 +125,7 @@ CLI: Unterbefehl `ui` mit `--port` (Standard 8080), `--host` (Standard `0.0.0.0`
   - `<kurz>`: `{"kind", "x"?, "y"?, "to_x"?, "to_y"?, "text"?, "keys"?}`. Koordinaten sind in **Bildschirmpixeln**, so wie die Aktion im Laufkern steht. Text wird wie in `cli._shorten` auf 60 Zeichen gekürzt.
 - **Übergang EXECUTE → VERIFY** (`event == executed`): `{"type": "executed", "step", "action": <kurz>}`. Daraus zeichnet die Seite den Ring.
   - Bei `click` und `scroll` an `(x, y)`, bei `drag` an Start und Ziel.
-- **Ereignisse mit `fault`, `deny`, `rejected`, `loop_detected`, `screen_mismatch`:** `{"type": "problem", "step", "event", "detail"}`.
+- **Ereignisse mit `fault`, `deny`, `rejected`, `loop_detected`, `screen_mismatch`, `goal_rejected_repeatedly`:** `{"type": "problem", "step", "event", "detail"}`.
 
 `end_event(result, verified)` liefert `{"type": "end", "state", "cause", "reason", "steps", "input_tokens", "output_tokens", "cost_usd", "verified"}`.
 
@@ -170,7 +172,7 @@ Die SSE-Erzeugung ist eine eigene async-Funktion `event_stream(sub, ping_seconds
   - Statuszeile mit Zustand, Schritt, Tokens und Kosten und einem Balken Kosten gegen Budget
   - Log: pro Schritt Nummer, Aktion, Begründung; Probleme gelb
   - Rückfrage: auffälliger Kasten mit Aktion, Grund und Ja/Nein
-  - Endkarte: Endzustand farbig, Ursache, Grund, bei `verified=false` der Hinweis „vom Modell gemeldet, nicht geprüft“
+  - Endkarte: Endzustand farbig, Ursache, Grund, der Hinweis „vom Menschen bestätigt“ nur bei Endzustand `ERFOLG` mit `verified=false`, nicht bei anderen Endzuständen
 - **Alle Texte aus Ereignissen nur per `textContent`.**
 - SSE mit `EventSource('/api/events')`. Nach einem Neuladen der Seite stellt das Replay den Stand wieder her.
 - POSTs mit `fetch` und `Content-Type: application/json`. Der Origin wird vom Browser gesetzt.
@@ -215,7 +217,9 @@ Die SSE-Erzeugung ist eine eigene async-Funktion `event_stream(sub, ping_seconds
      - der Verlauf bleibt unverändert
    - Property: Die Länge ist ≤ 301 und es gibt keine `Cc`-Zeichen.
 3. **`build_run_plan`:**
-   - Vorlagenziel ergibt `verified=True` mit Zieldatei, Freitext `verified=False` mit `ClaimedGoalCheck`
+   - Vorlagenziel ergibt `verified=True` mit Zielprüfung, Freitext `verified=False` und `RunPlan.goal=None`
+   - `ui/live.py` übergibt bei `RunPlan.goal=None` den Wert `goal_check=None` an den Runner (kein neues Feld im `RunPlan`, `ClaimedGoalCheck` entfällt)
+   - Neue öffentliche, testbare Funktion in `ui/plan.py`: `goal_check_for(plan: RunPlan, runner: CommandRunner) -> GoalCheck | None`. Sie gibt bei `plan.goal is None` (Freitext) `None` zurück, sonst `build_goal_check(plan.goal, runner)` (aus `click_agent.sandbox.goal`). `ui/live.py` nutzt nur diese Funktion (mit `SubprocessRunner()`) und übergibt das Ergebnis als `goal_check` an den Runner. Grund: `live.py` läuft nur im Container und ist nicht testbar, die Entscheidung Freitext → keine maschinelle Prüfung soll aber getestet sein.
    - Grenzen für Budget, Schritte und Zeit
    - 422-Fälle: leer, mehr als 500 Zeichen, Kosten ≤ 0 oder > 0.30, unbekannte Felder
    - Zielpfad außerhalb von `/out/` ergibt einen Fehler
@@ -281,7 +285,7 @@ Die SSE-Erzeugung ist eine eigene async-Funktion `event_stream(sub, ping_seconds
     2. Steuerzeichen entfernen, Zeilenumbrüche und Tabs vorher in Leerzeichen umwandeln.
     3. Leerraum zusammenfassen und trimmen.
     4. Kürzen.
-12. **Zieldatei vor dem Start:** Die Sitzung löscht `plan.goal_file`, falls gesetzt, vor dem Aufruf von `runner_factory`, im Lauf-Thread. Fehlt die Datei, ist das kein Fehler.
+12. **Zieldatei vor dem Start:** Die Sitzung löscht die Zieldatei `plan.goal.path`, nur wenn `plan.goal` ein `FileGoal` ist, vor dem Aufruf von `runner_factory`, im Lauf-Thread. Fehlt die Datei, ist das kein Fehler.
 13. Die Sitzung markiert den Lauf als beendet, **bevor** sie `end` sendet. Ein Start direkt nach dem Empfang von `end` gelingt also immer.
 14. Reihenfolge der Prüfungen bei POST: Host (400), Origin (403), Content-Type (415), JSON und Werte (422).
 15. Ungültiges JSON ergibt 422.

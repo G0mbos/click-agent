@@ -170,6 +170,9 @@ def test_goal_file_missing_does_not_reach_erfolg(tmp_path: Path) -> None:
 
     result = run(make_task(), deps)
 
-    assert result.state == RunState.FEHLGESCHLAGEN
-    assert result.cause == EndCause.TOO_MANY_FAULTS
+    # SPEC-LAUFKERN 3.4, Punkt 21: nach der 2. Ablehnung der Zielprüfung fragt der Lauf nach.
+    assert result.state != RunState.ERFOLG
+    assert result.state == RunState.BRAUCHT_INPUT
+    assert result.cause == EndCause("goal_rejected")  # typneutral vor der Umsetzung (Punkt 21)
+    assert result.question
     assert runner.screenshot_calls != []  # der Lauf hat wirklich beobachtet

@@ -287,3 +287,25 @@ def test_end_event(verified: bool) -> None:
     }
     assert isinstance(cost, str)
     assert Decimal(cost) == Decimal("0.1034")
+
+
+def test_goal_rejected_repeatedly_is_a_problem() -> None:
+    """Abschnitt 7 (Version 1.4): wiederholt abgelehntes Ziel wird als Problem angezeigt."""
+    event = RunEvent("goal_rejected_repeatedly")  # docs/SPEC-LAUFKERN.md, Version 3.4, Punkt 21
+    out = ui(
+        recorded(
+            5,
+            S.GOAL_CHECK,
+            event,
+            S.BRAUCHT_INPUT,
+            step=7,
+            action=Finish(claimed="success", reason="fertig"),
+            detail="Ziel zweimal abgelehnt",
+        )
+    )
+    assert out == {
+        "type": "problem",
+        "step": 7,
+        "event": "goal_rejected_repeatedly",
+        "detail": "Ziel zweimal abgelehnt",
+    }

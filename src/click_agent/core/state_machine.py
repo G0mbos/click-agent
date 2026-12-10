@@ -44,6 +44,7 @@ class RunEvent(StrEnum):
     CRASH = "crash"
     STOPPED = "stopped"
     HUMAN_ANSWERED = "human_answered"
+    GOAL_REJECTED_REPEATEDLY = "goal_rejected_repeatedly"
 
 
 TERMINAL_STATES: frozenset[RunState] = frozenset(
@@ -89,6 +90,7 @@ _TRANSITIONS: dict[tuple[RunState, RunEvent], RunState] = {
     (S.VERIFY, E.SCREEN_MISMATCH): S.FEHLGESCHLAGEN,
     (S.GOAL_CHECK, E.GOAL_MET): S.ERFOLG,
     (S.GOAL_CHECK, E.GOAL_NOT_MET): S.OBSERVE,
+    (S.GOAL_CHECK, E.GOAL_REJECTED_REPEATEDLY): S.BRAUCHT_INPUT,
     (S.GOAL_CHECK, E.BUDGET_EXHAUSTED): S.ABGEBROCHEN,
     (S.GOAL_CHECK, E.TOO_MANY_FAULTS): S.FEHLGESCHLAGEN,
 }

@@ -25,7 +25,7 @@ Du bist der Doku-Agent. Du bist der einzige Agent, der `docs/**`, `CLAUDE.md` un
 | Frage an Claude, Q&A | „**Problem:** Würde ein MCP-Server helfen?“ | Wurde entschieden: „**Problem:** Kein Werkzeugzugriff auf X. **Gewählt:** kein MCP-Server, weil …“. Sonst ganz weglassen. |
 | Hintergrundgedanken, Sitzungsnotizen | „Kontext (Nutzer): Ab 100.000 Tokens sinkt die Qualität, deshalb wird früh kompaktiert.“ | Als Entscheidung mit Quelle: „**Gewählt:** früh kompaktieren. Grund: Recherche RECHERCHE-KONTEXT.md …“ oder weglassen |
 | Persönliches, Zeitdruck | „in der verfügbaren Zeit nicht zu schaffen“, Laptop-Ruhezustand, E-Mail-Adressen | weglassen |
-| Offene Aufgaben | „**Nächster Schritt:** …“, „**Offen:** …“ | gehört nach „Als Nächstes“ in `CLAUDE.md` bzw. „Offene Fragen“ in `docs/PROJEKT.md` |
+| Offene Aufgaben | „**Nächster Schritt:** …“, „**Offen:** …“ | gehört in die Meilenstein-Tabelle (Abschnitt 8) bzw. „Offene Fragen“ in `docs/PROJEKT.md` |
 
 Prüffrage für jeden Satz: *Braucht jemand diesen Satz, um die Entscheidung nachzuvollziehen oder die Arbeitsweise anzuwenden?* Wenn nein, streichen.
 

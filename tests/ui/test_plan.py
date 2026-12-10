@@ -9,8 +9,10 @@ die Zielprüfung. Ungültige Anfragen (die 422-Fälle) scheitern mit `ValueError
 from __future__ import annotations
 
 import json
+from collections.abc import Callable, Sequence
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 import pytest
 from hypothesis import given, settings
@@ -30,9 +32,13 @@ from ui_fakes import (
     template_data,
 )
 
+import click_agent.ui.plan as plan_module
 from click_agent.cli import ClipboardGoal, DomGoal, FileGoal, TaskFile
 from click_agent.core.budget import BudgetLimits
-from click_agent.ui.plan import ClaimedGoalCheck, StartRequest, build_run_plan, load_templates
+from click_agent.sandbox.commands import CommandRunner
+from click_agent.sandbox.dom import DomGoalCheck
+from click_agent.sandbox.goal import ClipboardGoalCheck, FileGoalCheck
+from click_agent.ui.plan import StartRequest, build_run_plan, load_templates
 
 
 def build(data: dict[str, object], name: str = "editor") -> None:
@@ -190,9 +196,126 @@ def test_goal_is_template_goal_exactly_when_verified(
         assert result.goal is None
 
 
-def test_claimed_goal_check_always_true() -> None:
-    plan = build_run_plan(template(), "editor", start_request("Öffne das Hilfe-Menü."))
-    assert ClaimedGoalCheck().check(plan.task) is True
+def test_claimed_goal_check_no_longer_exists() -> None:
+    """Abschnitte 4 und 5 (Version 1.4): Freitext läuft mit `goal_check=None`, der Mensch bestätigt.
+
+    Eine Zielprüfung, die immer `True` liefert, darf es nicht mehr geben (ERFOLG ohne Prüfung).
+    """
+    assert not hasattr(plan_module, "ClaimedGoalCheck")
+
+
+def test_live_wiring_does_not_use_claimed_goal_check() -> None:
+    """Abschnitt 11.3: `ui/live.py` übergibt bei `RunPlan.goal=None` den Wert `goal_check=None`.
+
+    `live.py` läuft nur im Container (`pragma: no cover`); ohne X11 und Modell ist die Verdrahtung
+    hier nicht ausführbar. Geprüft wird deshalb nur am Quelltext, dass sie keine Ersatz-Zielprüfung
+    mehr baut, die immer `True` liefert.
+    """
+    live = Path(plan_module.__file__).with_name("live.py").read_text(encoding="utf-8")
+    assert "ClaimedGoalCheck" not in live
+
+
+def test_live_wiring_uses_goal_check_for() -> None:
+    """Abschnitt 11.3: `ui/live.py` baut die Zielprüfung nur über `goal_check_for`."""
+    live = Path(plan_module.__file__).with_name("live.py").read_text(encoding="utf-8")
+    assert "goal_check_for" in live
+
+
+# --- goal_check_for (Abschnitt 5 und 11.3) --------------------------------------------------------
+
+
+def goal_check_for(plan: object, runner: CommandRunner) -> object:
+    """Ruft `plan.goal_check_for` erst zur Laufzeit auf.
+
+    Über `getattr` statt Import, damit mypy und das Sammeln der übrigen Tests grün bleiben, solange
+    die Funktion noch fehlt; die Tests scheitern dann einzeln mit `AttributeError`.
+    """
+    func: Callable[..., Any] = getattr(plan_module, "goal_check_for")  # noqa: B009
+    return func(plan, runner)
+
+
+class RecordingRunner:
+    """`CommandRunner`, der jeden Aufruf merkt und keine Fenster findet (leere Ausgabe)."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, ...]] = []
+
+    def run(self, argv: Sequence[str], *, timeout: float) -> bytes:
+        self.calls.append(tuple(argv))
+        return b""
+
+    def run_detached(self, argv: Sequence[str], *, timeout: float) -> None:
+        self.calls.append(tuple(argv))
+
+
+@pytest.mark.parametrize(
+    ("tpl_factory", "name"),
+    [(template, "editor"), (clipboard_template, "rechner"), (dom_template, "web")],
+)
+def test_goal_check_for_free_text_is_none_and_runner_unused(
+    tpl_factory: Callable[[], TaskFile], name: str
+) -> None:
+    plan = build_run_plan(tpl_factory(), name, start_request("Öffne das Hilfe-Menü.", name))
+    runner = RecordingRunner()
+    assert goal_check_for(plan, runner) is None
+    assert runner.calls == []
+
+
+def test_goal_check_for_file_goal_is_file_goal_check() -> None:
+    plan = build_run_plan(template(), "editor", start_request(EDITOR_GOAL))
+    runner = RecordingRunner()
+    check = goal_check_for(plan, runner)
+    assert isinstance(check, FileGoalCheck)
+    assert runner.calls == []
+
+
+def test_goal_check_for_clipboard_goal_is_clipboard_goal_check() -> None:
+    plan = build_run_plan(clipboard_template(), "rechner", start_request(RECHNER_GOAL, "rechner"))
+    check = goal_check_for(plan, RecordingRunner())
+    assert isinstance(check, ClipboardGoalCheck)
+
+
+def test_goal_check_for_clipboard_check_uses_the_given_runner() -> None:
+    plan = build_run_plan(clipboard_template(), "rechner", start_request(RECHNER_GOAL, "rechner"))
+    runner = RecordingRunner()
+    check = goal_check_for(plan, runner)
+    assert isinstance(check, ClipboardGoalCheck)
+    assert check.check(plan.task) is False  # kein Fenster gefunden → nicht erreicht
+    assert runner.calls != []
+    assert any("galculator" in argv for argv in runner.calls)
+
+
+def test_goal_check_for_dom_goal_is_dom_goal_check() -> None:
+    # Bauen öffnet keine Verbindung (CdpPageReader verbindet erst beim Lesen).
+    plan = build_run_plan(dom_template(), "web", start_request(WEB_GOAL, "web"))
+    runner = RecordingRunner()
+    check = goal_check_for(plan, runner)
+    assert isinstance(check, DomGoalCheck)
+    assert runner.calls == []
+
+
+@settings(max_examples=50, deadline=None)
+@given(
+    use_template_goal=st.booleans(),
+    other=st.text(min_size=1, max_size=80).filter(lambda t: t.strip() != ""),
+    kind=st.sampled_from(["file", "clipboard", "dom"]),
+)
+def test_goal_check_for_is_none_exactly_when_not_verified(
+    use_template_goal: bool, other: str, kind: str
+) -> None:
+    factories: dict[str, Callable[[], TaskFile]] = {
+        "file": template,
+        "clipboard": clipboard_template,
+        "dom": dom_template,
+    }
+    tpl = factories[kind]()
+    goal_text = tpl.task.goal if use_template_goal else other
+    plan = build_run_plan(tpl, "vorlage", start_request(goal_text, "vorlage"))
+    runner = RecordingRunner()
+    check = goal_check_for(plan, runner)
+    assert (check is None) is (plan.goal is None)
+    assert (check is None) is (not plan.verified)
+    assert runner.calls == []  # Bauen allein führt keine Befehle aus
 
 
 # --- Budget ---------------------------------------------------------------------------------------

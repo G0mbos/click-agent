@@ -18,6 +18,54 @@
 
 ---
 
+## 2026-12-10 – GUI-Owl-Kalibrierung bestanden
+**Problem:** Offen war, ob die Fehlklicks aus der Testserie (Verwechslung ×/=, 5–10 px neben der Mitte) von der Koordinaten-Umrechnung kommen.
+**Gewählt:** Messung nach `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 10 (v1.5), Ergebnis grün. Regression über 23 Treffer: x: a = 0,9914, Versatz in der Bildmitte 0,03 px; y: a = 1,0003, Versatz −0,49 px. Trefferquote 23/27 (85 %). Die Umrechnung ist korrekt; zwei Läufe waren identisch (deterministisch). Es bleiben 4 feste Verwechslungen: „=“ → Finish statt Klick, „(“ → „C“, „*“ → Anzeigefeld, „-“ → „AC“ (die Glyphen auf den Tasten sind tatsächlich * und -). Ursache vermutlich der Prompt: Der Agent nutzt den Computer-Use-Prompt (mit terminate), GUI-Owl wird beim Grounding mit einem eigenen Prompt (nur left_click/mouse_move) gemessen. Prompt-Effekt laut Messung Dritter ca. 19 Punkte, FP8 vs. BF16 ca. 2 Punkte (siehe `docs/RECHERCHE-MODELLE.md`).
+**Verworfen:** Koordinaten korrigieren, weil weder Faktor noch Versatz messbar sind. Prompt-Optimierung und BF16-Vergleich jetzt nicht weiterverfolgen; Vorrang hat das Zielprogramm (Meilenstein 3a), auf dem die Modelle verglichen werden.
+
+## 2026-12-10 – GUI-Owl-Kalibrierung: Versatz in der Bildmitte
+**Problem:** Der zweite Lauf der Kalibriermessung war rot mit x: a = 0,9914, b = 5,54 px (y: a = 1,0003, b = −0,60 px), obwohl der Versatz in der Mitte der Tasten 0,04 px beträgt. `b` hat einen Standardfehler von etwa 6 px, `a` von etwa 0,009. Trefferquote wieder 23/27, dieselben 4 Verwechslungen („=“ → Finish, „(“, „*“, „-“).
+**Gewählt:** Versatz in der Bildmitte (640, 400) prüfen: `versatz_x = a · 640 + b − 640`, `versatz_y = a · 400 + b − 400`; Grenzen unverändert (|a − 1| ≤ 0,02, |versatz| ≤ 3 px, mindestens 15 Treffer). Grund: `b` verlängert die Gerade um über 500 px aus dem Messbereich (x ≈ 509–774) heraus; in der Bildmitte liegt der Standardfehler unter 1 px. Spezifikation: `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 10, Version 1.5.
+**Verworfen:** Grenze für `b` lockern, weil das die Ursache (Extrapolation) verschleiert. Versatz am Mittelwert der Tastenmitten, weil er von den Referenzdaten abhängt; die Bildmitte ist fest und leicht nachvollziehbar.
+
+## 2026-12-10 – GUI-Owl-Kalibrierung: Regression nur über Treffer
+**Problem:** Die erste Kalibriermessung GUI-Owl an galculator war rot (x: a = 0,80, b = 120 px; y: a = 0,84, b = 50 px), weil die Regression über alle 26 Klicks lief und 3 Verwechslungen (157–316 px daneben) sie verzerrten. Nur über die 23 Treffer ergibt sich x: a = 0,996, b = 1,9 px; y: a = 1,0006, b = −0,75 px. Die Umrechnung ist damit korrekt, es gibt keinen Faktor- oder Versatzfehler. Trefferquote 23/27 (85 %). Fehler des Modells: „(“ → „C“; „*“ und „-“ → Klick bei y = 249 (Anzeigebereich); „=“ → Finish statt Klick. Rechenzeichen sind die Schwachstelle; das passt zur Verwechslung „×“ statt „=“ aus der Testserie.
+**Gewählt:** Regression nur über Treffer, mindestens 15 Treffer, Grenzwerte unverändert (|a − 1| ≤ 0,02, |b| ≤ 3 px). Grund: Eine Verwechslung ist ein Modellfehler, kein Umrechnungsfehler, und Ausreißer verzerren die Kleinste-Quadrate-Regression; ein echter Maßstabsfehler von 2 % bleibt bei ca. 50 px breiten Tasten messbar. Spezifikation: `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 10, Version 1.4.
+**Verworfen:** Robuste Regression (Theil-Sen), weil sie schwerer nachvollziehbar ist und nicht in der Standardbibliothek liegt.
+
+## 2026-12-09 – GUI-Owl: Testserie und Abgleich der Koordinaten mit der Referenz
+**Problem:** Eine Serie mit 10 Aufgaben × 3 Läufen (nur GUI-Owl, jeder Lauf in eigenem Container) zeigte zwei Fehler. (A) In der englischen Rechner-Aufgabe nennt das Modell „=“ als Ziel, klickt aber auf die ×-Taste; in der deutschen Fassung trifft es „=“. (B) Bei Eingabe über die Tastatur tippt es „56 * 3“, drückt nie `=` oder Enter und meldet Erfolg. Nach jeder Ablehnung wiederholt es denselben Ablauf bis zum Schrittlimit. `LOOP_DETECTED` greift dabei nicht: Ein `finish` wird nicht ausgeführt, `type_text` ändert den Bildschirm, und jede ausgeführte Aktion setzt den Fehlerzähler zurück. Außerdem liegen die Klicks 5–10 px neben der Tastenmitte, und ein Freitext-Ziel in der Web-UI wird nicht geprüft.
+**Ansätze:** (a) Bildgröße und Koordinaten-Umrechnung gegen die Referenz prüfen. (b) Klickziel vor dem Klick vergrößert prüfen lassen. (c) Nach wiederholter Ablehnung früh eskalieren oder an Claude übergeben. (d) Inhaltliche Hinweise im Vermerk nach `GOAL_NOT_MET`.
+**Gewählt:** (a) zuerst, vor dem Vergleich mit Sonnet, weil ein Umrechnungsfehler den Vergleich verfälschen würde. Ergebnis: Umrechnung und Bildgröße stimmen mit der Referenz (`run_gui_owl_1_5_for_pc.py`, Mobile-Agent-v3.5) überein. GUI-Owl-1.5 gibt Koordinaten im Raster 0–1000 aus, `to_screen` rechnet gleich, und 1280×800 wird weder im Client noch auf dem Server umskaliert (Eingabe-Tokens: ca. 1000 pro Bild bei Kacheln von 32 px). Fehler A ist eine Verwechslung durch das Modell. Ob die 5–10 px zufällig streuen oder systematisch sind, klärt eine Kalibriermessung. `temperature` bleibt 0 (Referenz: 0.6), damit Läufe reproduzierbar sind.
+**Verworfen:** (d), weil der Harness damit die Aufgabe selbst lösen würde und der Hinweis nur zu diesem Programm passt. (b) und (c) folgen in M3, falls nach (a) Fehlgriffe bleiben.
+**Ergebnis:** Rechner 18/24, Formular 9/9; alle 3 Läufe einer Aufgabe identisch (deterministisch), künftige Serien deshalb mit 1 Lauf je Aufgabe.
+
+## 2026-12-09 – Wiederholt abgelehntes Ziel und Freitext-Ziel
+**Problem:** Ein Modell, das wiederholt Erfolg meldet, ohne das Ziel zu erreichen, verbraucht das ganze Schrittbudget. Ein Freitext-Ziel in der Web-UI hat keine maschinelle Prüfbedingung, deshalb wird schon die erste Erfolgsmeldung angenommen.
+**Ansätze:** Schleife: Eskalation nach der 2. oder 3. Ablehnung, zusätzlich Zyklen aus mehreren Aktionen erkennen. Freitext: Mensch bestätigt, Prüfbedingung mit eingeben, zweites Modell urteilt, nichts ändern.
+**Gewählt:** Nach der 2. Ablehnung eines Laufs (`max_goal_rejections = 2`) geht der Lauf in `BRAUCHT_INPUT`. Grund: Das Modell ist deterministisch, ein weiterer Versuch bringt kaum etwas. Freitext: Meldet das Modell Erfolg, bestätigt der Mensch über die Rückfrage der UI; ein Nein zählt als `GOAL_NOT_MET`. Grund: verlässlich, ohne Kosten, passt zur Eskalation bis zum Menschen.
+**Verworfen:** 3. Ablehnung (mehr Schritte ohne Nutzen), Zyklenerkennung (aufwändig, kann bei Aufgaben mit gewollter Wiederholung anschlagen). Prüfbedingung mit eingeben (mehr UI-Felder und Eingaben), zweites Modell (Kosten, nicht verlässlich), nichts ändern (Erfolg bleibt ungeprüft).
+
+## 2026-12-09 – GUI-Owl: abgelehntes „fertig“ wird nicht zurückgemeldet
+**Problem:** Im ersten Live-Lauf (Taschenrechner) meldete GUI-Owl ab Schritt 14 wiederholt Erfolg. `GoalCheck` lehnte jedes Mal ab, der Adapter gab `GOAL_NOT_MET` aber nicht an das Modell weiter. Es wiederholte „terminate“ bis zum Schrittlimit. Dazu verwechselte das Modell einzelne Tasten (gleiche Stelle für × und =, „4“ statt „1“ getroffen).
+**Gewählt:** Vermerk `(not finished: the goal is not reached yet)` im Verlauf nach `GOAL_NOT_MET` (SPEC-GUI-OWL-ADAPTER Abschnitt 4). Danach Wiederholung mit 2–3 Läufen, einer davon mit englischer Aufgabe, um den Einfluss der Sprache zu sehen.
+**Verworfen:** Den deutschen `detail`-Text des Laufkerns durchreichen, weil GUI-Owl vor allem auf Englisch und Chinesisch trainiert ist.
+
+## 2026-12-09 – GUI-Owl-Server: 5 Bilder pro Anfrage
+**Problem:** Der Server nahm 2 Bilder pro Anfrage an; damit sieht GUI-Owl nur das aktuelle und ein früheres Bild. Im Training waren es 5 (aktuelles Bild und die letzten 4 Schritte).
+**Gewählt:** `--limit-mm-per-prompt {"image":5,"video":0}`, Bildfenster im Adapter konfigurierbar (Standard 5). Grund: Format wie im Training; 5 Bilder à ca. 1000 Tokens passen in 16384 Tokens. Der Speicher der GPU blieb beim Neustart unverändert (17,7 von 20 GB).
+**Verworfen:** 2 Bilder beibehalten (weniger Kontext als im Training), 3 Bilder (Vorschlag der Entwickler nur bei Speichermangel).
+
+## 2026-12-09 – Reihenfolge: zuerst Vergleich GUI-Owl gegen Sonnet
+**Problem:** Die Zwischenmeilensteine für ein Kanzlei-Zielprogramm standen vor dem Vergleich der Modelle. Damit hätte die Messung auf die Auswahl und den Bau des Zielprogramms gewartet.
+**Ansätze:** (A) Zuerst das Kanzlei-Zielprogramm, dann vergleichen. (B) Zuerst GUI-Owl-Adapter und Vergleich auf den vorhandenen Zielen, danach das Kanzlei-Zielprogramm.
+**Gewählt:** (B), nacheinander statt parallel. Grund: Die Messung zeigt früh, an welchen Schwächen von GUI-Owl der Harness ansetzen muss; die vorhandenen Ziele reichen dafür. Die Sandbox bleibt Linux.
+**Verworfen:** (A), weil der Vergleich das wichtigste offene Ergebnis ist und nicht vom Zielprogramm abhängt.
+
+## 2026-12-09 – Zwischenmeilensteine für ein Beispiel-Zielprogramm
+**Problem:** Die Zielgruppe nutzt ältere Kanzlei- und Buchhaltungssoftware, die oft keine API bietet und für Tests nicht zugänglich ist. Die bisherigen Zielprogramme (Web-Formular, Taschenrechner) bilden solche Abläufe nicht ab.
+**Gewählt:** Zwei Zwischenmeilensteine vor M2: (1a) ein Beispiel-Zielprogramm auswählen, das typische Software dieser Art nachempfindet, ohne ein bestimmtes Produkt nachzubauen; (1b) es in der Sandbox mit Testdaten und prüfbarem Endzustand bereitstellen. Die Optionen (vorhandene Software installieren oder eigenes Programm bauen) werden vorher recherchiert. Grund: Die Test-Abläufe in M2 sollen der späteren Anwendung nahekommen.
+
 ## 2026-12-08 – Branch-Schutz für `main`
 **Problem:** Ein Merge mit roten Checks oder ein direkter Push nach `main` war auf GitHub technisch möglich; gesperrt war das nur lokal durch `guard.py` und pre-commit.
 **Ansätze:** (1) Branch-Schutz, Admins einbezogen. (2) Branch-Schutz mit Umgehung für Admins. (3) Zusätzlich „strict“ (Branch muss auf dem Stand von `main` sein).

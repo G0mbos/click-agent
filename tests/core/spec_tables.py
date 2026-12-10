@@ -76,6 +76,16 @@ STOP_ROWS: dict[tuple[RunState, RunEvent], RunState] = (
     }
 )
 
+# docs/SPEC-LAUFKERN.md, Version 3.4, Punkt 21: wiederholt abgelehntes Ziel.
+# Test-first wie beim Stopp: Solange `RunEvent.GOAL_REJECTED_REPEATEDLY` und
+# `EndCause.GOAL_REJECTED` fehlen, bleiben Zeile und Ursache weg. `test_runner_goal_rejections.py`
+# prüft die Mitglieder direkt und ist bis zur Umsetzung rot.
+GOAL_REJECTED_EVENT: RunEvent | None = RunEvent.__members__.get("GOAL_REJECTED_REPEATEDLY")
+GOAL_REJECTED_CAUSE: EndCause | None = EndCause.__members__.get("GOAL_REJECTED")
+GOAL_REJECTED_ROWS: dict[tuple[RunState, RunEvent], RunState] = (
+    {} if GOAL_REJECTED_EVENT is None else {(S.GOAL_CHECK, GOAL_REJECTED_EVENT): S.BRAUCHT_INPUT}
+)
+
 CRASH_ROWS: dict[tuple[RunState, RunEvent], RunState] = {
     (state, E.CRASH): S.FEHLGESCHLAGEN for state in NON_TERMINAL_STATES if state is not S.INIT
 }
@@ -83,11 +93,13 @@ CRASH_ROWS: dict[tuple[RunState, RunEvent], RunState] = {
 TRANSITIONS: dict[tuple[RunState, RunEvent], RunState] = {
     **_TABLE_WITHOUT_CRASH,
     **STOP_ROWS,
+    **GOAL_REJECTED_ROWS,
     **CRASH_ROWS,
 }
 TRANSITIONS_WITHOUT_CRASH: dict[tuple[RunState, RunEvent], RunState] = {
     **_TABLE_WITHOUT_CRASH,
     **STOP_ROWS,
+    **GOAL_REJECTED_ROWS,
 }
 
 # Abschnitt 8: welche Endursache zu welchem Endzustand gehört (abgeleitet aus Tabelle und Ablauf).
@@ -107,3 +119,11 @@ CAUSE_TO_STATE: dict[EndCause, RunState] = {
 }
 if STOPPED_CAUSE is not None:  # docs/SPEC-DEMO-UI.md, Abschnitt 2
     CAUSE_TO_STATE[STOPPED_CAUSE] = S.ABGEBROCHEN
+if GOAL_REJECTED_CAUSE is not None:  # Version 3.4, Punkt 21
+    CAUSE_TO_STATE[GOAL_REJECTED_CAUSE] = S.BRAUCHT_INPUT
+
+# Abschnitt 8 und Version 3.4, Punkt 21: Ursachen, bei denen `RunResult.question` gesetzt ist.
+QUESTION_CAUSES: frozenset[EndCause] = frozenset(
+    {EndCause.REQUEST_INPUT, EndCause.CONFIRM_REJECTED, EndCause.LOOP}
+    | ({GOAL_REJECTED_CAUSE} if GOAL_REJECTED_CAUSE is not None else set())
+)

@@ -26,6 +26,7 @@ from fakes import (
     finish_success,
     harness,
     make_task,
+    rejection_config,
     request_input,
 )
 from pydantic import ValidationError
@@ -375,11 +376,27 @@ def test_exception_in_goal_check_counts_as_not_met() -> None:
 
 
 def test_repeated_exception_in_goal_check_never_yields_erfolg() -> None:
+    # SPEC-LAUFKERN 3.4, Punkt 21: eine Ausnahme in der Zielprüfung zählt fail closed als Ablehnung;
+    # nach der 2. Ablehnung (Standard `max_goal_rejections=2`) fragt der Lauf den Menschen.
     h = harness(default=decision(finish_success()), goal_answers=[RuntimeError("kaputt")] * 10)
     result = h.run()
     check_result(h, result)
+    assert result.state != S.ERFOLG
+    assert result.state == S.BRAUCHT_INPUT
+    assert result.cause == EndCause("goal_rejected")  # typneutral vor der Umsetzung (Punkt 21)
+    assert result.question
+    assert [r.outcome for r in result.history] == [OUT.GOAL_NOT_MET, OUT.GOAL_NOT_MET]
+
+
+def test_repeated_goal_check_exception_hits_fault_counter_under_higher_rejection_limit() -> None:
+    # Grenze für Ablehnungen über dem Fehlerzähler (Standard 3): TOO_MANY_FAULTS, nie ERFOLG.
+    h = harness(default=decision(finish_success()), goal_answers=[RuntimeError("kaputt")] * 10)
+    result = h.run(config=rejection_config(5))
+    check_result(h, result)
+    assert result.state != S.ERFOLG
     assert result.state == S.FEHLGESCHLAGEN
     assert result.cause == EndCause.TOO_MANY_FAULTS
+    assert result.steps == 3
 
 
 # --- Recorder-Ausfall ----------------------------------------------------------------------------

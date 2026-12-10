@@ -1,6 +1,6 @@
 # Projektdetails – Click Agent
 
-**Stand:** 2026-12-08
+**Stand:** 2026-12-09
 
 > Ausgelagert aus `CLAUDE.md`, damit die CLAUDE.md kurz bleibt (Inhaltsverzeichnis statt Enzyklopädie).
 > Ziel, Scope, Architektur, Technik, Sicherheit, Risiken, Meilensteine, Entscheidungen und offene Fragen. Das Protokoll aller Probleme und Entscheidungen steht in [PROTOKOLL.md](PROTOKOLL.md).
@@ -153,8 +153,10 @@ Keine Deadline. Die Reihenfolge ist empfohlen:
 |---|---|---|
 | 0 | Projektstart, Anforderungen geklärt | ✅ 2026-11-27 |
 | 1 | **Basis mit Claude bauen** in 12 Bausteinen (Spezifikationen in `docs/SPEC-*.md`, Übersicht in der Tabelle der `CLAUDE.md`): Laufkern, Koordinaten, Claude-Adapter, ImageScaler, echter Client, Sandbox/CLI/Demo-Video, Demo-Oberfläche, Robustheit, Taschenrechner galculator, Web-Ziel über den DOM, Website über den Accessibility Tree (`browser_toolset`), Rückfrage in der Web-UI. Zielprogramme: Web-Formular (Chromium) und Taschenrechner galculator | ✅ Bausteine 1–12 fertig (Stand 2026-12-07) |
-| 2 | 3–5 Test-Abläufe in Beispielprogrammen mit prüfbarem Endzustand festlegen und mit Claude messen | offen, **als Nächstes** |
-| 3 | Server und vLLM-Endpoint testen (Screenshot rein, Aktion raus), **Quantisierungsvarianten vergleichen**, GUI-Owl-Adapter bauen | teilweise: Endpoint läuft seit 2026-12-08 (vLLM 0.34.0, GUI-Owl-1.5-8B-Instruct, Online-FP8 als erster Test) |
+| 2 | GUI-Owl-Adapter bauen und in der Web-UI wählbar machen; Test-Abläufe auf den vorhandenen Zielen (Web-Formular, Taschenrechner) festlegen und GUI-Owl mit Sonnet messen | offen, **als Nächstes** |
+| 3 | Harness an den gemessenen Schwächen von GUI-Owl verbessern, Rückgriff auf Sonnet, **Quantisierungsvarianten vergleichen** | teilweise: Endpoint läuft seit 2026-12-08 (vLLM 0.34.0, GUI-Owl-1.5-8B-Instruct, Online-FP8 als erster Test) |
+| 3a | Zwischenmeilenstein 1: Ein Beispiel-Zielprogramm auswählen, das typische Kanzlei- und Buchhaltungssoftware für Steuerberater nachempfindet (installieren oder selbst bauen) | offen |
+| 3b | Zwischenmeilenstein 2: Das Beispiel-Zielprogramm in der Sandbox bereitstellen, mit Testdaten und prüfbarem Endzustand | offen |
 | 4 | Deterministische Teile herausziehen, Verifikation und Caching ergänzen | offen |
 | 5 | Auf alle Abläufe ausweiten, messen (10–20 Läufe), Demo-Video, Bericht | offen |
 
@@ -175,7 +177,7 @@ Die Anforderungen setzen den Server an Schritt 1. **Entschieden:** zuerst die Ba
 | 2026-11-27 | Die Ausführungsschicht (Screenshot, Klick, Tippen) bekommt ein eigenes Interface | Damit lässt sich die Umgebung von Linux auf Windows wechseln, ohne die Schleife zu ändern |
 
 ## 10. Offene Fragen
-- **Welche Quantisierung nehmen wir für GUI-Owl-1.5-8B?** Infrage kommen BF16 (keine), FP8, AWQ bzw. GPTQ 4-Bit. Kriterien: passt es mit KV-Cache und Screenshot-Tokens in 20 GB VRAM, wie stark sinkt die Klickgenauigkeit (Action Accuracy), unterstützt vLLM das Format, gibt es fertige quantisierte Gewichte? → **Noch nicht entschieden.** Erster Test am 2026-12-08 mit Online-FP8 (vLLM quantisiert beim Laden, auch den Vision-Encoder), weil es keine offiziellen FP8- oder AWQ-Gewichte gibt und BF16 (≈ 16,3 GiB) in 20 GB kaum Platz für den KV-Cache lässt. Ergebnis: Modell 9,7 GiB, KV-Cache 7,1 GiB bei `--max-model-len 16384`, ein Testklick 2/1000 neben dem Ziel, ≈ 1,2 s pro Anfrage. Der Vergleich mit anderen Varianten anhand der Action Accuracy steht aus (Meilenstein 3).
+- **Welche Quantisierung nehmen wir für GUI-Owl-1.5-8B?** Infrage kommen BF16 (keine), FP8, AWQ bzw. GPTQ 4-Bit. Kriterien: passt es mit KV-Cache und Screenshot-Tokens in 20 GB VRAM, wie stark sinkt die Klickgenauigkeit (Action Accuracy), unterstützt vLLM das Format, gibt es fertige quantisierte Gewichte? → **Noch nicht entschieden.** Erster Test am 2026-12-08 mit Online-FP8 (vLLM quantisiert beim Laden, auch den Vision-Encoder), weil es keine offiziellen FP8- oder AWQ-Gewichte gibt und BF16 (≈ 16,3 GiB) in 20 GB kaum Platz für den KV-Cache lässt. Ergebnis: Modell 9,7 GiB, KV-Cache 7,1 GiB bei `--max-model-len 16384`, ein Testklick 2/1000 neben dem Ziel, ≈ 1,2 s pro Anfrage. Der Vergleich mit anderen Varianten anhand der Action Accuracy steht aus (Meilenstein 3). Recherche dazu: RECHERCHE-MODELLE.md (2026-12-10); Vergleich zurückgestellt zugunsten des Zielprogramms.
 - ~~Agent Harness: eigener oder bestehender?~~ **Entschieden am 2026-12-04: eigener Harness**, siehe [RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md).
 - Modellversion und Preis aus den Anforderungen sind noch nicht nachgeprüft. Die Server-Specs sind geprüft (2026-12-08): 20 GB statt 24 GB VRAM.
 - Bildrate und Diff-Schwelle für Notifications (kontinuierliche Aufnahme mit Bild-Diff, Abschnitt 7).
@@ -185,6 +187,7 @@ Die Anforderungen setzen den Server an Schritt 1. **Entschieden:** zuerst die Ba
 - Lizenzen wiederverwendbarer Repos prüfen.
 - Click Agent als MCP-Server anbieten (Idee).
 - Node-20-Warnung der Security-Review-Action (nicht kritisch).
+- **Darf der Rückgriff auf Sonnet beim späteren Einsatz Screenshots mit Mandantendaten an die Cloud senden?** (Datenschutz, Berufsgeheimnis; Schwärzung laut USP 2.) → Recherche vor dem Einsatz außerhalb von Testdaten.
 
 ## 11. Verlauf
 Der Verlauf (Probleme, Ansätze, Entscheidungen) steht in [PROTOKOLL.md](PROTOKOLL.md).
