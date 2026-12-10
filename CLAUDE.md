@@ -28,6 +28,7 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Spezifikation Taschenrechner galculator mit Zwischenablage-Prüfung (M1, Baustein 9) | [docs/SPEC-RECHNER.md](docs/SPEC-RECHNER.md) |
 | Spezifikation Web-Ziel über den DOM (Chromium, Playwright über CDP; M1, Baustein 10) | [docs/SPEC-WEB-DOM.md](docs/SPEC-WEB-DOM.md) |
 | Fakten zu Anthropics `browser_toolset` (Member, Refs, Results, Playwright, Policy) für Baustein 11 | [docs/RECHERCHE-BROWSER-TOOLSET.md](docs/RECHERCHE-BROWSER-TOOLSET.md) |
+| Modelle für Computer Use: GUI-Owl FP8/BF16, Prompt-Einfluss, Marktvergleich | [docs/RECHERCHE-MODELLE.md](docs/RECHERCHE-MODELLE.md) |
 | Spezifikation Website über den Accessibility Tree, `browser_toolset` (M1, Baustein 11) | [docs/SPEC-BROWSER-TOOLSET.md](docs/SPEC-BROWSER-TOOLSET.md) |
 | Spezifikation Rückfrage in der Web-UI beantworten, App-Logs, eine Ereignisdatei pro Lauf (M1, Baustein 12) | [docs/SPEC-RUECKFRAGE.md](docs/SPEC-RUECKFRAGE.md) |
 | Spezifikation GUI-Owl-Adapter und Modellwahl (M2, Baustein 13) | [docs/SPEC-GUI-OWL-ADAPTER.md](docs/SPEC-GUI-OWL-ADAPTER.md) |

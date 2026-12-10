@@ -18,6 +18,11 @@
 
 ---
 
+## 2026-12-10 – GUI-Owl-Kalibrierung bestanden
+**Problem:** Offen war, ob die Fehlklicks aus der Testserie (Verwechslung ×/=, 5–10 px neben der Mitte) von der Koordinaten-Umrechnung kommen.
+**Gewählt:** Messung nach `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 10 (v1.5), Ergebnis grün. Regression über 23 Treffer: x: a = 0,9914, Versatz in der Bildmitte 0,03 px; y: a = 1,0003, Versatz −0,49 px. Trefferquote 23/27 (85 %). Die Umrechnung ist korrekt; zwei Läufe waren identisch (deterministisch). Es bleiben 4 feste Verwechslungen: „=“ → Finish statt Klick, „(“ → „C“, „*“ → Anzeigefeld, „-“ → „AC“ (die Glyphen auf den Tasten sind tatsächlich * und -). Ursache vermutlich der Prompt: Der Agent nutzt den Computer-Use-Prompt (mit terminate), GUI-Owl wird beim Grounding mit einem eigenen Prompt (nur left_click/mouse_move) gemessen. Prompt-Effekt laut Messung Dritter ca. 19 Punkte, FP8 vs. BF16 ca. 2 Punkte (siehe `docs/RECHERCHE-MODELLE.md`).
+**Verworfen:** Koordinaten korrigieren, weil weder Faktor noch Versatz messbar sind. Prompt-Optimierung und BF16-Vergleich jetzt nicht weiterverfolgen; Vorrang hat das Zielprogramm (Meilenstein 3a), auf dem die Modelle verglichen werden.
+
 ## 2026-12-10 – GUI-Owl-Kalibrierung: Versatz in der Bildmitte
 **Problem:** Der zweite Lauf der Kalibriermessung war rot mit x: a = 0,9914, b = 5,54 px (y: a = 1,0003, b = −0,60 px), obwohl der Versatz in der Mitte der Tasten 0,04 px beträgt. `b` hat einen Standardfehler von etwa 6 px, `a` von etwa 0,009. Trefferquote wieder 23/27, dieselben 4 Verwechslungen („=“ → Finish, „(“, „*“, „-“).
 **Gewählt:** Versatz in der Bildmitte (640, 400) prüfen: `versatz_x = a · 640 + b − 640`, `versatz_y = a · 400 + b − 400`; Grenzen unverändert (|a − 1| ≤ 0,02, |versatz| ≤ 3 px, mindestens 15 Treffer). Grund: `b` verlängert die Gerade um über 500 px aus dem Messbereich (x ≈ 509–774) heraus; in der Bildmitte liegt der Standardfehler unter 1 px. Spezifikation: `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 10, Version 1.5.
