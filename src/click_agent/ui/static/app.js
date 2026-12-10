@@ -172,7 +172,7 @@ function showEnd(event) {
   $('end-reason').textContent = CAUSE_TEXT[event.cause] || event.reason;
   const note = $('end-note');
   note.hidden = !(event.state === 'erfolg' && !event.verified);
-  note.textContent = 'Nicht automatisch geprüft: Das Ergebnis beruht auf der Meldung des Modells.';
+  note.textContent = 'Nicht automatisch geprüft: Das Ziel wurde vom Menschen bestätigt.';
   $('confirm-box').hidden = true;
   $('input-box').hidden = true;
   $('tokens').textContent = String(event.input_tokens + event.output_tokens);

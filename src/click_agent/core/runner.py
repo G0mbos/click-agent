@@ -47,6 +47,7 @@ class EndCause(StrEnum):
     BUDGET_TOKENS = "budget_tokens"
     BUDGET_TIME = "budget_time"
     STOPPED_BY_HUMAN = "stopped_by_human"
+    GOAL_REJECTED = "goal_rejected"
 
 
 class RunConfig(BaseModel):
@@ -56,9 +57,15 @@ class RunConfig(BaseModel):
     policy: PolicyLimits = Field(default_factory=PolicyLimits)
     loop_threshold: int = 3
     max_consecutive_faults: int = 3
+    max_goal_rejections: int = 2
 
 
 _MAX_ANSWER_CHARS = 2000
+_GOAL_QUESTION = "Das Modell meldet: Ziel erreicht. Stimmt das? Antworte ja oder nein."
+_GOAL_REJECTED_QUESTION = (
+    "Der Agent hat mehrmals Erfolg gemeldet, das Ziel ist aber nicht erreicht. Was soll er tun?"
+)
+_YES_ANSWERS = frozenset({"ja", "j", "yes", "y"})
 
 
 def _never_stop() -> bool:
@@ -72,7 +79,7 @@ class RunnerDeps:
     decider: Decider
     environment: Environment
     human: HumanGate
-    goal_check: GoalCheck
+    goal_check: GoalCheck | None
     recorder: Recorder
     clock: Clock
     policy: Callable[[Task, ExecutableAction, PolicyLimits], PolicyVerdict] = check
@@ -121,6 +128,7 @@ class _Runner:
         self._seq = 0
         self._history: list[StepRecord] = []
         self._faults = 0
+        self._goal_rejections = 0
         self._observation: Observation | None = None
         # Der laufende Schritt: `_step_open` gilt von `decide` bis der Ausgang feststeht.
         self._action: Action | None = None
@@ -462,19 +470,48 @@ class _Runner:
         last = self._history[-1]
         self._history[-1] = last.model_copy(update={"outcome": outcome})
 
-    def _on_goal_check(self) -> None:
+    def _ask_goal_confirmed(self) -> bool:
+        """Fragt den Menschen, ob das Ziel erreicht ist (Spez. 3.4, Punkt 23); fail closed."""
+        before = self._deps.clock.now()
         try:
-            reached = self._deps.goal_check.check(self._task)
+            answer = self._deps.human.ask(_GOAL_QUESTION)
+        # Bewusst breit: Jede Ausnahme in human.ask gilt als keine Antwort (fail closed).
+        except Exception:
+            answer = None
+        finally:
+            self._budget.add_human_wait(self._deps.clock.now() - before)
+        return answer is not None and answer.strip().casefold() in _YES_ANSWERS
+
+    def _goal_reached(self) -> tuple[bool, str]:
+        goal_check = self._deps.goal_check
+        if goal_check is None:
+            return self._ask_goal_confirmed(), "Der Mensch hat das Ziel bestätigt."
+        try:
+            reached = goal_check.check(self._task)
         # Bewusst breit (Spez. 8.6/8.7): Jede Ausnahme in goal_check gilt als "Ziel nicht erreicht",
         # damit nie fälschlich ERFOLG gemeldet wird (fail closed).
         except Exception:
             reached = False
+        return reached, "Das Ziel ist erreicht."
+
+    def _on_goal_check(self) -> None:
+        reached, detail = self._goal_reached()
         if reached:
-            self._close_step(StepOutcome.GOAL_MET, "Das Ziel ist erreicht.")
-            self._finish(RunEvent.GOAL_MET, EndCause.GOAL_MET, "Das Ziel ist erreicht.")
-        elif self._over_budget is not None:
+            self._close_step(StepOutcome.GOAL_MET, detail)
+            self._finish(RunEvent.GOAL_MET, EndCause.GOAL_MET, detail)
+            return
+        self._goal_rejections += 1
+        if self._over_budget is not None:
             self._close_step(StepOutcome.BUDGET_EXHAUSTED, "Ziel nicht erreicht, Budget erschöpft.")
             self._finish_budget(self._over_budget)
+        elif self._goal_rejections >= self._config.max_goal_rejections:
+            self._close_step(StepOutcome.GOAL_NOT_MET, "Das Ziel ist nicht erreicht.")
+            self._finish(
+                RunEvent.GOAL_REJECTED_REPEATEDLY,
+                EndCause.GOAL_REJECTED,
+                f"Das Ziel wurde {self._goal_rejections}-mal als nicht erreicht abgelehnt.",
+                question=_GOAL_REJECTED_QUESTION,
+            )
         else:
             self._close_step(StepOutcome.GOAL_NOT_MET, "Das Modell meldet Erfolg, das Ziel fehlt.")
             self._fault(RunEvent.GOAL_NOT_MET, "Das Ziel ist nicht erreicht.")

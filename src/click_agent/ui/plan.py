@@ -21,8 +21,11 @@ from pydantic import (
 
 from click_agent.cli import DomGoal, FileGoal, GoalSpec, TaskFile, Toolset, load_task_file
 from click_agent.core.budget import BudgetLimits
+from click_agent.core.protocols import GoalCheck
 from click_agent.domain.task import Task
 from click_agent.model_choice import ModelChoice
+from click_agent.sandbox.commands import CommandRunner
+from click_agent.sandbox.goal import build_goal_check
 
 MAX_COST_USD = Decimal("0.30")
 MAX_STEPS = 30
@@ -65,11 +68,11 @@ class RunPlan(BaseModel):
     cdp_url: str | None = None  # nur im Browser-Modus, aus dem `DomGoal` der Vorlage
 
 
-class ClaimedGoalCheck:
-    """Freitext-Lauf: Es gibt keine automatische Prüfung, die Meldung des Modells zählt."""
-
-    def check(self, task: Task) -> bool:
-        return True
+def goal_check_for(plan: RunPlan, runner: CommandRunner) -> GoalCheck | None:
+    """Freitext (kein Ziel): keine maschinelle Prüfung, der Runner fragt den Menschen."""
+    if plan.goal is None:
+        return None
+    return build_goal_check(plan.goal, runner)
 
 
 def build_run_plan(template: TaskFile, template_name: str, request: StartRequest) -> RunPlan:

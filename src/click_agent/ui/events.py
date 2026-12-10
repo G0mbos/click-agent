@@ -27,6 +27,7 @@ _PROBLEMS = frozenset(
         RunEvent.REJECTED,
         RunEvent.LOOP_DETECTED,
         RunEvent.SCREEN_MISMATCH,
+        RunEvent.GOAL_REJECTED_REPEATEDLY,
     }
 )
 # Verlassen von DECIDE ohne Entscheidung (keine Aktion; den Stopp meldet das `end`-Ereignis).

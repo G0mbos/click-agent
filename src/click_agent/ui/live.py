@@ -20,16 +20,15 @@ from click_agent.cli import (
     launch_logged,
     make_environment,
 )
-from click_agent.core.protocols import GoalCheck, RecordedEvent, Recorder
+from click_agent.core.protocols import RecordedEvent, Recorder
 from click_agent.core.runner import RunConfig, RunnerDeps, RunResult, run
 from click_agent.deciders.claude_client import ClaudeSettings
 from click_agent.deciders.gui_owl_client import GuiOwlSettings
 from click_agent.model_choice import ModelChoice
 from click_agent.record.jsonl import JsonlRecorder, events_path
 from click_agent.sandbox.commands import SubprocessRunner
-from click_agent.sandbox.goal import build_goal_check
 from click_agent.ui.app import create_app
-from click_agent.ui.plan import ClaimedGoalCheck, RunPlan, load_templates
+from click_agent.ui.plan import RunPlan, goal_check_for, load_templates
 from click_agent.ui.session import RunnerFactory, RunnerHooks, RunSession
 
 
@@ -49,16 +48,11 @@ def _make_runner(
     claude: ClaudeSettings | None, gui_owl: GuiOwlSettings | None, out: Path
 ) -> RunnerFactory:
     def factory(plan: RunPlan, hooks: RunnerHooks) -> RunResult:
-        goal_check: GoalCheck = (
-            build_goal_check(plan.goal, SubprocessRunner())
-            if plan.goal is not None
-            else ClaimedGoalCheck()
-        )
         deps = RunnerDeps(
             decider=build_decider(plan.model, plan.toolset, claude, gui_owl),
             environment=make_environment(plan.toolset, plan.cdp_url, plan.task.screen),
             human=hooks.human,
-            goal_check=goal_check,
+            goal_check=goal_check_for(plan, SubprocessRunner()),
             recorder=_Tee(
                 JsonlRecorder(events_path(out, plan.task.id, datetime.now())), hooks.recorder
             ),
