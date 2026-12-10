@@ -18,6 +18,11 @@
 
 ---
 
+## 2026-12-10 – GUI-Owl-Kalibrierung: Regression nur über Treffer
+**Problem:** Die erste Kalibriermessung GUI-Owl an galculator war rot (x: a = 0,80, b = 120 px; y: a = 0,84, b = 50 px), weil die Regression über alle 26 Klicks lief und 3 Verwechslungen (157–316 px daneben) sie verzerrten. Nur über die 23 Treffer ergibt sich x: a = 0,996, b = 1,9 px; y: a = 1,0006, b = −0,75 px. Die Umrechnung ist damit korrekt, es gibt keinen Faktor- oder Versatzfehler. Trefferquote 23/27 (85 %). Fehler des Modells: „(“ → „C“; „*“ und „-“ → Klick bei y = 249 (Anzeigebereich); „=“ → Finish statt Klick. Rechenzeichen sind die Schwachstelle; das passt zur Verwechslung „×“ statt „=“ aus der Testserie.
+**Gewählt:** Regression nur über Treffer, mindestens 15 Treffer, Grenzwerte unverändert (|a − 1| ≤ 0,02, |b| ≤ 3 px). Grund: Eine Verwechslung ist ein Modellfehler, kein Umrechnungsfehler, und Ausreißer verzerren die Kleinste-Quadrate-Regression; ein echter Maßstabsfehler von 2 % bleibt bei ca. 50 px breiten Tasten messbar. Spezifikation: `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 10, Version 1.4.
+**Verworfen:** Robuste Regression (Theil-Sen), weil sie schwerer nachvollziehbar ist und nicht in der Standardbibliothek liegt.
+
 ## 2026-12-09 – GUI-Owl: Testserie und Abgleich der Koordinaten mit der Referenz
 **Problem:** Eine Serie mit 10 Aufgaben × 3 Läufen (nur GUI-Owl, jeder Lauf in eigenem Container) zeigte zwei Fehler. (A) In der englischen Rechner-Aufgabe nennt das Modell „=“ als Ziel, klickt aber auf die ×-Taste; in der deutschen Fassung trifft es „=“. (B) Bei Eingabe über die Tastatur tippt es „56 * 3“, drückt nie `=` oder Enter und meldet Erfolg. Nach jeder Ablehnung wiederholt es denselben Ablauf bis zum Schrittlimit. `LOOP_DETECTED` greift dabei nicht: Ein `finish` wird nicht ausgeführt, `type_text` ändert den Bildschirm, und jede ausgeführte Aktion setzt den Fehlerzähler zurück. Außerdem liegen die Klicks 5–10 px neben der Tastenmitte, und ein Freitext-Ziel in der Web-UI wird nicht geprüft.
 **Ansätze:** (a) Bildgröße und Koordinaten-Umrechnung gegen die Referenz prüfen. (b) Klickziel vor dem Klick vergrößert prüfen lassen. (c) Nach wiederholter Ablehnung früh eskalieren oder an Claude übergeben. (d) Inhaltliche Hinweise im Vermerk nach `GOAL_NOT_MET`.

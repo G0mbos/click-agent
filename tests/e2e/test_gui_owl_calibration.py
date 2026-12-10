@@ -7,8 +7,10 @@ Nicht in CI, braucht Tunnel und Server. Nur manuell starten:
   (Liste von Objekten `label`, `left`, `top`, `width`, `height` in Bildschirmpixeln), erzeugt mit
   `sandbox/tools/capture_galculator_buttons.py`. Fehlen sie, schlagen die Tests fehl (kein Skip).
 - Pro Taste ein `decide` mit „Click the button labeled X“, nur `click` erlaubt. Treffer = Klick im
-  Rechteck der Taste. Regression je Achse `klick = a · mitte + b` über alle `Click`-Antworten.
-- Akzeptanz: |a - 1| ≤ 0,02 und |b| ≤ 3 px je Achse. Die Trefferquote ist nur ein Messwert.
+  Rechteck der Taste. Regression je Achse `klick = a · mitte + b` nur über die Treffer: Klicks auf
+  eine falsche Taste sind Verwechslungen des Modells (Ausreißer), kein Umrechnungsfehler.
+- Akzeptanz: mindestens 15 Treffer, |a - 1| ≤ 0,02 und |b| ≤ 3 px je Achse. Die Trefferquote ist
+  sonst nur ein Messwert.
 """
 
 from __future__ import annotations
@@ -38,6 +40,7 @@ CAPTURE_HINT = "sandbox/tools/capture_galculator_buttons.py ausführen"
 WIDTH = 1280
 HEIGHT = 800
 MIN_BUTTONS = 15
+MIN_HITS = 15
 MAX_SLOPE_DEVIATION = 0.02
 MAX_INTERCEPT_PX = 3.0
 
@@ -156,12 +159,14 @@ def test_click_coordinates_have_no_scale_or_offset_error(request: pytest.Fixture
         if isinstance(action, Click):
             x, y = action.point.x, action.point.y
             hit = button.contains(x, y)
-            hits += hit
             deviation = math.hypot(x - button.center_x, y - button.center_y)
-            centers_x.append(button.center_x)
-            centers_y.append(button.center_y)
-            clicks_x.append(float(x))
-            clicks_y.append(float(y))
+            if hit:
+                # Regression nur über Treffer: Fehlklicks sind Verwechslungen, keine Skalierung.
+                hits += 1
+                centers_x.append(button.center_x)
+                centers_y.append(button.center_y)
+                clicks_x.append(float(x))
+                clicks_y.append(float(y))
             rows.append(
                 f"{button.label:<12} {center:<16} {f'({x}, {y})':<24} "
                 f"{deviation:>8.1f} {'ja' if hit else 'nein'}"
@@ -176,11 +181,13 @@ def test_click_coordinates_have_no_scale_or_offset_error(request: pytest.Fixture
         print(row)
     print(f"Trefferquote: {hits}/{total} = {hits / total:.1%}")
 
-    assert len(clicks_x) >= 2, (
-        f"nur {len(clicks_x)} Click-Antworten von {total}: Regression braucht mindestens 2"
+    assert hits >= MIN_HITS, (
+        f"nur {hits} Treffer von {total} Tasten: Regression über Treffer braucht mindestens "
+        f"{MIN_HITS}"
     )
     a_x, b_x = _fit("x", centers_x, clicks_x)
     a_y, b_y = _fit("y", centers_y, clicks_y)
+    print(f"Regression über {hits} Treffer:")
     print(f"x: a = {a_x:.4f}, b = {b_x:.2f} px")
     print(f"y: a = {a_y:.4f}, b = {b_y:.2f} px")
 

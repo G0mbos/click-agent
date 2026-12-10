@@ -217,7 +217,7 @@ Die SSE-Erzeugung ist eine eigene async-Funktion `event_stream(sub, ping_seconds
      - der Verlauf bleibt unverändert
    - Property: Die Länge ist ≤ 301 und es gibt keine `Cc`-Zeichen.
 3. **`build_run_plan`:**
-   - Vorlagenziel ergibt `verified=True` mit Zieldatei, Freitext `verified=False` und `RunPlan.goal=None`
+   - Vorlagenziel ergibt `verified=True` mit Zielprüfung, Freitext `verified=False` und `RunPlan.goal=None`
    - `ui/live.py` übergibt bei `RunPlan.goal=None` den Wert `goal_check=None` an den Runner (kein neues Feld im `RunPlan`, `ClaimedGoalCheck` entfällt)
    - Neue öffentliche, testbare Funktion in `ui/plan.py`: `goal_check_for(plan: RunPlan, runner: CommandRunner) -> GoalCheck | None`. Sie gibt bei `plan.goal is None` (Freitext) `None` zurück, sonst `build_goal_check(plan.goal, runner)` (aus `click_agent.sandbox.goal`). `ui/live.py` nutzt nur diese Funktion (mit `SubprocessRunner()`) und übergibt das Ergebnis als `goal_check` an den Runner. Grund: `live.py` läuft nur im Container und ist nicht testbar, die Entscheidung Freitext → keine maschinelle Prüfung soll aber getestet sein.
    - Grenzen für Budget, Schritte und Zeit
