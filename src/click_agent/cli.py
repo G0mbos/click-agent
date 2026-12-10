@@ -82,7 +82,22 @@ class DomGoal(BaseModel):
     ] = Field(min_length=1)
 
 
-GoalSpec = FileGoal | ClipboardGoal | DomGoal
+class SqliteCheck(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    query: str = Field(min_length=1)
+    equals: str
+
+
+class SqliteGoal(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: Literal["sqlite"]
+    path: str
+    checks: tuple[SqliteCheck, ...] = Field(min_length=1)
+
+
+GoalSpec = FileGoal | ClipboardGoal | DomGoal | SqliteGoal
 
 type Toolset = Literal["computer", "browser"]
 

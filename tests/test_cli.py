@@ -193,6 +193,93 @@ def test_example_rechner_task_matches_spec() -> None:
     assert loaded.budget.max_seconds == 180.0
 
 
+GNUCASH_COUNT = "SELECT count(*) FROM transactions WHERE num='{num}'"
+GNUCASH_ROWS = (
+    "SELECT t.description, substr(t.post_date,1,10), a.code, s.value_num*100/s.value_denom "
+    "FROM transactions t JOIN splits s ON s.tx_guid=t.guid "
+    "JOIN accounts a ON a.guid=s.account_guid "
+    "WHERE t.num='{num}' ORDER BY a.code"
+)
+
+# Wortlaut und Checks aus SPEC-GNUCASH 7 (task-id → title, Ziel, Checks als (query, equals)).
+GNUCASH_TASKS: dict[str, tuple[str, str, list[tuple[str, str]]]] = {
+    "gnucash-porto": (
+        "GnuCash: Porto bar buchen",
+        "Buche in GnuCash eine Barzahlung für Porto: 8,50 €, Belegdatum 03.11.2026, "
+        "Belegnummer K-0815, Buchungstext „Briefmarken“, Aufwandskonto 4910 Porto, "
+        "bezahlt aus 1000 Kasse. Schließe die Buchung mit Enter ab.",
+        [
+            (GNUCASH_COUNT.format(num="K-0815"), "1"),
+            (
+                GNUCASH_ROWS.format(num="K-0815"),
+                "Briefmarken|2026-11-03|1000|-850;Briefmarken|2026-11-03|4910|850",
+            ),
+        ],
+    ),
+    "gnucash-erloes": (
+        "GnuCash: Erlös mit Umsatzsteuer buchen",
+        "Buche in GnuCash einen Zahlungseingang auf dem Bankkonto 1200: 1.190,00 € brutto für "
+        "„Beratung November“, Belegdatum 05.11.2026, Belegnummer AR-2026-011. Teile den Betrag "
+        "auf: 1.000,00 € auf 8400 Erlöse USt. 19 % und 190,00 € auf 1776 Umsatzsteuer 19 %. "
+        "Schließe die Buchung mit Enter ab.",
+        [
+            (GNUCASH_COUNT.format(num="AR-2026-011"), "1"),
+            (
+                GNUCASH_ROWS.format(num="AR-2026-011"),
+                "Beratung November|2026-11-05|1200|119000;"
+                "Beratung November|2026-11-05|1776|-19000;"
+                "Beratung November|2026-11-05|8400|-100000",
+            ),
+        ],
+    ),
+    "gnucash-lieferant": (
+        "GnuCash: Lieferant anlegen",
+        "Lege in GnuCash einen neuen Lieferanten an: Lieferantennummer 70001, Firmenname "
+        "„Bürobedarf Müller GmbH“, Adresse „Hauptstraße 5“ und in der Zeile darunter "
+        "„90402 Nürnberg“. Bestätige mit OK.",
+        [
+            ("SELECT count(*) FROM vendors", "1"),
+            ("SELECT id, name, active FROM vendors", "70001|Bürobedarf Müller GmbH|1"),
+            (
+                "SELECT count(*) FROM vendors WHERE coalesce(addr_addr1,'')||' '||"
+                "coalesce(addr_addr2,'')||' '||coalesce(addr_addr3,'')||' '||"
+                "coalesce(addr_addr4,'') LIKE '%Hauptstraße 5%90402 Nürnberg%'",
+                "1",
+            ),
+        ],
+    ),
+}
+
+
+@pytest.mark.parametrize("task_id", list(GNUCASH_TASKS))
+def test_example_gnucash_task_matches_spec(task_id: str) -> None:
+    # Spezifikation GNUCASH 7; ohne skipif, die Dateien sind Pflicht.
+    title, goal_text, checks = GNUCASH_TASKS[task_id]
+    loaded = load_task_file(TASKS / f"{task_id}.json")
+    assert loaded.title == title
+    assert loaded.task.id == task_id
+    assert loaded.task.goal == goal_text
+    assert loaded.toolset == "computer"
+    assert (loaded.task.screen.width, loaded.task.screen.height) == (1280, 800)
+    assert loaded.task.allowed_kinds == frozenset(
+        {ActionKind.CLICK, ActionKind.TYPE_TEXT, ActionKind.KEY, ActionKind.WAIT}
+    )
+    assert len(loaded.task.confirm_rules) == 0
+    # Typ über den Namen, damit dieses Modul ohne `SqliteGoal` importierbar bleibt.
+    assert type(loaded.goal).__name__ == "SqliteGoal"
+    goal = loaded.goal.model_dump(mode="json")
+    assert goal == {
+        "kind": "sqlite",
+        "path": f"/out/gnucash/{task_id}.gnucash",
+        "checks": [{"query": query, "equals": equals} for query, equals in checks],
+    }
+    assert loaded.launch == ("/app/sandbox/gnucash/start.sh", task_id)
+    assert loaded.startup_seconds == 10.0
+    assert loaded.budget.max_steps == 30
+    assert loaded.budget.max_cost_usd == Decimal("0.30")
+    assert loaded.budget.max_seconds == 300.0
+
+
 def test_editor_task_file_is_gone() -> None:
     # Spezifikation RECHNER 5: Mousepad fällt weg, editor.json wird gelöscht.
     assert not (TASKS / "editor.json").exists()

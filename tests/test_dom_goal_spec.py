@@ -4,7 +4,7 @@
   Host, kein anderes Schema), `heading` 1-200 Zeichen getrimmt, `lines` mindestens 1 Eintrag, jeder
   1-200 Zeichen getrimmt.
 - Fremde Felder oder unbekanntes `kind`: Validierungsfehler.
-- `GoalSpec = FileGoal | ClipboardGoal | DomGoal`.
+- `GoalSpec` enthält `FileGoal | ClipboardGoal | DomGoal` (seit SPEC-GNUCASH 2 auch `SqliteGoal`).
 
 Annahme des test-writer: `cdp_url` wird nicht getrimmt (Abschnitt 2 nennt Trimmen nur für `heading`
 und `lines`); Leerraum am Rand der URL wird deshalb abgelehnt.
@@ -58,7 +58,8 @@ def load(goal: object) -> DomGoal:
 
 
 def test_goal_spec_union_contains_dom_goal() -> None:
-    assert set(typing.get_args(GoalSpec)) == {FileGoal, ClipboardGoal, DomGoal}
+    # Die genaue Menge prüft tests/test_sqlite_goal_spec.py (SPEC-GNUCASH 2 erweitert die Union).
+    assert {FileGoal, ClipboardGoal, DomGoal} <= set(typing.get_args(GoalSpec))
 
 
 # --- gültige Werte --------------------------------------------------------------------------------

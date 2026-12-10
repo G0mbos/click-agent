@@ -6,7 +6,7 @@ Spezifikation: docs/SPEC-SANDBOX.md, Abschnitt 6, und docs/SPEC-RECHNER.md, Absc
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -32,6 +32,18 @@ class FileGoalCheck:
         except (OSError, ValueError):
             return False
         return all(part in content for part in self._contains)
+
+
+class SqliteGoalCheck:
+    """Gerüst ohne Logik (Spezifikation: docs/SPEC-GNUCASH.md, Abschnitt 2)."""
+
+    def __init__(
+        self, path: Path, checks: Sequence[tuple[str, str]], *, timeout: float = 2.0
+    ) -> None:
+        raise NotImplementedError
+
+    def check(self, task: Task) -> bool:
+        raise NotImplementedError
 
 
 class ClipboardGoalCheck:
@@ -98,4 +110,6 @@ def build_goal_check(spec: GoalSpec, runner: CommandRunner) -> GoalCheck:
         return ClipboardGoalCheck(runner, spec.window_class, spec.equals)
     if spec.kind == "dom":
         return DomGoalCheck(CdpPageReader(spec.cdp_url), spec.heading, spec.lines)
+    if spec.kind == "sqlite":
+        raise NotImplementedError  # Gerüst: Verdrahtung folgt (SPEC-GNUCASH 2)
     return FileGoalCheck(Path(spec.path), spec.contains)
