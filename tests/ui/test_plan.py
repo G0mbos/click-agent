@@ -517,19 +517,26 @@ def test_sandbox_templates_load_with_titles() -> None:
     # Spezifikation RECHNER 5 und 6: editor.json entfällt, rechner.json kommt dazu.
     # Spezifikation WEB-DOM 5: web.json nutzt Chromium und ein DOM-Ziel statt einer Datei.
     # Spezifikation GNUCASH 9: Die drei GnuCash-Aufgaben erscheinen automatisch als Vorlagen.
-    loaded = load_templates(repo_root() / "sandbox" / "tasks")
-    assert set(loaded) == {
-        "rechner",
-        "web",
+    # Spezifikation MESSREIHE 4: dazu die sieben neuen GnuCash-Aufgaben der Messreihe.
+    gnucash = (
         "gnucash-porto",
         "gnucash-erloes",
         "gnucash-lieferant",
-    }
+        "gnucash-kunde",
+        "gnucash-konto",
+        "gnucash-tanken",
+        "gnucash-miete",
+        "gnucash-privat",
+        "gnucash-buero-vst",
+        "gnucash-bankgebuehr",
+    )
+    loaded = load_templates(repo_root() / "sandbox" / "tasks")
+    assert set(loaded) == {"rechner", "web", *gnucash}
     assert loaded["web"].title == "Bestellformular (Chromium)"
     assert loaded["rechner"].title == "Taschenrechner (galculator)"
     assert isinstance(loaded["web"].goal, DomGoal)
     assert isinstance(loaded["rechner"].goal, ClipboardGoal)
-    for name in ("gnucash-porto", "gnucash-erloes", "gnucash-lieferant"):
+    for name in gnucash:
         assert type(loaded[name].goal).__name__ == "SqliteGoal"
         assert loaded[name].title is not None
 
