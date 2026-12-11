@@ -18,6 +18,35 @@
 
 ---
 
+## 2026-12-10 – Entscheidungen: Wissensdatei, Datenschutz, Dialoge, Messreihe
+**Problem:** GUI-Owl scheitert an GnuCash, weil ihm das Programmwissen fehlt. Es braucht einen Ort für dieses Wissen, einen datenschutzkonformen Weg zu Plänen, eine Regel für unerwartete Dialoge und eine feste Messreihe.
+**Gewählt:**
+- **Wissensdatei:** Eine versionierte YAML-Datei pro Programm (Fenster und Dialoge als Knoten, Aktionen als Kanten, Pläne pro Aufgabentyp mit Platzhaltern). Grund: Bei 1–2 Programmen gibt es nur Dutzende Knoten, die Datei ist per Git-Diff prüf- und freigebbar und ohne Server testbar. AppAgentX mit Neo4j sparte vor allem Schritte (+0,6 Punkte Erfolg).
+- **Pläne vorab:** Sie werden einmal pro Aufgabentyp erstellt (von Hand oder von Claude aus erfundenen Beispielen). Zur Laufzeit setzt der Harness die echten Werte lokal ein. Grund: Datenschutz, Mandantendaten gehen nicht an die Cloud. Ein zweites lokales Planer-Modell passt nicht zusätzlich in 20 GB VRAM.
+- **Dialoge:** Unbekannte Dialoge werden nie automatisch geschlossen, nur bekannte laut Wissensdatei. Grund: Rückfragen wie „Konto anlegen?“ sind echte Dialoge. Prompt-Abwehr gegen Pop-ups wirkt laut Studie kaum.
+- **Kein Fine-Tuning im PoC:** Es braucht einige hundert Trajektorien und Tage bis Wochen Aufwand.
+- **Messreihe:** Claude Haiku 5.5 statt Sonnet, Deckel 5 $, 10 Aufgaben × 5 Läufe, siehe `docs/SPEC-MESSREIHE.md`.
+**Verworfen:** Neo4j (Aufwand ohne Nutzen bei dieser Größe), Claude als Planer zur Laufzeit (Datenschutz), zweites Planer-Modell (VRAM), Pop-up-Abwehr nur im Prompt (kaum Wirkung).
+
+## 2026-12-10 – Versuch: GUI-Owl mit Schritt-Anleitung in der Aufgabe
+**Problem:** Es war offen, ob GUI-Owl an GnuCash erfolgreich wird, wenn die Aufgabe den Weg Schritt für Schritt beschreibt.
+**Ansätze:** Aufgabe Porto mit handgeschriebener Anleitung, zwei Läufe.
+**Gewählt:** Anleitung im Aufgabentext nicht als Dauerlösung, sondern Programmwissen und Steuerzeichen-Behandlung im Harness weiterverfolgen. Grund: 1 von 2 Läufen erfolgreich (19 Schritte); der zweite scheiterte, weil das Modell den Tabulator als Teil von type_text schickte („K-0815⇥“). Dadurch landete Text im Gegenkonto-Feld, GnuCash fragte „Konto anlegen?“, danach lief eine Wechsel-Schleife bis zum Budget.
+**Ergebnis:** Befunde:
+- Fehlendes Programmwissen ist der Hauptgrund.
+- GUI-Owl ist nicht deterministisch: Beide Läufe waren bis Schritt 9 gleich, danach verschieden.
+- Steuerzeichen in type_text müssen im Harness behandelt werden.
+- Das Kontobuch ist bei 1280 px breiter als der Bildschirm, die Betragsspalten liegen rechts außerhalb und sind nur per Tab oder Scrollen erreichbar.
+
+## 2026-12-10 – Erste GUI-Owl-Läufe an GnuCash: 0 von 9
+**Problem:** GUI-Owl schaffte in 3 Aufgaben × 3 Läufen an GnuCash keinen einzigen Erfolg.
+**Gewählt:** Befund als Grundlage für Wissensdatei und Schleifenerkennung festhalten. Grund: Die Ursachen liegen im fehlenden Programmwissen und in der Schleifenerkennung, nicht in der Treffgenauigkeit.
+**Ergebnis:** Porto 2× loop_detected, 1× budget_exhausted (30 Schritte); Erlös 3× loop_detected; Lieferant 3× goal_rejected_repeatedly. Ursachen:
+- GUI-Owl trifft Elemente präzise, kennt aber den Weg durch GnuCash nicht (öffnet „Neues Konto“ bzw. „Kunden → Zahlung verarbeiten“ statt des Kontobuchs).
+- Abwechselnde Muster (Klick A, Text B, Klick A …) erkennt die Schleifenerkennung nicht, weil sie nur drei gleiche Aktionen ohne Bildschirmänderung erkennt.
+- Beim Lieferanten stand die Straße im Feld „Name“ der Adresse, die Zielprüfung lehnte zu Recht ab.
+- Zum Vergleich: Claude schaffte Porto in 10 Schritten für 0,066 $.
+
 ## 2026-12-10 – GnuCash-Praxistest im Wegwerf-Container
 **Problem:** Vor dem Bau von Sandbox-Anteil und Aufgaben war offen, ob GnuCash 4.13 im Container deutsch, ohne Startdialog und mit während des Laufs lesbarem Endzustand läuft.
 **Gewählt:** Praxistest in einem Wegwerf-Container. Ergebnisse, jeweils mit Folge für die Umsetzung:

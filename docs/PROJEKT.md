@@ -1,6 +1,6 @@
 # Projektdetails – Click Agent
 
-**Stand:** 2026-12-09
+**Stand:** 2026-12-10
 
 > Ausgelagert aus `CLAUDE.md`, damit die CLAUDE.md kurz bleibt (Inhaltsverzeichnis statt Enzyklopädie).
 > Ziel, Scope, Architektur, Technik, Sicherheit, Risiken, Meilensteine, Entscheidungen und offene Fragen. Das Protokoll aller Probleme und Entscheidungen steht in [PROTOKOLL.md](PROTOKOLL.md).
@@ -153,10 +153,10 @@ Keine Deadline. Die Reihenfolge ist empfohlen:
 |---|---|---|
 | 0 | Projektstart, Anforderungen geklärt | ✅ 2026-11-27 |
 | 1 | **Basis mit Claude bauen** in 12 Bausteinen (Spezifikationen in `docs/SPEC-*.md`, Übersicht in der Tabelle der `CLAUDE.md`): Laufkern, Koordinaten, Claude-Adapter, ImageScaler, echter Client, Sandbox/CLI/Demo-Video, Demo-Oberfläche, Robustheit, Taschenrechner galculator, Web-Ziel über den DOM, Website über den Accessibility Tree (`browser_toolset`), Rückfrage in der Web-UI. Zielprogramme: Web-Formular (Chromium) und Taschenrechner galculator | ✅ Bausteine 1–12 fertig (Stand 2026-12-07) |
-| 2 | GUI-Owl-Adapter bauen und in der Web-UI wählbar machen; Test-Abläufe auf den vorhandenen Zielen (Web-Formular, Taschenrechner) festlegen und GUI-Owl mit Sonnet messen | teilweise: Adapter gemergt (2026-12-10), Messung offen |
+| 2 | GUI-Owl-Adapter bauen und in der Web-UI wählbar machen; Test-Abläufe auf den vorhandenen Zielen (Web-Formular, Taschenrechner) festlegen und GUI-Owl mit Sonnet messen | teilweise: Adapter gemergt (2026-12-10); Messung GUI-Owl gegen Haiku 5.5 in Arbeit, siehe `docs/SPEC-MESSREIHE.md` |
 | 3 | Harness an den gemessenen Schwächen von GUI-Owl verbessern, Rückgriff auf Sonnet, **Quantisierungsvarianten vergleichen** | teilweise: Endpoint läuft seit 2026-12-08 (vLLM 0.34.0, GUI-Owl-1.5-8B-Instruct, Online-FP8 als erster Test) |
 | 3a | Zwischenmeilenstein 1: Ein Beispiel-Zielprogramm auswählen, das typische Kanzlei- und Buchhaltungssoftware für Steuerberater nachempfindet (installieren oder selbst bauen) | erledigt (2026-12-10): GnuCash 4.13, siehe `docs/SPEC-GNUCASH.md` |
-| 3b | Zwischenmeilenstein 2: Das Beispiel-Zielprogramm in der Sandbox bereitstellen, mit Testdaten und prüfbarem Endzustand | in Arbeit |
+| 3b | Zwischenmeilenstein 2: Das Beispiel-Zielprogramm in der Sandbox bereitstellen, mit Testdaten und prüfbarem Endzustand | in Arbeit: 3 Aufgaben bereit (2026-12-10), 7 weitere nach `docs/SPEC-MESSREIHE.md` |
 | 4 | Deterministische Teile herausziehen, Verifikation und Caching ergänzen | offen |
 | 5 | Auf alle Abläufe ausweiten, messen (10–20 Läufe), Demo-Video, Bericht | offen |
 
