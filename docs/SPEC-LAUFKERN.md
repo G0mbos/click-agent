@@ -97,6 +97,8 @@ Fakes (`ScriptedDecider`, `FakeEnvironment`, `FakeHumanGate`, `FakeGoalCheck`, `
 
 **Schleifenerkennung** (`loop_threshold=3`): zählt nur **ausgeführte** Aktionen. Schlägt an, wenn die letzten 3 ausgeführten Aktionen gleich sind (Abschnitt 3) und bei keiner davon `before != after` galt (Fingerprint vor und nach der Aktion, Abschnitt 8). Ein Deny, Entscheidungs- oder Ausführungsfehler dazwischen setzt die Zählung **nicht** zurück; eine andere ausgeführte Aktion oder eine Bildschirmänderung schon. Auch drei `Wait` ohne Änderung sind eine Schleife.
 
+Ergänzung: Die Zyklus-Erkennung mit Rückmeldung (wiederkehrende Bildschirmzustände) steht in [SPEC-ZYKLUS.md](SPEC-ZYKLUS.md); dort wird auch die Reihenfolge in `VERIFY` erweitert.
+
 ## 7. Protocols und Datentypen (`core/protocols.py`)
 - `Usage(input_tokens: int = 0, output_tokens: int = 0, cost_usd: Decimal = Decimal(0))`, alle `>= 0`.
 - `Observation(fingerprint: str, size: ScreenSize, image: bytes)`.

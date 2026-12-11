@@ -34,6 +34,7 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Spezifikation GUI-Owl-Adapter und Modellwahl (M2, Baustein 13) | [docs/SPEC-GUI-OWL-ADAPTER.md](docs/SPEC-GUI-OWL-ADAPTER.md) |
 | Spezifikation Zielprogramm GnuCash mit SQLite-Zielprüfung (M3a/3b, Baustein 14) | [docs/SPEC-GNUCASH.md](docs/SPEC-GNUCASH.md) |
 | Spezifikation Messreihe und Metriken: Mess-Skript, Bericht, 7 weitere GnuCash-Aufgaben (M3b, Baustein 15) | [docs/SPEC-MESSREIHE.md](docs/SPEC-MESSREIHE.md) |
+| Spezifikation Zyklus-Erkennung mit Rückmeldung an das Modell (M3b, Baustein 16) | [docs/SPEC-ZYKLUS.md](docs/SPEC-ZYKLUS.md) |
 | Kontextgröße, Subagent-Limits, Übergaben (`.claude/handoffs/`) | [docs/RECHERCHE-KONTEXT.md](docs/RECHERCHE-KONTEXT.md) |
 | Teststrategie (Test-first, Testarten, keine Typfehler) | [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md) |
 | Code-Regeln (laden automatisch bei Code-Dateien) | [.claude/rules/code.md](.claude/rules/code.md) |

@@ -18,6 +18,47 @@
 
 ---
 
+## 2026-12-11 – Experiment: Aufgabenvarianten für GUI-Owl
+**Problem:** GUI-Owl löste keine GnuCash-Aufgabe; offen war, ob Weltwissen, Programmwissen oder Sprache fehlt.
+**Ansätze:** GUI-Owl-1.5-8B-Instruct (Temperatur 0), Aufgaben Porto und Tanken, je 3 Läufe pro Variante. Die Varianten lagen nur außerhalb des Repos und wurden ins Image eingebunden.
+- **A:** Original (deutsch).
+- **B:** mit allgemeinem Buchhaltungs-Glossar (Buchung zwischen zwei bestehenden Konten, keine Konten anlegen, Barzahlung = aus der Kasse).
+- **C:** mit Schritt-Plan für GnuCash (Werte eingesetzt).
+- **D:** Englisch mit Glossar.
+- **E:** geschärfter Plan (eine Aktion pro Schritt).
+**Gewählt:**
+- **Zyklus-Erkennung** über wiederkehrende Bildschirmzustände mit Rückmeldung an das Modell (`docs/SPEC-ZYKLUS.md`, Baustein 16). Grund: Alle beobachteten Schleifen kehren in einen früheren Bildschirmzustand zurück.
+- **Planer-Baustein:** Der Harness gibt GUI-Owl immer nur den aktuellen Schritt aus einem Plan und zählt selbst mit. Grund: Mit Plan arbeitet GUI-Owl die Schritte ab, überspringt aber Wiederholungen im ganzen Plan.
+- **Pläne werden aus erfolgreichen Läufen abgeleitet und geprüft**, nicht von Hand geschrieben. Grund: Ein fehlerhafter Plan führte GUI-Owl zuverlässig in die Irre.
+**Verworfen:** Allgemeines Glossar und englische Aufgabentexte als Lösung. Grund: Beide änderten nichts am Ergebnis; es fehlt Programmwissen, nicht Weltwissen oder Sprache.
+**Ergebnis:** 0 von 30 Läufen erfolgreich; Wiederholungen einer Variante liefen bei Temperatur 0 gleich.
+- **A:** Aufgabe falsch verstanden.
+- **B und D:** Irrweg durch Menüs („Geschäft“ → „Verknüpfte Geschäftsdokumente“ → „Schließen“ → von vorn); das Kontoblatt wird nicht gefunden.
+- **C:** Tanken bis auf eines richtig gebucht (Datum, Nummer, Text, Konto 4530 gegen 1000 Kasse), aber der Betrag stand unter Einnahme statt Ausgabe, weil „zweimal Tab“ als ein Tab ausgeführt wurde. Porto öffnete das falsche Konto.
+- **E:** Porto erneut nur ein Tab und Buchung auf der Gruppe „Finanzkonten 1“ statt „1000 Kasse“. Tanken klappte 29-mal dieselbe Baumgruppe auf und zu, weil der Plan den Kontenbaum falsch beschrieb (1000 Kasse liegt zwei Ebenen tief).
+- Die Schleifenerkennung griff beim Auf- und Zuklappen nicht, weil sich der Bildschirm jedes Mal änderte.
+
+## 2026-12-11 – Entscheidungen nach der Probeserie
+**Problem:** Die Probeserie (siehe Eintrag „Probeserie und Ursachen des GUI-Owl-Rückstands“) zeigt, dass GUI-Owl an GnuCash keine Aufgabe löst. Offen waren der Zeitpunkt der großen Messreihe, die Modellvariante, der Weg zu Plänen und die Kostenzählung beim Fortsetzen einer Messreihe.
+**Gewählt:**
+- **Große Messreihe (GUI-Owl gegen Haiku) zurückgestellt.** Grund: Ein Vergleich ist erst aussagekräftig, wenn GUI-Owl überhaupt Aufgaben löst; zuerst wird GUI-Owl verbessert.
+- **Think-Variante** (`mPLUG/GUI-Owl-1.5-8B-Think`) kommt als zusätzliche, wählbare Modellvariante dazu; Instruct bleibt wählbar. Grund: Die Variante wurde bei der Modellwahl nie verglichen (keine begründete Entscheidung dagegen), und Nachdenken vor der Aktion zielt auf das Fehlverständnis der Aufgabe.
+- **Richtung Planer und Ausführer:** Claude erstellt Pläne vorab nur mit Platzhaltern, GUI-Owl führt aus; echte Werte werden lokal eingesetzt. Grund: Datenschutz (echte Aufgabendaten gehen zur Laufzeit nicht in die Cloud) und VRAM (ein zweites großes Modell passt nicht neben GUI-Owl auf die GPU).
+- **Kostendeckel beim Fortsetzen:** Die Kosten abgebrochener oder ungültiger früherer Versuche (ältere `events-*.jsonl` desselben Laufs) zählen zum Deckel. Grund: fail closed, der Deckel darf nicht durch Wiederholungen umgangen werden.
+**Verworfen:** Englische Aufgabentexte ohne Messung festlegen. Grund: Beim Taschenrechner (2026-12-10) löste GUI-Owl die englische Aufgabe schlechter als die deutsche; Englisch wird daher als Variante gemessen.
+
+## 2026-12-11 – Probeserie und Ursachen des GUI-Owl-Rückstands
+**Problem:** GUI-Owl-1.5-8B löste in einer Probeserie mit dem Mess-Skript (`click-agent eval run`, Baustein 15) keine GnuCash-Aufgabe, Claude Haiku 5.5 dagegen beide.
+**Gewählt:** Befunde als Grundlage für die Verbesserung von GUI-Owl festhalten. Grund: Die Ursachen liegen in Aufgabenverständnis, fehlendem Gedächtnis für Sackgassen und der Schleifenerkennung.
+**Ergebnis:** Aufgaben gnucash-porto und gnucash-tanken, je 1 Lauf:
+- **GUI-Owl-1.5-8B-Instruct:** 0 von 2. Beide `budget_exhausted` nach 30 Schritten (161 s und 164 s), Stillstand 2/30 bzw. 5/30 Schritte.
+- **Claude Haiku 5.5:** 2 von 2 `goal_met`, 11 bzw. 12 Schritte (28 s, 38 s), Kosten 0,0047 $ und 0,0051 $.
+- **Benchmark-Einordnung:** Die 52,3 % auf OSWorld-Verified gelten für 8B-Instruct mit Standardprogrammen, englischen Aufgaben und 50 Schritten (Thinking-8B 52,9 %). Eine unabhängige Studie auf 33 fremden Programmen (OpenComputer, arXiv 2605.19769) misst für GUI-Owl-1.5-8B 5,7 % (Claude Sonnet 4.6: 64,4 %). Der Rückstand auf fremder Software wie GnuCash ist daher zu erwarten.
+- **Adapter:** Das Format entspricht dem offiziellen Code von Mobile-Agent-v3.5 (System-Prompt, Tool `computer_use`, 4 Bilder im Verlauf, Koordinaten 0–1000). Abweichungen vom offiziellen Setup: deutsche Aufgabe, Temperatur 0 statt 0,6/top_p 0,95/top_k 40, Instruct statt Think, 30 statt 50 Schritte, FP8 statt BF16, kein Scroll.
+- **Ursache 1, Aufgabe falsch verstanden:** Bei Porto legt GUI-Owl Konten an, statt zu buchen; bei Tanken führt der Weg über Geschäft → Kunden → „Zahlung verarbeiten“.
+- **Ursache 2, kein Gedächtnis für Sackgassen:** Bei Tanken wiederholt sich von Schritt 17 bis 30 der Zyklus Klick „Firma“-Feld → Tippen „Firma“ → Klick „Suchen…“.
+- **Ursache 3, Lücke in der Schleifenerkennung:** `LoopDetector` (`src/click_agent/core/_loop.py`) schlägt nur an, wenn die letzten 3 Aktionen identisch sind und keine den Bildschirm ändert. Ein Zyklus aus verschiedenen Aktionen, die den Bildschirm jeweils ändern, fällt durch (dieselbe Lücke wie bei der Taschenrechner-Serie vom 2026-12-10).
+
 ## 2026-12-10 – Entscheidungen: Wissensdatei, Datenschutz, Dialoge, Messreihe
 **Problem:** GUI-Owl scheitert an GnuCash, weil ihm das Programmwissen fehlt. Es braucht einen Ort für dieses Wissen, einen datenschutzkonformen Weg zu Plänen, eine Regel für unerwartete Dialoge und eine feste Messreihe.
 **Gewählt:**

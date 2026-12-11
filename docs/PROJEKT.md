@@ -157,6 +157,9 @@ Keine Deadline. Die Reihenfolge ist empfohlen:
 | 3 | Harness an den gemessenen Schwächen von GUI-Owl verbessern, Rückgriff auf Sonnet, **Quantisierungsvarianten vergleichen** | teilweise: Endpoint läuft seit 2026-12-08 (vLLM 0.34.0, GUI-Owl-1.5-8B-Instruct, Online-FP8 als erster Test) |
 | 3a | Zwischenmeilenstein 1: Ein Beispiel-Zielprogramm auswählen, das typische Kanzlei- und Buchhaltungssoftware für Steuerberater nachempfindet (installieren oder selbst bauen) | erledigt (2026-12-10): GnuCash 4.13, siehe `docs/SPEC-GNUCASH.md` |
 | 3b | Zwischenmeilenstein 2: Das Beispiel-Zielprogramm in der Sandbox bereitstellen, mit Testdaten und prüfbarem Endzustand | in Arbeit: 3 Aufgaben bereit (2026-12-10), 7 weitere nach `docs/SPEC-MESSREIHE.md` |
+| 3c | Baustein 16: Zyklus-Erkennung mit Rückmeldung an das Modell, siehe `docs/SPEC-ZYKLUS.md` | nächster Schritt |
+| 3d | Planer-Baustein: Der Harness gibt GUI-Owl immer nur den aktuellen Schritt aus einem geprüften Plan mit Platzhaltern und zählt selbst mit | folgt nach 3c |
+| 3e | Große Messreihe (GUI-Owl gegen Haiku) | zurückgestellt, bis GUI-Owl Aufgaben löst |
 | 4 | Deterministische Teile herausziehen, Verifikation und Caching ergänzen | offen |
 | 5 | Auf alle Abläufe ausweiten, messen (10–20 Läufe), Demo-Video, Bericht | offen |
 
