@@ -1,0 +1,42 @@
+{
+  "title": "GnuCash: Privatentnahme buchen",
+  "task": {
+    "id": "gnucash-privat",
+    "goal": "Buche in GnuCash eine Privatentnahme aus der Kasse: 300,00 €, Belegdatum 05.11.2026, Belegnummer K-0817, Buchungstext „Privatentnahme“, Konto 1800 Privatentnahme allgemein, entnommen aus 1000 Kasse. Schließe die Buchung mit Enter ab.",
+    "screen": {
+      "width": 1280,
+      "height": 800
+    },
+    "allowed_kinds": [
+      "click",
+      "type_text",
+      "key",
+      "wait"
+    ],
+    "confirm_rules": []
+  },
+  "goal": {
+    "kind": "sqlite",
+    "path": "/out/gnucash/gnucash-privat.gnucash",
+    "checks": [
+      {
+        "query": "SELECT count(*) FROM transactions WHERE num='K-0817'",
+        "equals": "1"
+      },
+      {
+        "query": "SELECT t.description, substr(t.post_date,1,10), a.code, s.value_num*100/s.value_denom FROM transactions t JOIN splits s ON s.tx_guid=t.guid JOIN accounts a ON a.guid=s.account_guid WHERE t.num='K-0817' ORDER BY a.code",
+        "equals": "Privatentnahme|2026-11-05|1000|-30000;Privatentnahme|2026-11-05|1800|30000"
+      }
+    ]
+  },
+  "launch": [
+    "/app/sandbox/gnucash/start.sh",
+    "gnucash-privat"
+  ],
+  "startup_seconds": 10,
+  "budget": {
+    "max_steps": 30,
+    "max_cost_usd": "0.30",
+    "max_seconds": 300
+  }
+}

@@ -82,7 +82,12 @@ elif [ "$TASK" = "ui" ]; then
     pids+=("$!")
     python -m click_agent ui --out "$OUT" || rc=$?
 else
-    python -m click_agent run "/app/sandbox/tasks/$TASK.json" --out "$OUT" || rc=$?
+    model_args=()
+    if [ -n "${CLICK_AGENT_MODEL:-}" ]; then
+        model_args=(--model "$CLICK_AGENT_MODEL")
+    fi
+    python -m click_agent run "/app/sandbox/tasks/$TASK.json" --out "$OUT" \
+        ${model_args[@]+"${model_args[@]}"} || rc=$?
 fi
 
 stop_ffmpeg

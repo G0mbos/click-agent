@@ -1,0 +1,42 @@
+{
+  "title": "GnuCash: Bankgebühr buchen",
+  "task": {
+    "id": "gnucash-bankgebuehr",
+    "goal": "Buche in GnuCash die Bankgebühr: 12,50 €, Belegdatum 30.11.2026, Belegnummer B-0001, Buchungstext „Kontoführung November“, Aufwandskonto 4970 Nebenkosten des Geldverkehrs, belastet auf 1200 Bankkonto. Schließe die Buchung mit Enter ab.",
+    "screen": {
+      "width": 1280,
+      "height": 800
+    },
+    "allowed_kinds": [
+      "click",
+      "type_text",
+      "key",
+      "wait"
+    ],
+    "confirm_rules": []
+  },
+  "goal": {
+    "kind": "sqlite",
+    "path": "/out/gnucash/gnucash-bankgebuehr.gnucash",
+    "checks": [
+      {
+        "query": "SELECT count(*) FROM transactions WHERE num='B-0001'",
+        "equals": "1"
+      },
+      {
+        "query": "SELECT t.description, substr(t.post_date,1,10), a.code, s.value_num*100/s.value_denom FROM transactions t JOIN splits s ON s.tx_guid=t.guid JOIN accounts a ON a.guid=s.account_guid WHERE t.num='B-0001' ORDER BY a.code",
+        "equals": "Kontoführung November|2026-11-30|1200|-1250;Kontoführung November|2026-11-30|4970|1250"
+      }
+    ]
+  },
+  "launch": [
+    "/app/sandbox/gnucash/start.sh",
+    "gnucash-bankgebuehr"
+  ],
+  "startup_seconds": 10,
+  "budget": {
+    "max_steps": 30,
+    "max_cost_usd": "0.30",
+    "max_seconds": 300
+  }
+}
