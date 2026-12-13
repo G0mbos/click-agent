@@ -18,6 +18,18 @@
 
 ---
 
+## 2026-12-13 – Woher die Pläne kommen: Ausführung und Planerstellung getrennt
+**Problem:** GUI-Owl fehlt Programmwissen. Offen war, wie Pläne entstehen, ohne dass Claude echte Daten sieht.
+**Ansätze:**
+- **(a)** Pläne zur Laufzeit von Claude aus einer lokal anonymisierten Anfrage.
+- **(b)** Claude mit Accessibility Tree.
+- **(c)** Pläne pro Programm, erstellt auf einem Testmandanten mit erfundenen Daten, mit Web-Recherche als erster Stufe und Probelauf als Prüfung.
+**Gewählt:** (c). Pläne werden einmal pro Aufgabentyp erstellt, im Plan stehen Platzhalter. GUI-Owl führt lokal aus, der Harness zählt die Schritte und führt Tippen und Tasten selbst aus. Grund: Echte Daten verlassen den Rechner nie. Geprüfte Pläne lassen sich wiederverwenden. Bestehende Buchungen lassen sich über feste Abläufe mit bekannten Merkmalen finden, z. B. den Suchdialog mit der Belegnummer.
+**Verworfen:**
+- **(a):** Claude plant blind, ohne Bildschirm. Ein fehlerhafter Plan führt GUI-Owl in die Irre, und das Anonymisieren durch ein 8B-Modell kann Werte übersehen.
+- **(b):** Der Baum enthält die sensiblen Inhalte des Programms und zeigt nur sichtbare Elemente.
+**Ergebnis:** Spezifikation `docs/SPEC-PLANER.md` (Baustein 17). Die Planerstellung folgt als Baustein 18. Anfragen, die sich nur am echten Bildschirm entscheiden lassen, gehen bei Mehrdeutigkeit als Rückfrage an den Menschen.
+
 ## 2026-12-11 – Experiment: Aufgabenvarianten für GUI-Owl
 **Problem:** GUI-Owl löste keine GnuCash-Aufgabe; offen war, ob Weltwissen, Programmwissen oder Sprache fehlt.
 **Ansätze:** GUI-Owl-1.5-8B-Instruct (Temperatur 0), Aufgaben Porto und Tanken, je 3 Läufe pro Variante. Die Varianten lagen nur außerhalb des Repos und wurden ins Image eingebunden.
