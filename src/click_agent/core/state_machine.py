@@ -45,6 +45,7 @@ class RunEvent(StrEnum):
     STOPPED = "stopped"
     HUMAN_ANSWERED = "human_answered"
     GOAL_REJECTED_REPEATEDLY = "goal_rejected_repeatedly"
+    NO_PROGRESS = "no_progress"  # docs/SPEC-ZYKLUS.md, Abschnitt 5
 
 
 TERMINAL_STATES: frozenset[RunState] = frozenset(

@@ -58,6 +58,10 @@ class RunConfig(BaseModel):
     loop_threshold: int = 3
     max_consecutive_faults: int = 3
     max_goal_rejections: int = 2
+    # Zyklus-Erkennung (docs/SPEC-ZYKLUS.md, Abschnitt 3); Validierung folgt mit der Umsetzung.
+    cycle_window: int = 8
+    cycle_limit: int = 3
+    cycle_span: int = 10
 
 
 _MAX_ANSWER_CHARS = 2000

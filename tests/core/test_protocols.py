@@ -61,6 +61,7 @@ def test_step_outcome_has_exactly_the_specified_values() -> None:
         "loop_detected",
         "crash",  # Version 3, Abschnitt 11.1
         "human_answer",  # docs/SPEC-RUECKFRAGE.md, Abschnitt 1
+        "no_progress",  # docs/SPEC-ZYKLUS.md, Abschnitt 5
     }
     for o in StepOutcome:
         assert o.value == o.name.lower()
