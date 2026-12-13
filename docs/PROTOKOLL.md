@@ -18,6 +18,18 @@
 
 ---
 
+## 2026-12-13 – Planer umgesetzt: strenge Platzhalterprüfung und Übergangslösung in der Demo-UI
+**Problem:** Pläne enthalten Platzhalter in geschweiften Klammern. Ein Tippfehler im Plan (falscher Name, lose oder doppelte Klammer) würde sonst als Text ins Zielprogramm eingegeben. Außerdem kann in der Demo-UI der Zieltext einer Plan-Vorlage von Hand geändert werden; eine Zuordnung von Freitext zu Plänen gibt es noch nicht.
+**Ansätze:** Ungültige Klammern wörtlich übernehmen, mit Escape (`{{ }}`) erlauben oder alles ablehnen. Demo-UI: geänderten Text trotzdem mit Plan ausführen oder ohne Plan.
+**Gewählt:** Ablehnen (`PlanError`, fail closed): Jedes `{…}` in `text`/`target` muss ein deklarierter Platzhalter mit gültigem Namen sein; lose, doppelte und verschachtelte Klammern, ungültige Namen und leere Werte führen zu `PlanError`; kein Escape. Grund: Ein Tippfehler darf nicht unbemerkt eingegeben werden. Demo-UI: unveränderte Vorlage → Lauf mit Plan; geänderter Text → Lauf ohne Plan, bis Baustein 19 Freitext zuordnet. Grund: Ein geänderter Text passt nicht mehr sicher zu den Plan-Werten.
+**Verworfen:** Wörtliche Übernahme und Escape, weil wörtliche Klammern in GnuCash-Plänen kaum vorkommen und Fehler sonst unbemerkt blieben.
+**Ergebnis:** Probelauf `gnucash-porto-plan` in der Sandbox: 18 Schritte, goal_met, 0 Tokens, $0. Mutation Testing `planfile.py` 130/133, `deciders/plan.py` 78/79, Überlebende äquivalent. Commits 337eccb, 5773641, 85e3e82, a926732, c79b337.
+
+## 2026-12-13 – Reihenfolge der Plan-Bausteine: Ausführen, Zuordnen, Erstellen
+**Problem:** Zielbild ist, dass GUI-Owl für jede Eingabe einen Plan nutzt und fehlende Pläne erstellt werden. Das sind drei Teile: Pläne ausführen (Baustein 17), Freitext einem Plan zuordnen (Baustein 19), Pläne erstellen (Baustein 18).
+**Gewählt:** 17 → 19 → 18. Grund: Zuordnen läuft lokal und billig (GUI-Owl als Textmodell) und macht vorhandene Pläne sofort für Freitext nutzbar; Erstellen braucht Claude (Web-Recherche, Entwurf) und Probeläufe auf dem Testmandanten. Datenschutz: Zuordnung und Werte bleiben lokal; Claude sieht beim Erstellen nur die anonymisierte Aufgabe; die Werte bestätigt der Nutzer vor dem Lauf.
+**Verworfen:** Zuerst Erstellen, weil ohne Zuordnung kein Freitext einen Plan nutzen könnte.
+
 ## 2026-12-13 – Übergabe beim Compact erzwingen
 **Problem:** Der Auto-Compact verliert den Arbeitsstand. Der Agent sieht den Kontextfüllstand nicht und bemerkt den Compact erst danach; eine Textregel „vorher Übergabe schreiben“ greift deshalb nicht.
 **Ansätze:** (A) Hooks schreiben die Übergabe aus der Compact-Zusammenfassung: PreCompact gibt die Gliederung vor, PostCompact speichert, SessionStart weist darauf hin. (B) Warnung bei 80 % über eine Brücke aus Statuszeile und Hook, das Modell schreibt die Übergabe selbst. (C) Kombination aus A und B.

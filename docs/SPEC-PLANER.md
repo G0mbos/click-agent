@@ -1,5 +1,5 @@
 # Spezifikation: Planer, Plan schrittweise ausführen (M3d, Baustein 17)
-Version 1.2 · Stand 2026-12-13
+Version 1.3 · Stand 2026-12-13
 
 **Grundlagen:**
 - Laufkern, `Decider`-Protokoll, Budgets, Policy: `docs/SPEC-LAUFKERN.md`.
@@ -40,11 +40,11 @@ Genau eine Aktion pro Schritt. Es gibt zwei Arten.
 - Der Ausführer bekommt als Aufgabe nur den Schritttext. Der lautet „Click on {target}.“ bzw. „Double-click on {target}.“. Der Verlauf bleibt unverändert, das Gesamtziel erreicht den Ausführer nicht.
 - Der zurückgegebene Klick bekommt `count` aus dem Plan (1 oder 2) und `button="left"`. Punkt und usage kommen vom Ausführer.
 - Liefert der Ausführer `request_input`, wird es unverändert durchgereicht: Die Eskalation an den Menschen bleibt möglich.
-- Jede andere Aktionsart, auch `Finish`, wird zum Entscheidungsfehler. Er trägt die usage des Ausführers, damit die Kosten gezählt werden, und nennt die erwartete und die gelieferte Art. Danach wird der Schritt wiederholt, `max_consecutive_faults` greift.
+- Jede andere Aktionsart, auch `Finish`, wird zum Entscheidungsfehler. Er trägt die usage des Ausführers, damit die Kosten gezählt werden, und nennt die erwartete und die gelieferte Art. Text: „Plan <name>, Schritt i/n: erwartet wurde click, geliefert wurde <art>“. Danach wird der Schritt wiederholt, `max_consecutive_faults` greift.
 - Wirft der Ausführer selbst einen Entscheidungsfehler, wird dieser weitergereicht.
 
 ## 5. Planende
-- Nach dem letzten Schritt gibt der `PlanDecider` selbst `Finish` zurück, mit `usage` null und `claimed="success"`. Die reason nennt den Plannamen.
+- Nach dem letzten Schritt gibt der `PlanDecider` selbst `Finish` zurück, mit `usage` null und `claimed="success"`. Die Begründung lautet „Plan <name>, Ende“, die reason „Plan <name> vollständig ausgeführt“.
 - Danach läuft die normale Zielprüfung.
 - Schlägt sie fehl, gelten die bestehenden Regeln (`goal_not_met`, `max_goal_rejections`).
 
@@ -65,6 +65,10 @@ Genau eine Aktion pro Schritt. Es gibt zwei Arten.
 - Die Aufgabendatei (`taskfile.py`, `TaskFile`) bekommt das optionale Feld `plan` (`TaskPlan`) mit `file`, `name` und `values`. Ohne `plan` verhält sich alles wie bisher.
   - `file` ist nur ein Dateiname nach dem Muster `^[a-z0-9-]+\.yaml$`, ohne Pfad und ohne `..`.
   - Gesucht wird im Ordner `plans` neben dem Ordner `tasks`, also `sandbox/plans/`.
+- Fehlermeldungen beim Laden:
+  - Fehler in einem Schritt nennen ihn 1-basiert: „Plan <name>, Schritt N: …“.
+  - Mehrere Namen stehen sortiert, getrennt mit „, “.
+  - Pydantic-Probleme: „Plandatei ungültig (<datei>): <feldpfad>: <text>“, mehrere getrennt mit „; “. Nie Eingabewerte.
 - Ablehnung vor dem Start (fail closed): Schon `load_task_file` prüft den Plan. Abgelehnt wird bei
   - fehlender Datei,
   - ungültigem YAML,
@@ -102,12 +106,15 @@ Genau eine Aktion pro Schritt. Es gibt zwei Arten.
 
 ## 10. Aufzeichnung
 - Direkt ausgeführte Schritte erscheinen im Verlauf wie andere Aktionen.
-- Die `rationale` nennt die Schrittnummer, z. B. „Plan barbuchung, Schritt 5/18“.
+- Die `rationale` nennt die Schrittnummer (1-basiert):
+  - Direkte Schritte (Tasten, Text, `wait`): „Plan <name>, Schritt i/n“, z. B. „Plan barbuchung, Schritt 5/18“.
+  - Klick-Schritte: „Plan <name>, Schritt i/n: <Begründung des Ausführers>“. Ist diese leer, nur „Plan <name>, Schritt i/n“.
 
 ## 11. Grenzen
 - Der Plan setzt einen festen Startzustand voraus (frisch geladener Mandant).
 - Unerwartete Dialoge sind nicht abgedeckt; dann greifen Zyklus-Erkennung, Budgets und Rückfrage.
 - Es gibt keine Verzweigungen im Plan.
+- Bekannte Kleinigkeit: Bei einem fehlerhaften Schritt hängt Pydantic zusätzlich „…steps: Tuple should have at least 1 item after validation“ an. Harmlos, bleibt vorerst.
 
 ## 12. Randfälle und Tests (je ein Test)
 - Schrittzählung: Der Schrittindex rückt nur bei `executed` und `no_progress` vor.
@@ -131,6 +138,8 @@ Genau eine Aktion pro Schritt. Es gibt zwei Arten.
 - Pfadausbruch bei `file` (`../`, Unterordner, absolute Pfade) wird abgelehnt.
 - Unsicheres YAML wird abgelehnt.
 - Fehlermeldungen enthalten keine Werte.
+- Fehlermeldungen nennen den fehlerhaften Schritt 1-basiert.
+- Leere Begründung des Ausführers bei einem Klick-Schritt ergibt nur „Plan <name>, Schritt i/n“.
 - YAML-Validierung.
 - Aufgabe ohne Plan verhält sich unverändert.
 - Pro Einstieg (CLI, eval, UI): Eine Aufgabe mit Plan erzeugt einen `PlanDecider`.
@@ -152,10 +161,17 @@ Genau eine Aktion pro Schritt. Es gibt zwei Arten.
 - Regel für weitere Pläne: Tastatur vor Maus. Klick-Schritte nur, wo es keinen Tastenweg gibt.
 
 ## 14. Ausblick (nicht Teil dieses Bausteins)
-Baustein 18 legt fest, wie Pläne entstehen. Geplante Stufen:
+Zielbild: Für GUI-Owl wird immer ein Plan genutzt; existiert keiner, wird einer erstellt. Reihenfolge der Bausteine: 17 Ausführen → 19 Zuordnen → 18 Erstellen.
+
+**Baustein 19 (Zuordnen):**
+- Freitext des Nutzers wird lokal einem vorhandenen Plan zugeordnet und die Platzhalterwerte werden bestimmt, mit GUI-Owl als Textmodell.
+- Die Werte bestätigt der Nutzer vor dem Lauf.
+- Zuordnung und Werte bleiben lokal.
+
+**Baustein 18 (Erstellen):** Claude erhält nur die lokal anonymisierte Aufgabe, nie echte Daten. Geplante Stufen:
 1. Recherche von Anleitungen im Internet (Handbuch, Foren).
 2. Entwurf mit Platzhaltern.
-3. Probelauf auf dem Testmandanten.
+3. Probelauf auf dem Testmandanten, danach speichern.
 4. Korrektur.
 
 Ein Plan gilt erst nach einem erfolgreichen Prüflauf als geprüft. Geprüfte Pläne werden wiederverwendet.
