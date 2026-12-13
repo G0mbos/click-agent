@@ -427,17 +427,45 @@ def test_unbalanced_brace_message_contains_no_values(tmp_path: Path, kind: str) 
     assert PRIVATE_VALUE not in str(caught.value)
 
 
-# Druckbare BMP-Zeichen inklusive Klammern; als JSON-String ist jeder davon gültiges YAML.
-_TEXT_WITH_BRACES = st.text(
-    alphabet=st.one_of(
-        st.sampled_from("{}{}ok"),
-        st.characters(categories=["L", "N", "P", "S", "Zs"], max_codepoint=0xFFFF),
-    ),
-    min_size=1,
-    max_size=16,
-).filter(lambda s: any(c in "{}" for c in s.replace("{ok}", "")))
-# Jede Klammer, die nach Entfernen aller gültigen `{ok}` übrig bleibt, gehört zu keinem gültigen
-# Platzhalter (`{ok}`-Vorkommen können sich nicht überlappen), der Text ist also ungültig.
+# Druckbare BMP-Zeichen (mit Klammern); als JSON-String ist jeder davon gültiges YAML.
+def _printable(exclude: str = "") -> st.SearchStrategy[str]:
+    return st.characters(
+        categories=["L", "N", "P", "S", "Zs"], max_codepoint=0xFFFF, exclude_characters=exclude
+    )
+
+
+_CHAR = _printable()
+# Bausteine beliebiger Umgebung: freier Text (gern mit `o`/`k`), gültige `{ok}`, lose Klammern.
+_FILLER = st.one_of(
+    st.text(alphabet=st.one_of(st.sampled_from("ok"), _CHAR), max_size=5),
+    st.just("{ok}"),
+    st.sampled_from(["{", "}"]),
+)
+
+
+@st.composite
+def _text_with_stray_brace(draw: st.DrawFn) -> str:
+    """Beliebiger Text mit mindestens einer Klammer, die in keinem gültigen `{ok}` stehen kann.
+
+    Konstruktiv statt per Filter: Ein `{` gehört nur dann zu `{ok}`, wenn direkt `o` folgt, ein
+    `}` nur, wenn direkt `k` davor steht. Der eingefügte Störer verletzt das unabhängig von der
+    Umgebung (anderes Zeichen daneben oder Textanfang bzw. -ende), der Text ist also ungültig.
+    """
+    parts = draw(st.lists(_FILLER, max_size=6))
+    mode = draw(st.sampled_from(["offen_mitte", "zu_mitte", "offen_ende", "zu_anfang"]))
+    if mode == "offen_ende":
+        return "".join(parts) + "{"
+    if mode == "zu_anfang":
+        return "}" + "".join(parts)
+    if mode == "offen_mitte":
+        stray = "{" + draw(_printable(exclude="o"))
+    else:
+        stray = draw(_printable(exclude="k")) + "}"
+    parts.insert(draw(st.integers(0, len(parts))), stray)
+    return "".join(parts)
+
+
+_TEXT_WITH_BRACES = _text_with_stray_brace()
 
 
 @settings(suppress_health_check=[HealthCheck.function_scoped_fixture], max_examples=80)
