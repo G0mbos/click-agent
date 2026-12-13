@@ -8,19 +8,14 @@ import sys
 import time
 from collections.abc import Sequence
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import IO, Annotated, Literal, get_args
+from typing import IO, get_args
 
 from pydantic import (
-    BaseModel,
-    ConfigDict,
-    Field,
-    StringConstraints,
     ValidationError,
-    model_validator,
 )
 
-from click_agent.core.budget import BudgetLimits
 from click_agent.core.protocols import Decider, Environment, RecordedEvent
 from click_agent.core.runner import RunConfig, RunnerDeps, RunResult, run
 from click_agent.core.state_machine import RunState
@@ -33,8 +28,21 @@ from click_agent.deciders.claude_client import (
 from click_agent.deciders.gui_owl import GuiOwlConfig, GuiOwlDecider
 from click_agent.deciders.gui_owl_client import GuiOwlSettings, OpenAIChatClient, build_openai
 from click_agent.deciders.image_scaler import PillowImageScaler
+from click_agent.deciders.plan import PlanDecider
 from click_agent.domain.actions import ClickRef, FillRef, TypeText
-from click_agent.domain.task import ScreenSize, Task
+from click_agent.domain.task import ScreenSize
+from click_agent.eval.aggregate import aggregate
+from click_agent.eval.report import write_report
+from click_agent.eval.series import (
+    DEFAULT_IMAGE,
+    GUI_OWL_PROBE_URL,
+    PreflightError,
+    SeriesConfig,
+    SubprocessDocker,
+    collect_runs,
+    probe_endpoint,
+    run_series,
+)
 from click_agent.model_choice import (
     DEFAULT_MODEL,
     KEY_VARIABLES,
@@ -42,82 +50,43 @@ from click_agent.model_choice import (
 from click_agent.model_choice import (
     ModelChoice as ModelChoice,
 )
+from click_agent.planfile import ResolvedPlan
 from click_agent.record.jsonl import JsonlRecorder, events_path
 from click_agent.sandbox.browser import BrowserEnvironment, CdpPageDriver
 from click_agent.sandbox.commands import SubprocessRunner
 from click_agent.sandbox.goal import build_goal_check
 from click_agent.sandbox.human import ConsoleHumanGate
 from click_agent.sandbox.x11 import X11Environment
+from click_agent.taskfile import (
+    ClipboardGoal as ClipboardGoal,
+)
+from click_agent.taskfile import (
+    DomGoal as DomGoal,
+)
+from click_agent.taskfile import (
+    FileGoal as FileGoal,
+)
+from click_agent.taskfile import (
+    GoalSpec as GoalSpec,
+)
+from click_agent.taskfile import (
+    SqliteCheck as SqliteCheck,
+)
+from click_agent.taskfile import (
+    SqliteGoal as SqliteGoal,
+)
+from click_agent.taskfile import (
+    TaskFile as TaskFile,
+)
+from click_agent.taskfile import (
+    Toolset as Toolset,
+)
+from click_agent.taskfile import (
+    load_task_file as load_task_file,
+)
+from click_agent.taskfile import plan_for
 
 _MAX_TEXT = 60
-
-
-class FileGoal(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    kind: Literal["file"] = "file"
-    path: str
-    contains: tuple[str, ...] = Field(min_length=1)
-
-
-class ClipboardGoal(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    kind: Literal["clipboard"]
-    # Kein führender Bindestrich: So lässt sich keine Option an xdotool einschleusen.
-    # (Pydantic nutzt Rust-Regex, daher kein Lookahead.)
-    window_class: str = Field(pattern=r"^[A-Za-z0-9_.][A-Za-z0-9_.-]{0,63}$")
-    equals: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-
-
-class DomGoal(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    kind: Literal["dom"]
-    # Nur localhost: So lässt sich keine fremde Adresse eintragen (SPEC-WEB-DOM, Abschnitt 2).
-    cdp_url: str = Field(pattern=r"^http://127\.0\.0\.1:[0-9]{2,5}$")
-    heading: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-    lines: tuple[
-        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)], ...
-    ] = Field(min_length=1)
-
-
-GoalSpec = FileGoal | ClipboardGoal | DomGoal
-
-type Toolset = Literal["computer", "browser"]
-
-
-class TaskFile(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    title: str | None = None  # Anzeigename in der Demo-Oberfläche; sonst gilt `task.id`
-    task: Task
-    goal: GoalSpec
-    toolset: Toolset = "computer"  # "browser": Baum und Refs im Web (docs/SPEC-BROWSER-TOOLSET.md)
-    launch: tuple[str, ...] = Field(min_length=1)
-    startup_seconds: float = Field(default=5.0, gt=0, le=60)
-    budget: BudgetLimits = Field(default_factory=BudgetLimits)
-
-    @model_validator(mode="after")
-    def _browser_needs_dom_goal(self) -> TaskFile:
-        if self.toolset == "browser" and not isinstance(self.goal, DomGoal):
-            msg = "toolset 'browser' verlangt ein Ziel vom Typ 'dom'."
-            raise ValueError(msg)
-        return self
-
-
-def load_task_file(path: Path) -> TaskFile:
-    try:
-        raw = path.read_text(encoding="utf-8")
-    except (OSError, ValueError) as error:
-        raise ValueError(f"Aufgabendatei nicht lesbar: {path} ({type(error).__name__})") from error
-    try:
-        return TaskFile.model_validate_json(raw)
-    except ValidationError as error:
-        problems = "; ".join(
-            f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in error.errors()
-        )
-        raise ValueError(f"Aufgabendatei ungültig: {problems}") from error
 
 
 def _shorten(text: str) -> str:
@@ -191,7 +160,64 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     ui_parser.add_argument("--tasks", type=Path, default=Path("/app/sandbox/tasks"))
     ui_parser.add_argument("--out", type=Path, default=Path("/out"))
     ui_parser.add_argument("--novnc", type=Path, default=Path("/opt/novnc"))
+    eval_parser = sub.add_parser("eval", help="Messreihe über mehrere Aufgaben und Modelle")
+    eval_sub = eval_parser.add_subparsers(dest="eval_command", required=True)
+    series_parser = eval_sub.add_parser("run", help="Messreihe starten oder fortsetzen")
+    series_parser.add_argument("--tasks", type=_id_list, required=True)
+    series_parser.add_argument("--models", type=_model_list, required=True)
+    series_parser.add_argument("--repeat", type=_positive_int, required=True)
+    series_parser.add_argument("--max-total-cost", type=_cost, required=True)
+    series_parser.add_argument("--out", type=Path, required=True)
+    series_parser.add_argument("--env-file", type=Path, default=None)
+    series_parser.add_argument("--image", default=DEFAULT_IMAGE)
+    report_parser = eval_sub.add_parser("report", help="Bericht aus einem Serienordner erzeugen")
+    report_parser.add_argument("directory", type=Path)
     return parser.parse_args(argv)
+
+
+def _id_list(text: str) -> tuple[str, ...]:
+    items = tuple(item.strip() for item in text.split(",") if item.strip())
+    if not items:
+        msg = "mindestens eine Aufgabe nötig"
+        raise argparse.ArgumentTypeError(msg)
+    return items
+
+
+def _model_list(text: str) -> tuple[ModelChoice, ...]:
+    allowed: tuple[ModelChoice, ...] = get_args(ModelChoice.__value__)
+    models: list[ModelChoice] = []
+    for item in (part.strip() for part in text.split(",") if part.strip()):
+        known = next((model for model in allowed if model == item), None)
+        if known is None or known in models:
+            msg = f"Modelle aus {', '.join(allowed)} nötig (Komma getrennt, ohne Wiederholung)"
+            raise argparse.ArgumentTypeError(msg)
+        models.append(known)
+    if not models:
+        msg = "mindestens ein Modell nötig"
+        raise argparse.ArgumentTypeError(msg)
+    return tuple(models)
+
+
+def _positive_int(text: str) -> int:
+    try:
+        value = int(text)
+    except ValueError:
+        value = 0
+    if value < 1:
+        msg = "ganze Zahl ab 1 nötig"
+        raise argparse.ArgumentTypeError(msg)
+    return value
+
+
+def _cost(text: str) -> Decimal:
+    try:
+        value = Decimal(text)
+    except InvalidOperation:
+        value = Decimal(-1)
+    if not value.is_finite() or value < 0:
+        msg = "Dezimalzahl ab 0 nötig"
+        raise argparse.ArgumentTypeError(msg)
+    return value
 
 
 def launch_logged(argv: Sequence[str], log: IO[bytes]) -> subprocess.Popen[bytes]:
@@ -241,8 +267,23 @@ def build_decider(
     toolset: Toolset,
     claude: ClaudeSettings | None,
     gui_owl: GuiOwlSettings | None,
+    *,
+    plan: ResolvedPlan | None = None,
 ) -> Decider:
-    """Neuer Decider für genau einen Lauf; wirft `ValueError`, wenn die Einstellungen fehlen."""
+    """Neuer Decider für genau einen Lauf; wirft `ValueError`, wenn die Einstellungen fehlen.
+
+    Mit `plan` umhüllt ein `PlanDecider` den gebauten Decider (docs/SPEC-PLANER.md, Abschnitt 9).
+    """
+    executor = _build_executor(model, toolset, claude, gui_owl)
+    return executor if plan is None else PlanDecider(plan, executor)
+
+
+def _build_executor(
+    model: ModelChoice,
+    toolset: Toolset,
+    claude: ClaudeSettings | None,
+    gui_owl: GuiOwlSettings | None,
+) -> Decider:
     if model == "gui-owl":
         if gui_owl is None:
             msg = f"{KEY_VARIABLES[model]} fehlt oder ist ungültig"
@@ -260,8 +301,55 @@ def build_decider(
     )
 
 
+def decider_for_task(
+    model: ModelChoice,
+    taskfile: TaskFile,
+    task_path: Path,
+    claude: ClaudeSettings | None,
+    gui_owl: GuiOwlSettings | None,
+) -> Decider:
+    """Decider für den CLI-Lauf einer Aufgabendatei, mit ihrem Plan (docs/SPEC-PLANER.md, 9)."""
+    plan = plan_for(taskfile, task_path)
+    return build_decider(model, taskfile.toolset, claude, gui_owl, plan=plan)
+
+
+def _eval_main(args: argparse.Namespace) -> int:
+    if args.eval_command == "report":
+        directory: Path = args.directory
+        if not directory.is_dir():
+            print(f"Fehler: Ordner nicht gefunden: {directory}", file=sys.stderr)
+            return 2
+        runs = collect_runs(directory)
+        write_report(runs, aggregate(runs), directory)
+        return 0
+    try:
+        config = SeriesConfig(
+            tasks=args.tasks,
+            models=args.models,
+            repeat=args.repeat,
+            max_total_cost=args.max_total_cost,
+            out=args.out,
+            image=args.image,
+            env_file=args.env_file,
+        )
+        run_series(
+            config,
+            docker=SubprocessDocker(),
+            probe=lambda: probe_endpoint(GUI_OWL_PROBE_URL, timeout_s=5.0),
+        )
+    except PreflightError as error:
+        print(f"Fehler: {error}", file=sys.stderr)
+        return 1
+    except ValueError as error:
+        print(f"Fehler: {error}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parse(argv)
+    if args.command == "eval":
+        return _eval_main(args)
     if args.command == "ui":
         from click_agent.ui.live import serve
 
@@ -296,7 +384,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValueError as error:
         print(f"Fehler: {error}", file=sys.stderr)
         return 2
-    return _run_task(args.out, model, claude, gui_owl, taskfile)  # pragma: no cover
+    return _run_task(args.out, model, claude, gui_owl, taskfile, args.task_file)  # pragma: no cover
 
 
 def make_environment(
@@ -316,11 +404,12 @@ def _run_task(  # pragma: no cover
     claude: ClaudeSettings | None,
     gui_owl: GuiOwlSettings | None,
     taskfile: TaskFile,
+    task_path: Path,
 ) -> int:
     out.mkdir(parents=True, exist_ok=True)
     cdp_url = taskfile.goal.cdp_url if isinstance(taskfile.goal, DomGoal) else None
     deps = RunnerDeps(
-        decider=build_decider(model, taskfile.toolset, claude, gui_owl),
+        decider=decider_for_task(model, taskfile, task_path, claude, gui_owl),
         environment=make_environment(taskfile.toolset, cdp_url, taskfile.task.screen),
         human=ConsoleHumanGate(),
         goal_check=build_goal_check(taskfile.goal, SubprocessRunner()),

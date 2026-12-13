@@ -209,6 +209,7 @@ def test_executed_event_shortens_text() -> None:
         (S.POLICY, E.DENY, S.OBSERVE),
         (S.CONFIRM, E.REJECTED, S.BRAUCHT_INPUT),
         (S.VERIFY, E.LOOP_DETECTED, S.BRAUCHT_INPUT),
+        (S.VERIFY, E.NO_PROGRESS, S.OBSERVE),  # docs/SPEC-ZYKLUS.md, Entscheidung 2026-12-11
         (S.VERIFY, E.SCREEN_MISMATCH, S.FEHLGESCHLAGEN),
         (S.OBSERVE, E.SCREEN_MISMATCH, S.FEHLGESCHLAGEN),
     ],

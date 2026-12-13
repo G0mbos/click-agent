@@ -52,9 +52,17 @@ smoke() {
     import -window root "png:$OUT/smoke-web.png"
     xdotool mousemove 100 100 click 1
     galculator >/dev/null 2>&1 &
-    pids+=("$!")
+    galculator_pid=$!
+    pids+=("$galculator_pid")
     sleep 4
     import -window root "png:$OUT/smoke-galculator.png"
+    kill "$galculator_pid" 2>/dev/null || true
+    /app/sandbox/gnucash/start.sh smoke >/dev/null 2>&1 &
+    gnucash_pid=$!
+    pids+=("$gnucash_pid")
+    sleep 20
+    import -window root "png:$OUT/smoke-gnucash.png"
+    kill "$gnucash_pid" 2>/dev/null || true
     sleep 1
 }
 
@@ -74,7 +82,12 @@ elif [ "$TASK" = "ui" ]; then
     pids+=("$!")
     python -m click_agent ui --out "$OUT" || rc=$?
 else
-    python -m click_agent run "/app/sandbox/tasks/$TASK.json" --out "$OUT" || rc=$?
+    model_args=()
+    if [ -n "${CLICK_AGENT_MODEL:-}" ]; then
+        model_args=(--model "$CLICK_AGENT_MODEL")
+    fi
+    python -m click_agent run "/app/sandbox/tasks/$TASK.json" --out "$OUT" \
+        ${model_args[@]+"${model_args[@]}"} || rc=$?
 fi
 
 stop_ffmpeg

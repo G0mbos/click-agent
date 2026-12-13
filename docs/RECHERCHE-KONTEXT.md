@@ -1,6 +1,6 @@
 # Recherche: Kontextgröße, Compaction und Übergaben bei Subagents
 
-**Stand:** 2026-12-04 · Recherche durch den `researcher`, Quellen abgerufen am 2026-12-04 · Entscheidungen in [PROTOKOLL.md](PROTOKOLL.md)
+**Stand:** 2026-12-13 · Recherche durch den `researcher`, Quellen abgerufen am 2026-12-04 · Entscheidungen in [PROTOKOLL.md](PROTOKOLL.md)
 
 ## Kernaussagen
 - **„Ab 200k Tokens funktioniert Claude nicht mehr“ ist nicht belegt.** Belegt ist ein **allmählicher** Qualitätsverlust mit wachsendem Kontext („context rot“, [Anthropic Context windows](https://platform.claude.com/docs/en/build-with-claude/context-windows), [Chroma, Juli 2025](https://research.trychroma.com/context-rot)). Eine feste Schwelle nennt keine Anthropic-Quelle. Die Zahl geht (Einschätzung) auf frühere 200k-Fenster zurück; Opus 5.5 und Sonnet 5.5 haben 1M.
@@ -15,7 +15,7 @@
 | Harter Stopp | nur `maxTurns` im Frontmatter; danach ist die Ausgabe „partial“ und per Nachricht fortsetzbar |
 | Token-Limit | **gibt es nicht** |
 | Fortsetzen | Nachricht an denselben Agenten (voller Verlauf) oder neuer Agent mit Übergabebericht (empfohlen bei langem Kontext) |
-| Hooks | `SubagentStop` kann den Abschluss blockieren (Agent muss weiterarbeiten, max. 8-mal); `SubagentStart` kann Kontext einfügen; `PreCompact` steuert die Zusammenfassung. Kein Hook liefert den Kontextverbrauch eines Subagents. |
+| Hooks | `SubagentStop` kann den Abschluss blockieren (Agent muss weiterarbeiten, max. 8-mal); `SubagentStart` kann Kontext einfügen; `PreCompact` steuert die Zusammenfassung (sein stdout wird zur Anweisung für die Zusammenfassung); `PostCompact` erhält den Text der Zusammenfassung (`compact_summary`); `SessionStart` mit `source`/matcher `compact` kann Text in den neuen Kontext einspeisen ([Hooks](https://code.claude.com/docs/en/hooks), Stand 2026-12-13). Kein Hook liefert den Kontextverbrauch eines Subagents. |
 
 Quellen: [Subagents](https://code.claude.com/docs/en/sub-agents), [Hooks](https://code.claude.com/docs/en/hooks), [Context window](https://code.claude.com/docs/en/context-window), [Env vars](https://code.claude.com/docs/en/env-vars).
 

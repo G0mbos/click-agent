@@ -546,6 +546,12 @@ SCENARIOS: dict[str, Scenario] = {
         _budget(max_steps=1),
     ),
     "loop": lambda: _simple(harness(default=decision(click(1, 1)))),
+    "no-progress": lambda: _simple(  # docs/SPEC-ZYKLUS.md: Bildschirm A → B → A (Rückkehr k=2)
+        harness(
+            [decision(click(1, 1)), decision(click(2, 2)), decision(finish_success())],
+            fingerprints=["A", "B", "A"],
+        )
+    ),
     "goal-not-met-then-met": lambda: _simple(
         harness([decision(finish_success())] * 2, goal_answers=[False, True])
     ),
@@ -594,6 +600,7 @@ ROW_SCENARIO: dict[tuple[RunState, RunEvent], str] = {
     (S.VERIFY, E.BUDGET_EXHAUSTED): "steps-in-verify",
     (S.VERIFY, E.LOOP_DETECTED): "loop",
     (S.VERIFY, E.SCREEN_MISMATCH): "screen-mismatch-verify",
+    (S.VERIFY, E.NO_PROGRESS): "no-progress",  # docs/SPEC-ZYKLUS.md, Abschnitt 5
     (S.GOAL_CHECK, E.GOAL_MET): "goal-not-met-then-met",
     (S.GOAL_CHECK, E.GOAL_NOT_MET): "goal-not-met-then-met",
     (S.GOAL_CHECK, E.BUDGET_EXHAUSTED): "goal-not-met-over-budget",

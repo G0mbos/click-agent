@@ -1,0 +1,46 @@
+{
+  "title": "GnuCash: Lieferant anlegen",
+  "task": {
+    "id": "gnucash-lieferant",
+    "goal": "Lege in GnuCash einen neuen Lieferanten an: Lieferantennummer 70001, Firmenname „Bürobedarf Müller GmbH“, Adresse „Hauptstraße 5“ und in der Zeile darunter „90402 Nürnberg“. Bestätige mit OK.",
+    "screen": {
+      "width": 1280,
+      "height": 800
+    },
+    "allowed_kinds": [
+      "click",
+      "type_text",
+      "key",
+      "wait"
+    ],
+    "confirm_rules": []
+  },
+  "goal": {
+    "kind": "sqlite",
+    "path": "/out/gnucash/gnucash-lieferant.gnucash",
+    "checks": [
+      {
+        "query": "SELECT count(*) FROM vendors",
+        "equals": "1"
+      },
+      {
+        "query": "SELECT id, name, active FROM vendors",
+        "equals": "70001|Bürobedarf Müller GmbH|1"
+      },
+      {
+        "query": "SELECT count(*) FROM vendors WHERE coalesce(addr_addr1,'')||' '||coalesce(addr_addr2,'')||' '||coalesce(addr_addr3,'')||' '||coalesce(addr_addr4,'') LIKE '%Hauptstraße 5%90402 Nürnberg%'",
+        "equals": "1"
+      }
+    ]
+  },
+  "launch": [
+    "/app/sandbox/gnucash/start.sh",
+    "gnucash-lieferant"
+  ],
+  "startup_seconds": 10,
+  "budget": {
+    "max_steps": 30,
+    "max_cost_usd": "0.30",
+    "max_seconds": 300
+  }
+}

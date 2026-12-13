@@ -12,6 +12,7 @@ dependencies = [
     "playwright==1.65.3",
     "pydantic>=2",
     "pydantic-settings>=2.16,<3",
+    "pyyaml>=6.0.4",
     "starlette==1.10.0",
     "uvicorn==0.55.0",
     "websockets==17.4",
@@ -26,6 +27,7 @@ dev = [
     "pytest",
     "pytest-cov",
     "ruff",
+    "types-pyyaml>=6.0.12.20261206",
 ]
 
 [build-system]
@@ -84,11 +86,26 @@ only_mutate = [
     "src/click_agent/core/*",
     "src/click_agent/record/*",
     "src/click_agent/deciders/*",
+    "src/click_agent/planfile.py",
+    "src/click_agent/taskfile.py",
+    "src/click_agent/ui/plan.py",
 ]
+# Tests lesen sandbox/ (Aufgaben, Pläne); mutmut kopiert sie sonst nicht in mutants/.
+also_copy = ["sandbox"]
 # Protocols enthalten keine Logik.
 do_not_mutate = ["src/click_agent/core/protocols.py"]
 # Nur die Laufkern-Tests: tests/hooks braucht .claude/hooks, das mutmut nicht mitkopiert.
-pytest_add_cli_args_test_selection = ["tests/core", "tests/domain", "tests/record", "tests/deciders"]
+pytest_add_cli_args_test_selection = [
+    "tests/core",
+    "tests/domain",
+    "tests/record",
+    "tests/deciders",
+    "tests/test_planfile.py",
+    "tests/test_taskfile_plan.py",
+    "tests/ui/test_ui_plan_decider.py",
+    "tests/ui/test_plan.py",
+    "tests/sandbox/test_plan_files.py",
+]
 # Coverage pro Mutant aus (addopts enthält --cov; "-p no:cov" würde mit Exit 4 abbrechen).
 pytest_add_cli_args = ["--no-cov"]
 

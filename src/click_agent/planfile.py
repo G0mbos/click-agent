@@ -1,0 +1,162 @@
+"""Plandatei: Format, Platzhalter und Laden (Spezifikation: docs/SPEC-PLANER.md, Abschnitt 6).
+
+Der Plan wird sicher geladen (`yaml.safe_load`), mit Pydantic validiert und streng auf
+Platzhalter geprüft (fail closed). Fehlermeldungen nennen Namen, nie Werte.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Annotated, Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+
+from click_agent.domain.actions import Key, TypeText, Wait, normalize_chord
+
+PLACEHOLDER_NAME = r"[a-z_][a-z0-9_]*"
+_NAME = re.compile(PLACEHOLDER_NAME)
+_BRACES = re.compile(r"\{([^{}]*)\}")
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+class ClickStep(_Model):
+    kind: Literal["click"]
+    target: str = Field(min_length=1)
+
+
+class DoubleClickStep(_Model):
+    kind: Literal["double_click"]
+    target: str = Field(min_length=1)
+
+
+class TypeTextStep(_Model):
+    kind: Literal["type_text"]
+    text: str = Field(min_length=1)
+
+
+class KeyStep(_Model):
+    kind: Literal["key"]
+    keys: tuple[str, ...]
+
+    @field_validator("keys")
+    @classmethod
+    def _valid_chord(cls, keys: tuple[str, ...]) -> tuple[str, ...]:
+        normalize_chord(keys)  # wirft ValueError bei ungültigem Akkord
+        return keys
+
+
+class WaitStep(_Model):
+    kind: Literal["wait"]
+    seconds: float = Field(gt=0, allow_inf_nan=False)
+
+
+type PlanStep = Annotated[
+    ClickStep | DoubleClickStep | TypeTextStep | KeyStep | WaitStep,
+    Field(discriminator="kind"),
+]
+
+
+class Plan(_Model):
+    description: str
+    placeholders: dict[str, str]
+    steps: tuple[PlanStep, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _valid_placeholder_names(self) -> Plan:
+        if any(_NAME.fullmatch(name) is None for name in self.placeholders):
+            msg = "Ungültiger Platzhaltername in placeholders (erlaubt: [a-z_][a-z0-9_]*)."
+            raise ValueError(msg)
+        return self
+
+
+class PlanFile(_Model):
+    plans: dict[str, Plan]
+
+
+class GroundStep(_Model):
+    """Klick-Schritt, den der Ausführer verortet; `target` ist schon ersetzt."""
+
+    target: str
+    count: Literal[1, 2]
+
+
+class ResolvedPlan(_Model):
+    name: str
+    steps: tuple[TypeText | Key | Wait | GroundStep, ...]
+
+
+class PlanError(ValueError):
+    """Plan nicht ladbar oder Werte passen nicht (fail closed); die Meldung nennt nie Werte."""
+
+
+def _template_names(template: str, declared: set[str], where: str) -> None:
+    """Prüft jeden Klammerausdruck; Klammern außerhalb gültiger `{name}` sind ein Fehler."""
+    for match in _BRACES.finditer(template):
+        name = match.group(1)
+        if _NAME.fullmatch(name) is None:
+            msg = f"{where}: ungültiger Platzhaltername in Klammern (erlaubt: [a-z_][a-z0-9_]*)"
+            raise PlanError(msg)
+        if name not in declared:
+            raise PlanError(f"{where}: Platzhalter {name!r} ist nicht deklariert")
+    if "{" in _BRACES.sub("", template) or "}" in _BRACES.sub("", template):
+        raise PlanError(f"{where}: einzelne, doppelte oder verschachtelte geschweifte Klammern")
+
+
+def _fill(template: str, values: Mapping[str, str]) -> str:
+    """Genau eine Ersetzung; Werte werden wörtlich eingesetzt."""
+    return _BRACES.sub(lambda match: values[match.group(1)], template)
+
+
+def _read_plan_file(path: Path) -> PlanFile:
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise PlanError(f"Plandatei nicht lesbar: {path.name} ({type(error).__name__})") from error
+    except yaml.YAMLError as error:
+        raise PlanError(f"Plandatei ist kein gültiges YAML: {path.name}") from error
+    try:
+        return PlanFile.model_validate(raw)
+    except ValidationError as error:
+        problems = "; ".join(
+            f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in error.errors()
+        )
+        raise PlanError(f"Plandatei ungültig ({path.name}): {problems}") from error
+
+
+def load_plan(path: Path, name: str, values: Mapping[str, str]) -> ResolvedPlan:
+    plan_file = _read_plan_file(path)
+    plan = plan_file.plans.get(name)
+    if plan is None:
+        raise PlanError(f"Plan {name!r} nicht in {path.name} gefunden")
+    declared = set(plan.placeholders)
+    missing = sorted(declared - set(values))
+    if missing:
+        raise PlanError(f"Plan {name}: Wert fehlt für {', '.join(missing)}")
+    extra = sorted(set(values) - declared)
+    if extra:
+        raise PlanError(f"Plan {name}: Wert für nicht deklarierten Platzhalter {', '.join(extra)}")
+    empty = sorted(key for key, value in values.items() if not value)
+    if empty:
+        raise PlanError(f"Plan {name}: leerer Wert für {', '.join(empty)}")
+    steps: list[TypeText | Key | Wait | GroundStep] = []
+    for number, step in enumerate(plan.steps, start=1):
+        where = f"Plan {name}, Schritt {number}"
+        match step:
+            case TypeTextStep():
+                _template_names(step.text, declared, where)
+                steps.append(TypeText(text=_fill(step.text, values)))
+            case KeyStep():
+                steps.append(Key(keys=step.keys))
+            case WaitStep():
+                steps.append(Wait(seconds=step.seconds))
+            case ClickStep() | DoubleClickStep():
+                _template_names(step.target, declared, where)
+                count: Literal[1, 2] = 1 if isinstance(step, ClickStep) else 2
+                steps.append(GroundStep(target=_fill(step.target, values), count=count))
+    return ResolvedPlan(name=name, steps=tuple(steps))

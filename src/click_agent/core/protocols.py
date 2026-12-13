@@ -39,6 +39,9 @@ class PageSnapshot(_Model):
 
 
 class Observation(_Model):
+    # Bilddaten sind Binärdaten: im JSON als Base64 statt als (ungültiges) UTF-8.
+    model_config = ConfigDict(frozen=True, extra="forbid", ser_json_bytes="base64")
+
     fingerprint: str
     size: ScreenSize
     image: bytes
@@ -59,6 +62,7 @@ class StepOutcome(StrEnum):
     LOOP_DETECTED = "loop_detected"
     CRASH = "crash"
     HUMAN_ANSWER = "human_answer"
+    NO_PROGRESS = "no_progress"  # docs/SPEC-ZYKLUS.md, Abschnitt 5
 
 
 class StepRecord(_Model):
@@ -66,6 +70,7 @@ class StepRecord(_Model):
     action: Action | None
     outcome: StepOutcome
     detail: str
+    cycle_steps: int | None = None  # k bei no_progress (docs/SPEC-ZYKLUS.md), sonst None
 
 
 class DecisionContext(_Model):

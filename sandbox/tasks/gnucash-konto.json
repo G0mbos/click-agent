@@ -1,0 +1,38 @@
+{
+  "title": "GnuCash: Aufwandskonto anlegen",
+  "task": {
+    "id": "gnucash-konto",
+    "goal": "Lege in GnuCash ein neues Aufwandskonto an: Kontonummer 4990, Kontoname „4990 Software-Abos“, Kontotyp Aufwand, Elternkonto „verschiedene Kosten“ (unter „Aufwendungen 2/4“). Bestätige mit OK.",
+    "screen": {
+      "width": 1280,
+      "height": 800
+    },
+    "allowed_kinds": [
+      "click",
+      "type_text",
+      "key",
+      "wait"
+    ],
+    "confirm_rules": []
+  },
+  "goal": {
+    "kind": "sqlite",
+    "path": "/out/gnucash/gnucash-konto.gnucash",
+    "checks": [
+      {
+        "query": "SELECT a.code, a.name, a.account_type, p.name FROM accounts a JOIN accounts p ON p.guid=a.parent_guid WHERE a.code='4990'",
+        "equals": "4990|4990 Software-Abos|EXPENSE|verschiedene Kosten"
+      }
+    ]
+  },
+  "launch": [
+    "/app/sandbox/gnucash/start.sh",
+    "gnucash-konto"
+  ],
+  "startup_seconds": 10,
+  "budget": {
+    "max_steps": 30,
+    "max_cost_usd": "0.30",
+    "max_seconds": 300
+  }
+}

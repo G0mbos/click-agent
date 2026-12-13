@@ -18,6 +18,141 @@
 
 ---
 
+## 2026-12-13 – Planer umgesetzt: strenge Platzhalterprüfung und Übergangslösung in der Demo-UI
+**Problem:** Pläne enthalten Platzhalter in geschweiften Klammern. Ein Tippfehler im Plan (falscher Name, lose oder doppelte Klammer) würde sonst als Text ins Zielprogramm eingegeben. Außerdem kann in der Demo-UI der Zieltext einer Plan-Vorlage von Hand geändert werden; eine Zuordnung von Freitext zu Plänen gibt es noch nicht.
+**Ansätze:** Ungültige Klammern wörtlich übernehmen, mit Escape (`{{ }}`) erlauben oder alles ablehnen. Demo-UI: geänderten Text trotzdem mit Plan ausführen oder ohne Plan.
+**Gewählt:** Ablehnen (`PlanError`, fail closed): Jedes `{…}` in `text`/`target` muss ein deklarierter Platzhalter mit gültigem Namen sein; lose, doppelte und verschachtelte Klammern, ungültige Namen und leere Werte führen zu `PlanError`; kein Escape. Grund: Ein Tippfehler darf nicht unbemerkt eingegeben werden. Demo-UI: unveränderte Vorlage → Lauf mit Plan; geänderter Text → Lauf ohne Plan, bis Baustein 19 Freitext zuordnet. Grund: Ein geänderter Text passt nicht mehr sicher zu den Plan-Werten.
+**Verworfen:** Wörtliche Übernahme und Escape, weil wörtliche Klammern in GnuCash-Plänen kaum vorkommen und Fehler sonst unbemerkt blieben.
+**Ergebnis:** Probelauf `gnucash-porto-plan` in der Sandbox: 18 Schritte, goal_met, 0 Tokens, $0. Mutation Testing `planfile.py` 130/133, `deciders/plan.py` 78/79, Überlebende äquivalent. Commits 337eccb, 5773641, 85e3e82, a926732, c79b337.
+
+## 2026-12-13 – Reihenfolge der Plan-Bausteine: Ausführen, Zuordnen, Erstellen
+**Problem:** Zielbild ist, dass GUI-Owl für jede Eingabe einen Plan nutzt und fehlende Pläne erstellt werden. Das sind drei Teile: Pläne ausführen (Baustein 17), Freitext einem Plan zuordnen (Baustein 19), Pläne erstellen (Baustein 18).
+**Gewählt:** 17 → 19 → 18. Grund: Zuordnen läuft lokal und billig (GUI-Owl als Textmodell) und macht vorhandene Pläne sofort für Freitext nutzbar; Erstellen braucht Claude (Web-Recherche, Entwurf) und Probeläufe auf dem Testmandanten. Datenschutz: Zuordnung und Werte bleiben lokal; Claude sieht beim Erstellen nur die anonymisierte Aufgabe; die Werte bestätigt der Nutzer vor dem Lauf.
+**Verworfen:** Zuerst Erstellen, weil ohne Zuordnung kein Freitext einen Plan nutzen könnte.
+
+## 2026-12-13 – Übergabe beim Compact erzwingen
+**Problem:** Der Auto-Compact verliert den Arbeitsstand. Der Agent sieht den Kontextfüllstand nicht und bemerkt den Compact erst danach; eine Textregel „vorher Übergabe schreiben“ greift deshalb nicht.
+**Ansätze:** (A) Hooks schreiben die Übergabe aus der Compact-Zusammenfassung: PreCompact gibt die Gliederung vor, PostCompact speichert, SessionStart weist darauf hin. (B) Warnung bei 80 % über eine Brücke aus Statuszeile und Hook, das Modell schreibt die Übergabe selbst. (C) Kombination aus A und B.
+**Gewählt:** A, dazu `idleCompaction: false`. Grund: greift bei jedem Compact, keine Zusatzkosten, nur dokumentierte Schnittstellen, gut testbar.
+**Verworfen:** B vorerst, weil die Brücke über die Statuszeile nicht offiziell abgesichert ist, nicht bei jedem Compact greift und das Modell die Warnung übergehen kann. Den Compact blockieren, bis eine Übergabe existiert, weil ein blockierter Auto-Compact den laufenden Request scheitern lassen kann. Den Auto-Compact abschalten, weil die Sitzung am Limit hart endet.
+**Ergebnis:** Commits 80ada86 (Tests) und 196a0c4 (Hook und Einstellungen), 120 Tests grün, Coverage 87 %; Praxistest beim nächsten echten Compact.
+
+## 2026-12-13 – Barbuchung in GnuCash vollständig per Tastatur, ohne Modell
+**Problem:** GUI-Owl scheiterte bei der Barbuchung an zwei Stellen: am verschachtelten Kontenbaum (SKR03-Vorlage, „1000 Kasse“ liegt unter „Aktiva:Finanzkonten 1“) und an der Zahl der Tabs bis zur Betragsspalte. Anleitungen aus dem Netz (Handbuch, Release Notes, Mailingliste) decken grob 60–70 % des Ablaufs ab; genau diese beiden Stellen fehlen dort.
+**Ansätze:** Auf dem Testmandanten in der Sandbox eine reine Tastenfolge ausprobieren, ohne Modell, und mit den SQLite-Prüfungen der Aufgabe `gnucash-porto` kontrollieren.
+**Gewählt:** Bei der Planerstellung gilt „Tastatur vor Maus“. Pläne nutzen, wo möglich, Tastenkürzel und Suchdialoge statt Klicks im Baum. Solche Schritte führt der Harness nach SPEC-PLANER selbst aus, ohne Modell. Grund: vorhersagbar und kostenlos. Klick-Schritte mit Grounding durch das Modell bleiben für Schritte ohne Tastenweg. Eine Web-Recherche als erste Stufe der Planerstellung lohnt sich, aber nur zusammen mit einem Pflicht-Probelauf auf dem Testmandanten. Der Suchauftrag nennt Version, Sprache, Kontenvorlage und den Vorrang der Tastatur.
+**Verworfen:** einen Plan allein aus Web-Anleitungen übernehmen. Grund: Die vorlagenspezifischen Stellen (Baumtiefe, Spaltennamen, Zahl der Tabs) fehlen dort.
+**Ergebnis:** In einem frischen Container lief die Folge am Stück durch (23 Schritte, nur Tasten und Texteingaben); beide SQLite-Prüfungen der Aufgabe waren erfüllt.
+- **Folge:** (1) Strg+I („Konto suchen“), Kontoname tippen, Enter. (2) Shift+Tab, Enter: Sprung zum Konto, der Baum klappt dabei selbst auf. (3) Kontonummer tippen (Tippsuche im Baum), Enter: das Register öffnet sich, der Cursor steht im Datum. (4) Datum, Tab, Nummer, Tab, Beschreibung, Tab. (5) Kontonummer, Tab: GnuCash ergänzt den vollen Kontonamen. (6) Tab (Spalte „Empfangen“), Tab (Spalte „Ausgabe“), Betrag, Enter.
+- **Fallen** (nur durch Ausprobieren gefunden): Enter direkt nach dem Sprung öffnet das Register „Aktiva“, weil der Sprung die Zielzeile markiert, der Tastaturfokus aber auf der obersten Zeile bleibt; erst die Tippsuche setzt ihn um. Strg+O öffnet eine Datei, kein Konto. Bei einer Kasse heißen die Betragsspalten „Empfangen“ und „Ausgabe“.
+
+## 2026-12-13 – Woher die Pläne kommen: Ausführung und Planerstellung getrennt
+**Problem:** GUI-Owl fehlt Programmwissen. Offen war, wie Pläne entstehen, ohne dass Claude echte Daten sieht.
+**Ansätze:**
+- **(a)** Pläne zur Laufzeit von Claude aus einer lokal anonymisierten Anfrage.
+- **(b)** Claude mit Accessibility Tree.
+- **(c)** Pläne pro Programm, erstellt auf einem Testmandanten mit erfundenen Daten, mit Web-Recherche als erster Stufe und Probelauf als Prüfung.
+**Gewählt:** (c). Pläne werden einmal pro Aufgabentyp erstellt, im Plan stehen Platzhalter. GUI-Owl führt lokal aus, der Harness zählt die Schritte und führt Tippen und Tasten selbst aus. Grund: Echte Daten verlassen den Rechner nie. Geprüfte Pläne lassen sich wiederverwenden. Bestehende Buchungen lassen sich über feste Abläufe mit bekannten Merkmalen finden, z. B. den Suchdialog mit der Belegnummer.
+**Verworfen:**
+- **(a):** Claude plant blind, ohne Bildschirm. Ein fehlerhafter Plan führt GUI-Owl in die Irre, und das Anonymisieren durch ein 8B-Modell kann Werte übersehen.
+- **(b):** Der Baum enthält die sensiblen Inhalte des Programms und zeigt nur sichtbare Elemente.
+**Ergebnis:** Spezifikation `docs/SPEC-PLANER.md` (Baustein 17). Die Planerstellung folgt als Baustein 18. Anfragen, die sich nur am echten Bildschirm entscheiden lassen, gehen bei Mehrdeutigkeit als Rückfrage an den Menschen.
+
+## 2026-12-11 – Experiment: Aufgabenvarianten für GUI-Owl
+**Problem:** GUI-Owl löste keine GnuCash-Aufgabe; offen war, ob Weltwissen, Programmwissen oder Sprache fehlt.
+**Ansätze:** GUI-Owl-1.5-8B-Instruct (Temperatur 0), Aufgaben Porto und Tanken, je 3 Läufe pro Variante. Die Varianten lagen nur außerhalb des Repos und wurden ins Image eingebunden.
+- **A:** Original (deutsch).
+- **B:** mit allgemeinem Buchhaltungs-Glossar (Buchung zwischen zwei bestehenden Konten, keine Konten anlegen, Barzahlung = aus der Kasse).
+- **C:** mit Schritt-Plan für GnuCash (Werte eingesetzt).
+- **D:** Englisch mit Glossar.
+- **E:** geschärfter Plan (eine Aktion pro Schritt).
+**Gewählt:**
+- **Zyklus-Erkennung** über wiederkehrende Bildschirmzustände mit Rückmeldung an das Modell (`docs/SPEC-ZYKLUS.md`, Baustein 16). Grund: Alle beobachteten Schleifen kehren in einen früheren Bildschirmzustand zurück.
+- **Planer-Baustein:** Der Harness gibt GUI-Owl immer nur den aktuellen Schritt aus einem Plan und zählt selbst mit. Grund: Mit Plan arbeitet GUI-Owl die Schritte ab, überspringt aber Wiederholungen im ganzen Plan.
+- **Pläne werden aus erfolgreichen Läufen abgeleitet und geprüft**, nicht von Hand geschrieben. Grund: Ein fehlerhafter Plan führte GUI-Owl zuverlässig in die Irre.
+**Verworfen:** Allgemeines Glossar und englische Aufgabentexte als Lösung. Grund: Beide änderten nichts am Ergebnis; es fehlt Programmwissen, nicht Weltwissen oder Sprache.
+**Ergebnis:** 0 von 30 Läufen erfolgreich; Wiederholungen einer Variante liefen bei Temperatur 0 gleich.
+- **A:** Aufgabe falsch verstanden.
+- **B und D:** Irrweg durch Menüs („Geschäft“ → „Verknüpfte Geschäftsdokumente“ → „Schließen“ → von vorn); das Kontoblatt wird nicht gefunden.
+- **C:** Tanken bis auf eines richtig gebucht (Datum, Nummer, Text, Konto 4530 gegen 1000 Kasse), aber der Betrag stand unter Einnahme statt Ausgabe, weil „zweimal Tab“ als ein Tab ausgeführt wurde. Porto öffnete das falsche Konto.
+- **E:** Porto erneut nur ein Tab und Buchung auf der Gruppe „Finanzkonten 1“ statt „1000 Kasse“. Tanken klappte 29-mal dieselbe Baumgruppe auf und zu, weil der Plan den Kontenbaum falsch beschrieb (1000 Kasse liegt zwei Ebenen tief).
+- Die Schleifenerkennung griff beim Auf- und Zuklappen nicht, weil sich der Bildschirm jedes Mal änderte.
+
+## 2026-12-11 – Entscheidungen nach der Probeserie
+**Problem:** Die Probeserie (siehe Eintrag „Probeserie und Ursachen des GUI-Owl-Rückstands“) zeigt, dass GUI-Owl an GnuCash keine Aufgabe löst. Offen waren der Zeitpunkt der großen Messreihe, die Modellvariante, der Weg zu Plänen und die Kostenzählung beim Fortsetzen einer Messreihe.
+**Gewählt:**
+- **Große Messreihe (GUI-Owl gegen Haiku) zurückgestellt.** Grund: Ein Vergleich ist erst aussagekräftig, wenn GUI-Owl überhaupt Aufgaben löst; zuerst wird GUI-Owl verbessert.
+- **Think-Variante** (`mPLUG/GUI-Owl-1.5-8B-Think`) kommt als zusätzliche, wählbare Modellvariante dazu; Instruct bleibt wählbar. Grund: Die Variante wurde bei der Modellwahl nie verglichen (keine begründete Entscheidung dagegen), und Nachdenken vor der Aktion zielt auf das Fehlverständnis der Aufgabe.
+- **Richtung Planer und Ausführer:** Claude erstellt Pläne vorab nur mit Platzhaltern, GUI-Owl führt aus; echte Werte werden lokal eingesetzt. Grund: Datenschutz (echte Aufgabendaten gehen zur Laufzeit nicht in die Cloud) und VRAM (ein zweites großes Modell passt nicht neben GUI-Owl auf die GPU).
+- **Kostendeckel beim Fortsetzen:** Die Kosten abgebrochener oder ungültiger früherer Versuche (ältere `events-*.jsonl` desselben Laufs) zählen zum Deckel. Grund: fail closed, der Deckel darf nicht durch Wiederholungen umgangen werden.
+**Verworfen:** Englische Aufgabentexte ohne Messung festlegen. Grund: Beim Taschenrechner (2026-12-10) löste GUI-Owl die englische Aufgabe schlechter als die deutsche; Englisch wird daher als Variante gemessen.
+
+## 2026-12-11 – Probeserie und Ursachen des GUI-Owl-Rückstands
+**Problem:** GUI-Owl-1.5-8B löste in einer Probeserie mit dem Mess-Skript (`click-agent eval run`, Baustein 15) keine GnuCash-Aufgabe, Claude Haiku 5.5 dagegen beide.
+**Gewählt:** Befunde als Grundlage für die Verbesserung von GUI-Owl festhalten. Grund: Die Ursachen liegen in Aufgabenverständnis, fehlendem Gedächtnis für Sackgassen und der Schleifenerkennung.
+**Ergebnis:** Aufgaben gnucash-porto und gnucash-tanken, je 1 Lauf:
+- **GUI-Owl-1.5-8B-Instruct:** 0 von 2. Beide `budget_exhausted` nach 30 Schritten (161 s und 164 s), Stillstand 2/30 bzw. 5/30 Schritte.
+- **Claude Haiku 5.5:** 2 von 2 `goal_met`, 11 bzw. 12 Schritte (28 s, 38 s), Kosten 0,0047 $ und 0,0051 $.
+- **Benchmark-Einordnung:** Die 52,3 % auf OSWorld-Verified gelten für 8B-Instruct mit Standardprogrammen, englischen Aufgaben und 50 Schritten (Thinking-8B 52,9 %). Eine unabhängige Studie auf 33 fremden Programmen (OpenComputer, arXiv 2605.19769) misst für GUI-Owl-1.5-8B 5,7 % (Claude Sonnet 4.6: 64,4 %). Der Rückstand auf fremder Software wie GnuCash ist daher zu erwarten.
+- **Adapter:** Das Format entspricht dem offiziellen Code von Mobile-Agent-v3.5 (System-Prompt, Tool `computer_use`, 4 Bilder im Verlauf, Koordinaten 0–1000). Abweichungen vom offiziellen Setup: deutsche Aufgabe, Temperatur 0 statt 0,6/top_p 0,95/top_k 40, Instruct statt Think, 30 statt 50 Schritte, FP8 statt BF16, kein Scroll.
+- **Ursache 1, Aufgabe falsch verstanden:** Bei Porto legt GUI-Owl Konten an, statt zu buchen; bei Tanken führt der Weg über Geschäft → Kunden → „Zahlung verarbeiten“.
+- **Ursache 2, kein Gedächtnis für Sackgassen:** Bei Tanken wiederholt sich von Schritt 17 bis 30 der Zyklus Klick „Firma“-Feld → Tippen „Firma“ → Klick „Suchen…“.
+- **Ursache 3, Lücke in der Schleifenerkennung:** `LoopDetector` (`src/click_agent/core/_loop.py`) schlägt nur an, wenn die letzten 3 Aktionen identisch sind und keine den Bildschirm ändert. Ein Zyklus aus verschiedenen Aktionen, die den Bildschirm jeweils ändern, fällt durch (dieselbe Lücke wie bei der Taschenrechner-Serie vom 2026-12-10).
+
+## 2026-12-10 – Entscheidungen: Wissensdatei, Datenschutz, Dialoge, Messreihe
+**Problem:** GUI-Owl scheitert an GnuCash, weil ihm das Programmwissen fehlt. Es braucht einen Ort für dieses Wissen, einen datenschutzkonformen Weg zu Plänen, eine Regel für unerwartete Dialoge und eine feste Messreihe.
+**Gewählt:**
+- **Wissensdatei:** Eine versionierte YAML-Datei pro Programm (Fenster und Dialoge als Knoten, Aktionen als Kanten, Pläne pro Aufgabentyp mit Platzhaltern). Grund: Bei 1–2 Programmen gibt es nur Dutzende Knoten, die Datei ist per Git-Diff prüf- und freigebbar und ohne Server testbar. AppAgentX mit Neo4j sparte vor allem Schritte (+0,6 Punkte Erfolg).
+- **Pläne vorab:** Sie werden einmal pro Aufgabentyp erstellt (von Hand oder von Claude aus erfundenen Beispielen). Zur Laufzeit setzt der Harness die echten Werte lokal ein. Grund: Datenschutz, Mandantendaten gehen nicht an die Cloud. Ein zweites lokales Planer-Modell passt nicht zusätzlich in 20 GB VRAM.
+- **Dialoge:** Unbekannte Dialoge werden nie automatisch geschlossen, nur bekannte laut Wissensdatei. Grund: Rückfragen wie „Konto anlegen?“ sind echte Dialoge. Prompt-Abwehr gegen Pop-ups wirkt laut Studie kaum.
+- **Kein Fine-Tuning im PoC:** Es braucht einige hundert Trajektorien und Tage bis Wochen Aufwand.
+- **Messreihe:** Claude Haiku 5.5 statt Sonnet, Deckel 5 $, 10 Aufgaben × 5 Läufe, siehe `docs/SPEC-MESSREIHE.md`.
+**Verworfen:** Neo4j (Aufwand ohne Nutzen bei dieser Größe), Claude als Planer zur Laufzeit (Datenschutz), zweites Planer-Modell (VRAM), Pop-up-Abwehr nur im Prompt (kaum Wirkung).
+
+## 2026-12-10 – Versuch: GUI-Owl mit Schritt-Anleitung in der Aufgabe
+**Problem:** Es war offen, ob GUI-Owl an GnuCash erfolgreich wird, wenn die Aufgabe den Weg Schritt für Schritt beschreibt.
+**Ansätze:** Aufgabe Porto mit handgeschriebener Anleitung, zwei Läufe.
+**Gewählt:** Anleitung im Aufgabentext nicht als Dauerlösung, sondern Programmwissen und Steuerzeichen-Behandlung im Harness weiterverfolgen. Grund: 1 von 2 Läufen erfolgreich (19 Schritte); der zweite scheiterte, weil das Modell den Tabulator als Teil von type_text schickte („K-0815⇥“). Dadurch landete Text im Gegenkonto-Feld, GnuCash fragte „Konto anlegen?“, danach lief eine Wechsel-Schleife bis zum Budget.
+**Ergebnis:** Befunde:
+- Fehlendes Programmwissen ist der Hauptgrund.
+- GUI-Owl ist nicht deterministisch: Beide Läufe waren bis Schritt 9 gleich, danach verschieden.
+- Steuerzeichen in type_text müssen im Harness behandelt werden.
+- Das Kontobuch ist bei 1280 px breiter als der Bildschirm, die Betragsspalten liegen rechts außerhalb und sind nur per Tab oder Scrollen erreichbar.
+
+## 2026-12-10 – Erste GUI-Owl-Läufe an GnuCash: 0 von 9
+**Problem:** GUI-Owl schaffte in 3 Aufgaben × 3 Läufen an GnuCash keinen einzigen Erfolg.
+**Gewählt:** Befund als Grundlage für Wissensdatei und Schleifenerkennung festhalten. Grund: Die Ursachen liegen im fehlenden Programmwissen und in der Schleifenerkennung, nicht in der Treffgenauigkeit.
+**Ergebnis:** Porto 2× loop_detected, 1× budget_exhausted (30 Schritte); Erlös 3× loop_detected; Lieferant 3× goal_rejected_repeatedly. Ursachen:
+- GUI-Owl trifft Elemente präzise, kennt aber den Weg durch GnuCash nicht (öffnet „Neues Konto“ bzw. „Kunden → Zahlung verarbeiten“ statt des Kontobuchs).
+- Abwechselnde Muster (Klick A, Text B, Klick A …) erkennt die Schleifenerkennung nicht, weil sie nur drei gleiche Aktionen ohne Bildschirmänderung erkennt.
+- Beim Lieferanten stand die Straße im Feld „Name“ der Adresse, die Zielprüfung lehnte zu Recht ab.
+- Zum Vergleich: Claude schaffte Porto in 10 Schritten für 0,066 $.
+
+## 2026-12-10 – GnuCash-Praxistest im Wegwerf-Container
+**Problem:** Vor dem Bau von Sandbox-Anteil und Aufgaben war offen, ob GnuCash 4.13 im Container deutsch, ohne Startdialog und mit während des Laufs lesbarem Endzustand läuft.
+**Gewählt:** Praxistest in einem Wegwerf-Container. Ergebnisse, jeweils mit Folge für die Umsetzung:
+- Buchung und Lieferant stehen sofort nach Enter bzw. OK in der SQLite-Datei und sind während des Laufs nur lesend abrufbar; ohne Enter steht nichts darin. Folge: Zielprüfung per SQL auf der laufenden Datei.
+- Mit einem glib-Override für den Tipp des Tages gibt es keinen Startdialog.
+- Das Konto 1000 Kasse fehlt in der SKR03-Vorlage. Folge: Das Mandanten-Skript ergänzt es.
+- Bindings 4.13: Eine neue SQLite-Datei muss erst leer angelegt, dann neu geöffnet und befüllt werden, sonst UNIQUE-Fehler auf books.guid.
+- Das slim-Image lässt Übersetzungen weg. Folge: dpkg-Ausnahme für `/usr/share/locale/de`.
+- `glib-compile-schemas` braucht das Paket libglib2.0-bin.
+- Der Lieferant hat kein Feld „Ort“. Folge: Prüfung über die Adresszeilen.
+- Das Fenster startet mit 800×600. Folge: `start.sh` maximiert es per xdotool.
+**Ergebnis:** Spezifikation `docs/SPEC-GNUCASH.md`. Offen: Das Buchungsregister ist breiter als der Bildschirm, die Betragsspalten liegen rechts außerhalb.
+
+## 2026-12-10 – Zielprogramm GnuCash gewählt (M3a)
+**Problem:** Für den Modellvergleich fehlt ein Zielprogramm nahe an Steuerberater- und Buchhaltungssoftware, das in der Linux-Sandbox läuft und einen maschinell prüfbaren Endzustand hat.
+**Ansätze:** Lexware oder DATEV unter Wine, EasyCash&Tax unter Wine, KMyMoney, kivitendo, GnuCash, Eigenbau einer DATEV-ähnlichen Maske.
+**Gewählt:** GnuCash 4.13 (GPL, Debian-Paket) mit deutscher Oberfläche, Kontenrahmen SKR03 und Lieferanten-Stammdaten; das SQLite-Backend dient als Prüfgrundlage. Die Basis bleibt Debian bookworm, damit galculator, Chromium und die Kalibrier-Referenz unverändert bleiben. Einstieg mit drei Aufgaben: Porto bar buchen, Erlös mit Umsatzsteuer, Lieferant anlegen. Spezifikation: `docs/SPEC-GNUCASH.md`.
+**Verworfen:**
+- Lexware und DATEV unter Wine: laut Berichten nicht lauffähig, proprietär.
+- EasyCash&Tax: nur über Wine, Stabilität unbelegt.
+- KMyMoney: Privatfinanzen, kein Vorteil gegenüber GnuCash.
+- kivitendo: Web-Anwendung, kein Desktop-Programm.
+- Eigenbau einer DATEV-ähnlichen Maske: vorerst nicht, weil sie eigene Annahmen statt Fremdsoftware testet; bleibt Option.
+- Debian trixie mit GnuCash 5.10: Alle Pakete würden wechseln.
+
 ## 2026-12-10 – GUI-Owl-Kalibrierung bestanden
 **Problem:** Offen war, ob die Fehlklicks aus der Testserie (Verwechslung ×/=, 5–10 px neben der Mitte) von der Koordinaten-Umrechnung kommen.
 **Gewählt:** Messung nach `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 10 (v1.5), Ergebnis grün. Regression über 23 Treffer: x: a = 0,9914, Versatz in der Bildmitte 0,03 px; y: a = 1,0003, Versatz −0,49 px. Trefferquote 23/27 (85 %). Die Umrechnung ist korrekt; zwei Läufe waren identisch (deterministisch). Es bleiben 4 feste Verwechslungen: „=“ → Finish statt Klick, „(“ → „C“, „*“ → Anzeigefeld, „-“ → „AC“ (die Glyphen auf den Tasten sind tatsächlich * und -). Ursache vermutlich der Prompt: Der Agent nutzt den Computer-Use-Prompt (mit terminate), GUI-Owl wird beim Grounding mit einem eigenen Prompt (nur left_click/mouse_move) gemessen. Prompt-Effekt laut Messung Dritter ca. 19 Punkte, FP8 vs. BF16 ca. 2 Punkte (siehe `docs/RECHERCHE-MODELLE.md`).

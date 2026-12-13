@@ -6,11 +6,29 @@ ENV DEBIAN_FRONTEND=noninteractive \
     UV_COMPILE_BYTECODE=1 \
     DISPLAY=:99
 
+# Das slim-Image schliesst Uebersetzungen aus (/etc/dpkg/dpkg.cfg.d/docker); GnuCash waere englisch.
+# "zz" sortiert nach "docker", die Regel wird also spaeter gelesen und gewinnt.
+RUN printf 'path-include /usr/share/locale/de/*\n' > /etc/dpkg/dpkg.cfg.d/zz-de-locale
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         xvfb openbox xdotool x11-utils imagemagick ffmpeg \
         chromium libatomic1 galculator xclip fonts-dejavu x11vnc curl ca-certificates \
+        gnucash libdbd-sqlite3 python3-gnucash locales libglib2.0-bin \
     && rm -rf /var/lib/apt/lists/*
+
+# GnuCash (SPEC-GNUCASH 5): Locale de_DE, kein "Tipp des Tages", Mandant einmalig erzeugen.
+# make_mandant.py laeuft mit dem System-Python (Bindings), nicht mit dem python:3.12 des Images.
+COPY sandbox/gnucash/make_mandant.py /tmp/make_mandant.py
+RUN sed -i 's/^# de_DE.UTF-8/de_DE.UTF-8/' /etc/locale.gen \
+    && locale-gen \
+    && printf '[org.gnucash.GnuCash.dialogs.totd]\nshow-at-startup=false\n' \
+        > /usr/share/glib-2.0/schemas/90_click-agent.gschema.override \
+    && glib-compile-schemas /usr/share/glib-2.0/schemas \
+    && mkdir -p /opt/gnucash \
+    && /usr/bin/python3 /tmp/make_mandant.py /opt/gnucash/mandant.gnucash \
+    && chmod 644 /opt/gnucash/mandant.gnucash \
+    && rm /tmp/make_mandant.py
 
 # noVNC 1.7.0 (Browser-Client fuer die Demo-Oberflaeche); nur core/ und vendor/ werden gebraucht.
 ARG NOVNC_VERSION=1.7.0
@@ -24,7 +42,7 @@ COPY pyproject.toml uv.lock README.md ./
 COPY src ./src
 COPY sandbox ./sandbox
 RUN uv sync --frozen --no-dev \
-    && chmod +x /app/sandbox/entrypoint.sh
+    && chmod +x /app/sandbox/entrypoint.sh /app/sandbox/gnucash/start.sh
 
 RUN useradd --create-home --shell /bin/bash agent \
     && mkdir -p /out /tmp/.X11-unix \

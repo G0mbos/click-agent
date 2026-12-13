@@ -19,9 +19,21 @@ from pydantic import (
     field_validator,
 )
 
-from click_agent.cli import DomGoal, FileGoal, GoalSpec, TaskFile, Toolset, load_task_file
+from click_agent.cli import (
+    DomGoal,
+    FileGoal,
+    GoalSpec,
+    SqliteGoal,
+    TaskFile,
+    Toolset,
+    build_decider,
+    decider_for_task,
+    load_task_file,
+)
 from click_agent.core.budget import BudgetLimits
-from click_agent.core.protocols import GoalCheck
+from click_agent.core.protocols import Decider, GoalCheck
+from click_agent.deciders.claude_client import ClaudeSettings
+from click_agent.deciders.gui_owl_client import GuiOwlSettings
 from click_agent.domain.task import Task
 from click_agent.model_choice import ModelChoice
 from click_agent.sandbox.commands import CommandRunner
@@ -116,7 +128,24 @@ def load_templates(directory: Path) -> dict[str, TaskFile]:
     templates: dict[str, TaskFile] = {}
     for path in sorted(directory.glob("*.json")):
         template = load_task_file(path)
-        if isinstance(template.goal, FileGoal):
+        if isinstance(template.goal, FileGoal | SqliteGoal):
             _check_goal_path(path.stem, template.goal.path)
         templates[path.stem] = template
     return templates
+
+
+def decider_for_run(
+    plan: RunPlan,
+    tasks_dir: Path,
+    claude: ClaudeSettings | None,
+    gui_owl: GuiOwlSettings | None,
+) -> Decider:
+    """Decider für einen Lauf der Demo-Oberfläche, mit dem Plan der Vorlage (SPEC-PLANER, 9).
+
+    Die Vorlage ist `<tasks_dir>/<template_name>.json`.
+    """
+    if not plan.verified:  # von Hand geänderter Text: Lauf ohne Plan (SPEC-PLANER, 9)
+        return build_decider(plan.model, plan.toolset, claude, gui_owl)
+    path = tasks_dir / f"{plan.template_name}.json"
+    taskfile = load_task_file(path)
+    return decider_for_task(plan.model, taskfile, path, claude, gui_owl)

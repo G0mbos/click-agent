@@ -1,0 +1,46 @@
+{
+  "title": "GnuCash: Kunde anlegen",
+  "task": {
+    "id": "gnucash-kunde",
+    "goal": "Lege in GnuCash einen neuen Kunden an: Kundennummer 10001, Firmenname „Bäckerei Schmidt KG“, Adresse „Marktplatz 3“ und in der Zeile darunter „90403 Nürnberg“. Bestätige mit OK.",
+    "screen": {
+      "width": 1280,
+      "height": 800
+    },
+    "allowed_kinds": [
+      "click",
+      "type_text",
+      "key",
+      "wait"
+    ],
+    "confirm_rules": []
+  },
+  "goal": {
+    "kind": "sqlite",
+    "path": "/out/gnucash/gnucash-kunde.gnucash",
+    "checks": [
+      {
+        "query": "SELECT count(*) FROM customers",
+        "equals": "1"
+      },
+      {
+        "query": "SELECT id, name, active FROM customers",
+        "equals": "10001|Bäckerei Schmidt KG|1"
+      },
+      {
+        "query": "SELECT count(*) FROM customers WHERE coalesce(addr_addr1,'')||' '||coalesce(addr_addr2,'')||' '||coalesce(addr_addr3,'')||' '||coalesce(addr_addr4,'') LIKE '%Marktplatz 3%90403 Nürnberg%'",
+        "equals": "1"
+      }
+    ]
+  },
+  "launch": [
+    "/app/sandbox/gnucash/start.sh",
+    "gnucash-kunde"
+  ],
+  "startup_seconds": 10,
+  "budget": {
+    "max_steps": 30,
+    "max_cost_usd": "0.30",
+    "max_seconds": 300
+  }
+}

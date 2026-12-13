@@ -19,6 +19,7 @@
 | Q1 | Keine Typfehler, Lint sauber, Tests grün | pre-commit (ruff, mypy beim Commit; pytest beim Push) + CI-Job „Checks“ | Keine Typfehler (siehe [TEST-STRATEGIE.md](TEST-STRATEGIE.md)) |
 | Q2 | Keine Secrets | gitleaks in pre-commit und CI | Security-Guide |
 | M1 | `mutmut print-time-estimates` nicht ausführen (leert in mutmut 3.10.0 die Zuordnung Test → Funktion in `mutants/mutmut-stats.json`, danach gilt jeder Mutant als „no tests“) | Claude-Hook `guard.py` | Befund des `researcher`, 2026-12-06 (`docs/PROTOKOLL.md`) |
+| K1 | Bei jedem Compact entsteht automatisch eine Übergabedatei in `.claude/handoffs/` | Claude-Hook `.claude/hooks/compact_handoff.py` (PreCompact, PostCompact, SessionStart `compact`) + `.claude/settings.json` | Nach dem Auto-Compact ging der Arbeitsstand verloren; der Agent sieht den Kontextfüllstand nicht und bemerkt den Compact erst danach (2026-12-13) |
 | R1 | Verweise in `CLAUDE.md`, `docs/` und `.claude/rules/` zeigen auf existierende Dateien; `CLAUDE.md` ≤ 200 Zeilen | `scripts/check_doc_refs.py` in pre-commit | Falsche oder fehlende Dateien kosten Tokens; Claude-Doku: „target under 200 lines“ |
 | D3 | Versionierte Doku (`docs/**`, `CLAUDE.md`, `README.md`) schreibt nur der Subagent `doku`, jeder Schreibzugriff mit Bestätigung im Dialog | Claude-Hook `guard.py` (Edit/Write) | Doku enthielt Motivation, Meinungen und Fragen an Claude statt Entscheidungswegen (2026-12-08) |
 | R2 | Protokoll im festen Format (nur Felder Problem, Ansätze, Gewählt, Verworfen, Ergebnis; Problem keine Frage); keine Herkunftsformeln (Liste in der Spezifikation von `check_doku.py`) in der Doku | `scripts/check_doku.py` in pre-commit | wie D3 |
@@ -162,3 +163,22 @@ Begründungstexte nennen das Ziel, z. B. D1: „Code schreibt der `developer` (T
   - Keine Felder sind Zeilen, die mit `-`, `*`, `1.` (Aufzählung) oder `>` beginnen, sowie eingerückte Zeilen.
   - D3: Der Agentenname muss exakt `doku` sein (`Doku` → D3).
 - Prüft nur Form und Formeln, nicht die Bedeutung. Für den Inhalt sorgt der Subagent `doku` (`.claude/agents/doku.md`).
+
+## Spezifikation `.claude/hooks/compact_handoff.py` (K1, 2026-12-13)
+- Aufruf: `python compact_handoff.py <modus>`, JSON auf stdin (Claude-Code-Hook-Format), nur Standardbibliothek.
+- **`pre` (PreCompact):** gibt eine feste deutsche Gliederung für die Compact-Zusammenfassung auf stdout aus. Claude Code nutzt stdout als Anweisung für die Zusammenfassung (max. 10.000 Zeichen). Abschnitte: `Ziel des Nutzers`, `Aktueller Stand`, `Entscheidungen des Nutzers`, `Offene Fragen`, `Dateien und Commits`, `Fehler und Irrwege`, `Nächste Schritte`. Die Ausgabe erfolgt immer, auch bei ungültiger Eingabe.
+- **`post` (PostCompact):** schreibt `.claude/handoffs/<JJJJ-MM-TT>-compact-<branch-slug>.md` mit Datum und Uhrzeit, Trigger, Session-ID, Branch, letztem Commit, `git status --short` und der Zusammenfassung (`compact_summary`) wörtlich.
+  - Die Projektwurzel stammt aus dem Skriptpfad, nicht aus `cwd`.
+  - Branch-Slug nur `[a-z0-9-]`, höchstens 60 Zeichen, sonst `unbekannt` (kein Pfadausbruch; die Session-ID steht nie im Dateinamen).
+  - Nie überschreiben: bei vorhandenem Namen Zusatz `-2`, `-3` …, die Datei wird exklusiv angelegt.
+  - Git-Fehler → `unbekannt`; Git läuft mit 5 s Timeout und ohne Shell.
+- **`start` (SessionStart, matcher `compact`):** gibt den Hinweis auf die neueste Übergabe (jüngste Änderungszeit) dieser Session-ID aus. stdout landet im Kontext des Modells.
+- **Fail open:** immer Exit 0, Fehler nur auf stderr. Der Hook blockiert einen Compact nie (kein Exit 2, kein `onFailure: block`), weil ein blockierter Auto-Compact den laufenden Request scheitern lassen kann.
+- **Einstellung `idleCompaction: false`:** kein Compact unbemerkt in Pausen. Der Compact bei vollem Kontext bleibt aktiv; ein abgeschalteter Auto-Compact würde die Sitzung am Limit hart beenden.
+- **Bekannte Grenzen:**
+  - Hooks sehen den Kontextfüllstand nicht.
+  - Die Qualität der Übergabe hängt von der Compact-Zusammenfassung ab.
+  - Eine vom Modell selbst geschriebene Übergabe vor dem Compact (Warnung bei z. B. 80 % über die Statuszeile) ist zurückgestellt.
+  - Kein Mutation Testing, weil mutmut nur `src/` abdeckt (gilt für alle Hooks).
+  - Die Wirkung bei einem echten Compact ist nur manuell prüfbar.
+- **Tests:** `tests/hooks/test_compact_handoff.py` (Unit, Property-based, Sicherheit, Subprozess-Integration, Vertrag für `settings.json`).

@@ -45,6 +45,7 @@ class RunEvent(StrEnum):
     STOPPED = "stopped"
     HUMAN_ANSWERED = "human_answered"
     GOAL_REJECTED_REPEATEDLY = "goal_rejected_repeatedly"
+    NO_PROGRESS = "no_progress"  # docs/SPEC-ZYKLUS.md, Abschnitt 5
 
 
 TERMINAL_STATES: frozenset[RunState] = frozenset(
@@ -87,6 +88,7 @@ _TRANSITIONS: dict[tuple[RunState, RunEvent], RunState] = {
     (S.VERIFY, E.VERIFIED): S.DECIDE,
     (S.VERIFY, E.BUDGET_EXHAUSTED): S.ABGEBROCHEN,
     (S.VERIFY, E.LOOP_DETECTED): S.BRAUCHT_INPUT,
+    (S.VERIFY, E.NO_PROGRESS): S.OBSERVE,
     (S.VERIFY, E.SCREEN_MISMATCH): S.FEHLGESCHLAGEN,
     (S.GOAL_CHECK, E.GOAL_MET): S.ERFOLG,
     (S.GOAL_CHECK, E.GOAL_NOT_MET): S.OBSERVE,
