@@ -16,7 +16,6 @@ import uvicorn
 from click_agent.cli import (
     _MonotonicClock,
     _stop,
-    build_decider,
     launch_logged,
     make_environment,
 )
@@ -28,7 +27,7 @@ from click_agent.model_choice import ModelChoice
 from click_agent.record.jsonl import JsonlRecorder, events_path
 from click_agent.sandbox.commands import SubprocessRunner
 from click_agent.ui.app import create_app
-from click_agent.ui.plan import RunPlan, goal_check_for, load_templates
+from click_agent.ui.plan import RunPlan, decider_for_run, goal_check_for, load_templates
 from click_agent.ui.session import RunnerFactory, RunnerHooks, RunSession
 
 
@@ -45,11 +44,11 @@ class _Tee:
 
 
 def _make_runner(
-    claude: ClaudeSettings | None, gui_owl: GuiOwlSettings | None, out: Path
+    claude: ClaudeSettings | None, gui_owl: GuiOwlSettings | None, out: Path, tasks: Path
 ) -> RunnerFactory:
     def factory(plan: RunPlan, hooks: RunnerHooks) -> RunResult:
         deps = RunnerDeps(
-            decider=build_decider(plan.model, plan.toolset, claude, gui_owl),
+            decider=decider_for_run(plan, tasks, claude, gui_owl),
             environment=make_environment(plan.toolset, plan.cdp_url, plan.task.screen),
             human=hooks.human,
             goal_check=goal_check_for(plan, SubprocessRunner()),
@@ -82,7 +81,7 @@ def serve(
     novnc: Path,
 ) -> int:
     out.mkdir(parents=True, exist_ok=True)
-    session = RunSession(_make_runner(claude, gui_owl, out), _MonotonicClock())
+    session = RunSession(_make_runner(claude, gui_owl, out, tasks), _MonotonicClock())
     app = create_app(
         session,
         load_templates(tasks),

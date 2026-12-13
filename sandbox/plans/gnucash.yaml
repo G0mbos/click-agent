@@ -1,0 +1,30 @@
+plans:
+  barbuchung:
+    description: Barbuchung im Kassenkonto über die Tastatur (Strg+I, Kontosuche, Register)
+    placeholders:
+      kasse: Kontoname der Kasse
+      kasse_nr: Kontonummer der Kasse
+      datum: Datum TT.MM.JJJJ
+      beleg: Belegnummer
+      text: Buchungstext
+      konto: Kontonummer des Gegenkontos
+      betrag: Geldbetrag
+    steps:
+      - {kind: key, keys: [ctrl, i]}
+      - {kind: type_text, text: "{kasse}"}
+      - {kind: key, keys: [Return]}
+      - {kind: key, keys: [shift, Tab]}
+      - {kind: key, keys: [Return]}
+      - {kind: type_text, text: "{kasse_nr}"}
+      - {kind: key, keys: [Return]}
+      - {kind: type_text, text: "{datum}"}
+      - {kind: key, keys: [Tab]}
+      - {kind: type_text, text: "{beleg}"}
+      - {kind: key, keys: [Tab]}
+      - {kind: type_text, text: "{text}"}
+      - {kind: key, keys: [Tab]}
+      - {kind: type_text, text: "{konto}"}
+      - {kind: key, keys: [Tab]}
+      - {kind: key, keys: [Tab]}
+      - {kind: type_text, text: "{betrag}"}
+      - {kind: key, keys: [Return]}

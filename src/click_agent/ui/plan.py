@@ -26,6 +26,8 @@ from click_agent.cli import (
     SqliteGoal,
     TaskFile,
     Toolset,
+    build_decider,
+    decider_for_task,
     load_task_file,
 )
 from click_agent.core.budget import BudgetLimits
@@ -142,4 +144,8 @@ def decider_for_run(
 
     Die Vorlage ist `<tasks_dir>/<template_name>.json`.
     """
-    raise NotImplementedError
+    if not plan.verified:  # von Hand geänderter Text: Lauf ohne Plan (SPEC-PLANER, 9)
+        return build_decider(plan.model, plan.toolset, claude, gui_owl)
+    path = tasks_dir / f"{plan.template_name}.json"
+    taskfile = load_task_file(path)
+    return decider_for_task(plan.model, taskfile, path, claude, gui_owl)

@@ -28,6 +28,7 @@ from click_agent.deciders.claude_client import (
 from click_agent.deciders.gui_owl import GuiOwlConfig, GuiOwlDecider
 from click_agent.deciders.gui_owl_client import GuiOwlSettings, OpenAIChatClient, build_openai
 from click_agent.deciders.image_scaler import PillowImageScaler
+from click_agent.deciders.plan import PlanDecider
 from click_agent.domain.actions import ClickRef, FillRef, TypeText
 from click_agent.domain.task import ScreenSize
 from click_agent.eval.aggregate import aggregate
@@ -83,6 +84,7 @@ from click_agent.taskfile import (
 from click_agent.taskfile import (
     load_task_file as load_task_file,
 )
+from click_agent.taskfile import plan_for
 
 _MAX_TEXT = 60
 
@@ -272,6 +274,16 @@ def build_decider(
 
     Mit `plan` umhüllt ein `PlanDecider` den gebauten Decider (docs/SPEC-PLANER.md, Abschnitt 9).
     """
+    executor = _build_executor(model, toolset, claude, gui_owl)
+    return executor if plan is None else PlanDecider(plan, executor)
+
+
+def _build_executor(
+    model: ModelChoice,
+    toolset: Toolset,
+    claude: ClaudeSettings | None,
+    gui_owl: GuiOwlSettings | None,
+) -> Decider:
     if model == "gui-owl":
         if gui_owl is None:
             msg = f"{KEY_VARIABLES[model]} fehlt oder ist ungültig"
@@ -297,7 +309,8 @@ def decider_for_task(
     gui_owl: GuiOwlSettings | None,
 ) -> Decider:
     """Decider für den CLI-Lauf einer Aufgabendatei, mit ihrem Plan (docs/SPEC-PLANER.md, 9)."""
-    raise NotImplementedError
+    plan = plan_for(taskfile, task_path)
+    return build_decider(model, taskfile.toolset, claude, gui_owl, plan=plan)
 
 
 def _eval_main(args: argparse.Namespace) -> int:
@@ -371,7 +384,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValueError as error:
         print(f"Fehler: {error}", file=sys.stderr)
         return 2
-    return _run_task(args.out, model, claude, gui_owl, taskfile)  # pragma: no cover
+    return _run_task(args.out, model, claude, gui_owl, taskfile, args.task_file)  # pragma: no cover
 
 
 def make_environment(
@@ -391,11 +404,12 @@ def _run_task(  # pragma: no cover
     claude: ClaudeSettings | None,
     gui_owl: GuiOwlSettings | None,
     taskfile: TaskFile,
+    task_path: Path,
 ) -> int:
     out.mkdir(parents=True, exist_ok=True)
     cdp_url = taskfile.goal.cdp_url if isinstance(taskfile.goal, DomGoal) else None
     deps = RunnerDeps(
-        decider=build_decider(model, taskfile.toolset, claude, gui_owl),
+        decider=decider_for_task(model, taskfile, task_path, claude, gui_owl),
         environment=make_environment(taskfile.toolset, cdp_url, taskfile.task.screen),
         human=ConsoleHumanGate(),
         goal_check=build_goal_check(taskfile.goal, SubprocessRunner()),

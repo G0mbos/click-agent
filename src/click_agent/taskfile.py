@@ -19,7 +19,7 @@ from pydantic import (
 
 from click_agent.core.budget import BudgetLimits
 from click_agent.domain.task import Task
-from click_agent.planfile import ResolvedPlan
+from click_agent.planfile import PlanError, ResolvedPlan, load_plan
 
 
 class FileGoal(BaseModel):
@@ -77,7 +77,7 @@ class TaskPlan(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    file: str
+    file: str = Field(pattern=r"^[a-z0-9-]+\.yaml$")
     name: str
     values: dict[str, str]
 
@@ -104,7 +104,10 @@ class TaskFile(BaseModel):
 
 def plan_for(taskfile: TaskFile, task_path: Path) -> ResolvedPlan | None:
     """Der aufgelöste Plan der Aufgabe aus `<tasks>/../plans/<file>`; `None` ohne Plan."""
-    raise NotImplementedError
+    if taskfile.plan is None:
+        return None
+    plan = taskfile.plan
+    return load_plan(task_path.parent.parent / "plans" / plan.file, plan.name, plan.values)
 
 
 def load_task_file(path: Path) -> TaskFile:
@@ -113,9 +116,14 @@ def load_task_file(path: Path) -> TaskFile:
     except (OSError, ValueError) as error:
         raise ValueError(f"Aufgabendatei nicht lesbar: {path} ({type(error).__name__})") from error
     try:
-        return TaskFile.model_validate_json(raw)
+        taskfile = TaskFile.model_validate_json(raw)
     except ValidationError as error:
         problems = "; ".join(
             f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in error.errors()
         )
         raise ValueError(f"Aufgabendatei ungültig: {problems}") from error
+    try:
+        plan_for(taskfile, path)  # fail closed: ein kaputter Plan lehnt die Aufgabe schon hier ab
+    except PlanError as error:
+        raise ValueError(f"Aufgabendatei ungültig: {error}") from error
+    return taskfile
