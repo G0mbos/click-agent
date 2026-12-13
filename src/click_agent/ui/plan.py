@@ -38,11 +38,22 @@ from click_agent.domain.task import Task
 from click_agent.model_choice import ModelChoice
 from click_agent.sandbox.commands import CommandRunner
 from click_agent.sandbox.goal import build_goal_check
+from click_agent.taskfile import TaskPlan
 
 MAX_COST_USD = Decimal("0.30")
 MAX_STEPS = 30
 MAX_SECONDS = 300.0
 _OUT_PREFIX = "/out/"
+
+
+class PlanChoice(BaseModel):
+    """Bestätigte Zuordnung aus dem Formular (docs/SPEC-ZUORDNEN.md, Abschnitt 6)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str
+    values: dict[str, str]
+    confirmed: tuple[str, ...] = ()
 
 
 class StartRequest(BaseModel):
@@ -54,6 +65,7 @@ class StartRequest(BaseModel):
     goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
     max_cost_usd: Decimal = Field(gt=0, le=MAX_COST_USD, allow_inf_nan=False)
     model: ModelChoice = "claude-haiku-5-5"
+    plan: PlanChoice | None = None  # docs/SPEC-ZUORDNEN.md, Abschnitt 6
 
     @field_validator("max_cost_usd", mode="before")
     @classmethod
@@ -78,6 +90,7 @@ class RunPlan(BaseModel):
     toolset: Toolset = "computer"
     model: ModelChoice
     cdp_url: str | None = None  # nur im Browser-Modus, aus dem `DomGoal` der Vorlage
+    plan: TaskPlan | None = None  # Plan aus dem Zuordnen (docs/SPEC-ZUORDNEN.md, Abschnitt 2)
 
 
 def goal_check_for(plan: RunPlan, runner: CommandRunner) -> GoalCheck | None:

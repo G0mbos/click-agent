@@ -56,6 +56,22 @@ class WaitStep(_Model):
     seconds: float = Field(gt=0, allow_inf_nan=False)
 
 
+class Placeholder(_Model):
+    """Platzhalter mit Beschreibung und optional Format, Muster, Vorgabe (SPEC-ZUORDNEN, 4)."""
+
+    beschreibung: str
+    format: Literal["datum", "betrag"] | None = None
+    muster: str | None = None
+    vorgabe: str | None = None
+
+
+class PlanCheck(_Model):
+    """Prüfabfrage eines Plans; Werte nur als gebundene Parameter `:name` (SPEC-ZUORDNEN, 5)."""
+
+    query: str = Field(min_length=1)
+    equals: str
+
+
 type PlanStep = Annotated[
     ClickStep | DoubleClickStep | TypeTextStep | KeyStep | WaitStep,
     Field(discriminator="kind"),
@@ -64,8 +80,20 @@ type PlanStep = Annotated[
 
 class Plan(_Model):
     description: str
-    placeholders: dict[str, str]
+    placeholders: dict[str, Placeholder]
     steps: tuple[PlanStep, ...] = Field(min_length=1)
+    checks: tuple[PlanCheck, ...] = ()
+
+    @field_validator("placeholders", mode="before")
+    @classmethod
+    def _text_is_description(cls, value: object) -> object:
+        # Abwärtskompatibel (SPEC-ZUORDNEN, 4): ein reiner Text ist die Beschreibung.
+        if isinstance(value, dict):
+            return {
+                key: {"beschreibung": item} if isinstance(item, str) else item
+                for key, item in value.items()
+            }
+        return value
 
     @model_validator(mode="after")
     def _valid_placeholder_names(self) -> Plan:
@@ -127,6 +155,11 @@ def _read_plan_file(path: Path) -> PlanFile:
             f"{'.'.join(str(p) for p in e['loc'])}: {e['msg']}" for e in error.errors()
         )
         raise PlanError(f"Plandatei ungültig ({path.name}): {problems}") from error
+
+
+def load_plan_file(path: Path) -> PlanFile:
+    """Lädt die ganze Plandatei (SPEC-ZUORDNEN, 4 und 5); Fehler wie `load_plan`."""
+    raise NotImplementedError
 
 
 def load_plan(path: Path, name: str, values: Mapping[str, str]) -> ResolvedPlan:

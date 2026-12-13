@@ -57,6 +57,9 @@ class SqliteCheck(BaseModel):
 
     query: str = Field(min_length=1)
     equals: str
+    # Gebundene SQLite-Parameter `:name` (SPEC-ZUORDNEN, 5); leer nicht ausgegeben, damit
+    # bestehende Aufgaben unverändert serialisiert werden.
+    params: dict[str, str] = Field(default_factory=dict, exclude_if=lambda params: not params)
 
 
 class SqliteGoal(BaseModel):

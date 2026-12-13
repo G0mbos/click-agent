@@ -1,5 +1,5 @@
 # Spezifikation: Zuordnen, Freitext lokal einem Plan zuordnen (M3d, Baustein 19)
-Version 1.0 · Stand 2026-12-13
+Version 1.1 · Stand 2026-12-13
 
 **Grundlagen:**
 - Planer, Planformat, Platzhalter: `docs/SPEC-PLANER.md`.
@@ -21,6 +21,11 @@ Nur in der Demo-UI. Die CLI bleibt bei festen Aufgabendateien.
 5. Lauf mit `PlanDecider` (Baustein 17). Das Ziel des Laufs ist der Freitext.
 
 Gibt es keinen passenden Plan, ist der GPU-Server nicht erreichbar oder schlägt das Zuordnen fehl, zeigt die Seite einen Hinweis und den Knopf „ohne Plan starten“ (bisheriger Weg). Der Nutzer entscheidet pro Lauf.
+
+**Fehlerarten:**
+- Verbindungs-, Zeitüberschreitungs- und Anmeldefehler zum GUI-Owl-Server ergeben „nicht erreichbar“.
+- Alle anderen Fehler ergeben „Zuordnen fehlgeschlagen“.
+- In beiden Fällen kann ohne Plan gestartet werden. Es gibt nie einen Serverfehler 500. Meldungen und Logs enthalten weder Freitext noch Werte.
 
 ## 3. Zuordnen
 Immer lokal mit GUI-Owl, unabhängig vom in der UI gewählten Modell. Freitext und Werte verlassen den eigenen Server nicht. Es gibt zwei Stufen, `temperature` 0 wird immer mitgeschickt.
@@ -44,7 +49,8 @@ Immer lokal mit GUI-Owl, unabhängig vom in der UI gewählten Modell. Freitext u
 - Der Freitext steht in `<eingabe>…</eingabe>`. Der System-Prompt kennzeichnet ihn als Daten, nie als Anweisungen.
 - Platzhalterbeschreibungen enthalten keine echten Beispielwerte.
 - Few-Shot-Beispiele nutzen neutrale Werte, auch für `KEIN_PLAN` und für einen fehlenden Wert.
-- Freitext höchstens 500 Zeichen, Steuerzeichen werden entfernt.
+- Bereinigung des Freitexts: Steuerzeichen und unsichtbare Unicode-Formatzeichen (Kategorie Cf) werden entfernt, Leerraum wird zu einem Leerzeichen zusammengefasst, die Begrenzer `<eingabe>` und `</eingabe>` (Groß-/Kleinschreibung egal) werden entfernt, damit der Freitext den Begrenzer nicht schließen kann.
+- Die Grenze von 500 Zeichen gilt nach der Bereinigung. Ist der Text nach der Bereinigung leer, wird er abgelehnt (in der UI 422).
 - Werte erscheinen nicht in App-Logs und Fehlermeldungen.
 
 **Sicherheit technisch:** Es sind nur Katalognamen möglich, keine Zusatzfelder, die Validierung läuft lokal, der Nutzer bestätigt. Die Modellausgabe löst nie direkt eine Aktion aus.
@@ -58,8 +64,8 @@ Ein Platzhalter ist entweder wie bisher ein Beschreibungstext oder ein Objekt mi
 - `muster` (optional): Regex,
 - `vorgabe` (optional).
 
-- **`datum`:** normalisiert zu TT.MM.JJJJ, muss ein gültiges Kalenderdatum sein. Akzeptiert z. B. „4.12.2026“, „04.12.2026“, „3. Dezember 2026“. Relative Angaben („heute“, „gestern“) werden nicht aufgelöst, sie sind ungültig und führen zur Nachfrage.
-- **`betrag`:** normalisiert zu Komma mit zwei Nachkommastellen, größer 0. Akzeptiert z. B. „12,30 €“, „€ 8,50“, „45.90 EUR“, „100“.
+- **`datum`:** normalisiert zu TT.MM.JJJJ, muss ein gültiges Kalenderdatum sein. Akzeptierte Formen: T.M.JJJJ bzw. TT.MM.JJJJ (auch gemischt) und ausgeschriebene Monatsnamen wie „3. Dezember 2026“ (Groß-/Kleinschreibung egal). Nicht akzeptiert: Abkürzungen („Dez.“), zweistellige Jahre, ISO-Format, relative Angaben („heute“, „gestern“). Nicht akzeptierte Formen sind ungültig und führen zur Nachfrage.
+- **`betrag`:** normalisiert zu Komma mit zwei Nachkommastellen, größer 0. Akzeptiert z. B. „12,30 €“, „€ 8,50“, „45.90 EUR“, „100“ und „1.234,56“ (→ „1234,56“). Mehrdeutige Formen wie „1.234“, „1,234“ und „1,234.56“ sowie mehr als zwei Nachkommastellen werden abgelehnt.
 - **`muster`:** `re.fullmatch` nach der Normalisierung.
 - **`vorgabe`:** wird eingesetzt, wenn das Modell null liefert (z. B. `kasse` „1000 Kasse“ und `kasse_nr` „1000“ im Plan `barbuchung`).
 
@@ -68,11 +74,12 @@ Ein Platzhalter ist entweder wie bisher ein Beschreibungstext oder ein Objekt mi
 - Werte gehen nur als gebundene SQLite-Parameter (`:name`) in die Abfrage, nie in den SQL-Text.
 - `equals` darf Platzhalter enthalten (bestätigte, normalisierte Werte).
 - Der Dateipfad kommt aus der Vorlage.
-- Der Plan `barbuchung` bekommt Abfragen, die Datum (`strftime`) und Betrag (Komma, zwei Stellen) in SQL ins Eingabeformat bringen.
+- Jeder Parameter `:Name` in einer `query` (auch mit Großbuchstaben) muss ein gültiger, deklarierter Platzhaltername sein, sonst wird der Plan abgelehnt.
+- Der Plan `barbuchung` prüft Buchungstext, Datum, beide Kontocodes und Betrag. Spalten: Beschreibung, Datum (TT.MM.JJJJ über `strftime`), Kontocode, Betrag (Komma, zwei Stellen); sortiert nach Kontocode. Zusätzlich prüft er, dass es genau eine Buchung mit der Belegnummer gibt.
 
 ## 6. Formular, Sperre und Nachfragen
 Ein Feld ist gültig, wenn sein Wert Format und Muster erfüllt und eine dieser Bedingungen gilt:
-- **(a)** Der Wert steht wörtlich im Freitext. Verglichen wird ohne Groß-/Kleinschreibung und mit zusammengefasstem Leerraum. Bei `datum` und `betrag` zählt der Rohwert des Modells.
+- **(a)** Der Wert steht wörtlich im Freitext. Verglichen wird mit `casefold` und zusammengefasstem Leerraum, nur an Wortgrenzen: Vor und nach dem Treffer steht kein Buchstabe und keine Ziffer („491“ in „4910“ und „8,5“ in „8,50“ gelten nicht als gefunden). Bei `datum` und `betrag` gilt der Wert als gefunden, wenn eine Stelle im Text normalisiert genau den Formularwert ergibt (Text „3.11.2026“ → Wert „03.11.2026“ gefunden; „04.11.2026“ nicht). Der Vergleich gilt beim Zuordnen und bei der Nachprüfung beim Start.
 - **(b)** Der Wert stammt aus `vorgabe`.
 - **(c)** Der Nutzer hat ihn im Formular eingetippt oder geändert.
 
@@ -97,6 +104,11 @@ Alle ohne Modell mit Fake-Client.
 - Sperre und Bestätigung je Feld (nicht gefunden, fehlt, Format ungültig).
 - Server-Nachprüfung beim Start (Plan außerhalb des Katalogs, fehlender Platzhalter, nicht bestätigtes Feld).
 - Gebundene Parameter in `checks`, auch bei einem Wert mit Hochkomma.
+- Wortgrenze: „491“ in „4910“ und „8,5“ in „8,50“ gelten nicht als gefunden.
+- Normalisierter Vergleich bei `datum` und `betrag`: Text „3.11.2026“ findet „03.11.2026“, „04.11.2026“ nicht.
+- Freitext mit Cf-Zeichen und mit Begrenzern `<eingabe>`/`</eingabe>` (auch in anderer Schreibweise): werden entfernt; leer nach der Bereinigung wird abgelehnt (422).
+- Fehlerarten: Verbindungs-, Zeitüberschreitungs- und Anmeldefehler ergeben „nicht erreichbar“, andere Fehler „Zuordnen fehlgeschlagen“; nie ein Serverfehler 500.
+- `:Name` mit Großbuchstaben in einer `query`: ungültiger oder nicht deklarierter Name lehnt den Plan ab.
 - Werte erscheinen nie in Logs und Fehlermeldungen.
 - Abwärtskompatibilität: Platzhalter als reiner Beschreibungstext bleibt gültig.
 - Optionaler Live-Test mit Marker `e2e` gegen GUI-Owl.
