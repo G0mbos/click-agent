@@ -313,3 +313,65 @@ def test_normalize_is_idempotent(case: tuple[Placeholder, str]) -> None:
     placeholder, raw = case
     once = normalize(placeholder, raw)
     assert normalize(placeholder, once) == once
+
+
+# --- Nachtests aus Mutation Testing: genaue Fehlermeldungen (nennen nie den Wert) -----------------
+
+DATE_FORMAT_MESSAGE = "Datum hat kein gültiges Format (erwartet: TT.MM.JJJJ)"
+DATE_CALENDAR_MESSAGE = "Datum ist kein gültiges Kalenderdatum"
+AMOUNT_FORMAT_MESSAGE = "Betrag hat kein gültiges Format (erwartet: z. B. 12,30)"
+AMOUNT_POSITIVE_MESSAGE = "Betrag muss größer 0 sein"
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        ("heute", DATE_FORMAT_MESSAGE),
+        ("2026-11-03", DATE_FORMAT_MESSAGE),
+        ("31.02.2026", DATE_CALENDAR_MESSAGE),
+        ("3. Brumaire 2026", DATE_CALENDAR_MESSAGE),  # unbekannter Monatsname
+    ],
+)
+def test_date_error_message_is_exact(raw: str, message: str) -> None:
+    with pytest.raises(ValueFormatError) as info:
+        normalize_date(raw)
+    assert str(info.value) == message
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        ("zwölf Euro", AMOUNT_FORMAT_MESSAGE),
+        ("12,345", AMOUNT_FORMAT_MESSAGE),
+        ("0", AMOUNT_POSITIVE_MESSAGE),
+        ("0,00 €", AMOUNT_POSITIVE_MESSAGE),
+    ],
+)
+def test_amount_error_message_is_exact(raw: str, message: str) -> None:
+    with pytest.raises(ValueFormatError) as info:
+        normalize_amount(raw)
+    assert str(info.value) == message
+
+
+@pytest.mark.parametrize(
+    ("placeholder", "raw", "message"),
+    [
+        (Placeholder(beschreibung="Text"), "   ", "Wert ist leer"),
+        (
+            Placeholder(beschreibung="Konto", muster=r"[0-9]{4}"),
+            "49100",
+            "Wert passt nicht zum Muster",
+        ),
+        (
+            Placeholder(beschreibung="Betrag", format="betrag", muster=r"[0-9],[0-9]{2}"),
+            "12,30",
+            "Wert passt nicht zum Muster",
+        ),
+        (Placeholder(beschreibung="Datum", format="datum"), "heute", DATE_FORMAT_MESSAGE),
+        (Placeholder(beschreibung="Betrag", format="betrag"), "0", AMOUNT_POSITIVE_MESSAGE),
+    ],
+)
+def test_normalize_error_message_is_exact(placeholder: Placeholder, raw: str, message: str) -> None:
+    with pytest.raises(ValueFormatError) as info:
+        normalize(placeholder, raw)
+    assert str(info.value) == message

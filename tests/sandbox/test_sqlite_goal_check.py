@@ -27,7 +27,10 @@ from click_agent.cli import SqliteGoal
 from click_agent.core.protocols import GoalCheck
 from click_agent.domain.actions import ActionKind
 from click_agent.domain.task import ScreenSize, Task
-from click_agent.sandbox.goal import SqliteGoalCheck, build_goal_check
+from click_agent.sandbox.commands import CommandError
+from click_agent.sandbox.dom import PageText
+from click_agent.sandbox.goal import FileGoalCheck, SqliteGoalCheck, build_goal_check
+from click_agent.taskfile import ClipboardGoal, DomGoal, FileGoal
 
 
 @pytest.fixture
@@ -484,3 +487,144 @@ def test_build_goal_check_uses_path_and_checks_of_the_goal(db: Path, task: Task)
         task
     ) is (False)
     assert runner.calls == []
+
+
+# --- Nachtests aus Mutation Testing ---------------------------------------------------------------
+
+
+def test_empty_checks_message_is_exact(db: Path) -> None:
+    with pytest.raises(ValueError, match=r"^checks darf nicht leer sein$"):
+        SqliteGoalCheck(db, ())
+
+
+def test_default_timeout_reaches_sqlite_connect(
+    db: Path, task: Task, connect_calls: list[tuple[tuple[Any, ...], dict[str, Any]]]
+) -> None:
+    SqliteGoalCheck(db, (("SELECT 1", "1"),)).check(task)
+    assert [kwargs.get("timeout") for _, kwargs in connect_calls] == [2.0]
+
+
+# build_goal_check: Clipboard-, DOM- und Datei-Ziel bekommen ihre Angaben aus dem Ziel.
+
+
+class ClipboardRunner:
+    """Simuliert xdotool und xclip: ein sichtbares Fenster, Zwischenablage mit `clipboard`."""
+
+    def __init__(self, clipboard: str) -> None:
+        self.clipboard = clipboard
+        self.calls: list[tuple[str, ...]] = []
+
+    def run(self, argv: Sequence[str], *, timeout: float) -> bytes:
+        self.calls.append(tuple(argv))
+        if tuple(argv[:2]) == ("xdotool", "search"):
+            return b"4711\n"
+        if tuple(argv[:2]) == ("xclip", "-o"):
+            return self.clipboard.encode("utf-8")
+        return b""
+
+    def run_detached(self, argv: Sequence[str], *, timeout: float) -> None:
+        self.calls.append(tuple(argv))
+
+
+def clipboard_goal() -> ClipboardGoal:
+    return ClipboardGoal.model_validate(
+        {"kind": "clipboard", "window_class": "galculator", "equals": "42"}
+    )
+
+
+@pytest.mark.parametrize(("clipboard", "expected"), [("42\n", True), ("43\n", False)])
+def test_build_goal_check_wires_clipboard_goal(task: Task, clipboard: str, expected: bool) -> None:
+    runner = ClipboardRunner(clipboard)
+    assert build_goal_check(clipboard_goal(), runner).check(task) is expected
+    searches = [call for call in runner.calls if call[:2] == ("xdotool", "search")]
+    assert searches
+    assert all(call[-1] == "galculator" for call in searches)
+
+
+class FakePageReader:
+    """Ersetzt `CdpPageReader`: merkt die Adresse und liefert eine feste Seite."""
+
+    urls: ClassVar[list[str]] = []
+
+    def __init__(self, cdp_url: str) -> None:
+        FakePageReader.urls.append(cdp_url)
+
+    def read_pages(self) -> Sequence[PageText]:
+        return (PageText(headings=("Bestellung",), text="menge: 2\nsumme: 5,00"),)
+
+
+def dom_goal(heading: str, lines: tuple[str, ...]) -> DomGoal:
+    return DomGoal.model_validate(
+        {"kind": "dom", "cdp_url": "http://127.0.0.1:9222", "heading": heading, "lines": lines}
+    )
+
+
+@pytest.mark.parametrize(
+    ("heading", "lines", "expected"),
+    [
+        ("Bestellung", ("menge: 2", "summe: 5,00"), True),
+        ("Bestellung", ("menge: 3",), False),
+        ("Warenkorb", ("menge: 2",), False),
+    ],
+)
+def test_build_goal_check_wires_dom_goal(
+    monkeypatch: pytest.MonkeyPatch,
+    task: Task,
+    heading: str,
+    lines: tuple[str, ...],
+    expected: bool,
+) -> None:
+    monkeypatch.setattr(FakePageReader, "urls", [])
+    monkeypatch.setattr("click_agent.sandbox.goal.CdpPageReader", FakePageReader)
+    check = build_goal_check(dom_goal(heading, lines), RecordingRunner())
+    assert check.check(task) is expected
+    assert FakePageReader.urls == ["http://127.0.0.1:9222"]
+
+
+@pytest.mark.parametrize(("content", "expected"), [("Summe: 42\n", True), ("Summe: 41\n", False)])
+def test_build_goal_check_wires_file_goal(
+    tmp_path: Path, task: Task, content: str, expected: bool
+) -> None:
+    path = tmp_path / "ergebnis.txt"
+    path.write_text(content, encoding="utf-8")
+    goal = FileGoal.model_validate({"kind": "file", "path": str(path), "contains": ["Summe: 42"]})
+    runner = RecordingRunner()
+    assert build_goal_check(goal, runner).check(task) is expected
+    assert runner.calls == []
+
+
+class FailingRunner:
+    """Jeder Befehl scheitert mit `CommandError`."""
+
+    def run(self, argv: Sequence[str], *, timeout: float) -> bytes:
+        raise CommandError("xdotool fehlt")
+
+    def run_detached(self, argv: Sequence[str], *, timeout: float) -> None:
+        raise CommandError("xclip fehlt")
+
+
+def test_clipboard_goal_check_fails_closed_on_command_error(task: Task) -> None:
+    assert build_goal_check(clipboard_goal(), FailingRunner()).check(task) is False
+
+
+def test_clipboard_goal_check_uses_five_second_command_timeout(
+    monkeypatch: pytest.MonkeyPatch, task: Task
+) -> None:
+    timeouts: list[float] = []
+
+    class TimeoutRunner(ClipboardRunner):
+        def run(self, argv: Sequence[str], *, timeout: float) -> bytes:
+            timeouts.append(timeout)
+            return super().run(argv, timeout=timeout)
+
+        def run_detached(self, argv: Sequence[str], *, timeout: float) -> None:
+            timeouts.append(timeout)
+
+    assert build_goal_check(clipboard_goal(), TimeoutRunner("42")).check(task) is True
+    assert timeouts
+    assert set(timeouts) == {5.0}
+
+
+def test_file_goal_check_without_contains_message_is_exact(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match=r"^contains darf nicht leer sein$"):
+        FileGoalCheck(tmp_path / "x.txt", ())

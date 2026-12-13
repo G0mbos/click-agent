@@ -237,3 +237,17 @@ def test_colon_not_followed_by_a_name_is_not_a_parameter(tmp_path: Path) -> None
     query = "SELECT strftime('%H:%M', post_date), 1:5 FROM transactions WHERE num=:beleg"
     path = write(tmp_path, SIMPLE, checks_block(query, "1"))
     assert load_plan_file(path).plans["buchung"].checks[0].query == query
+
+
+# --- Nachtests aus Mutation Testing: genaue Klammer-Meldung in equals ----------------------------
+
+
+@pytest.mark.parametrize(
+    "equals", ["{", "}", "}{", "{beleg", "beleg}", "{{beleg}}", "{a{beleg}}", "{beleg} }"]
+)
+def test_brace_error_in_equals_names_the_check(tmp_path: Path, equals: str) -> None:
+    path = write(tmp_path, SIMPLE, checks_block("SELECT 1 WHERE :beleg = 1", equals))
+    with pytest.raises(PlanError) as caught:
+        load_plan_file(path)
+    message = "checks[1].equals: einzelne, doppelte oder verschachtelte geschweifte Klammern"
+    assert str(caught.value).endswith(message)

@@ -781,3 +781,20 @@ def test_invalid_yaml_message_names_file(tmp_path: Path) -> None:
     with pytest.raises(PlanError) as caught:
         load_plan(path, "p", {})
     assert str(caught.value) == "Plandatei ist kein gültiges YAML: programm.yaml"
+
+
+# --- Nachtests aus Mutation Testing: genaue Klammer-Meldung in Schritten -------------------------
+
+BRACE_MESSAGE = "einzelne, doppelte oder verschachtelte geschweifte Klammern"
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["{", "}", "}{", "Betrag {betrag", "betrag} EUR", "{{betrag}}", "{a{betrag}}", "{betrag} }"],
+)
+@pytest.mark.parametrize("kind", ["type_text", "click", "double_click"])
+def test_brace_error_in_step_message_is_exact(tmp_path: Path, text: str, kind: str) -> None:
+    path = write_plan(tmp_path, single_plan(_one_step(kind, text), "{betrag: Geldbetrag}"))
+    with pytest.raises(PlanError) as caught:
+        load_plan(path, "p", {"betrag": "8,50"})
+    assert str(caught.value) == f"Plan p, Schritt 1: {BRACE_MESSAGE}"

@@ -108,6 +108,14 @@ pytest_add_cli_args_test_selection = [
     "tests/ui/test_ui_plan_decider.py",
     "tests/ui/test_plan.py",
     "tests/sandbox/test_plan_files.py",
+    "tests/test_values.py",
+    "tests/test_assign.py",
+    "tests/test_planfile_zuordnen.py",
+    "tests/sandbox/test_sqlite_goal_check.py",
+    "tests/sandbox/test_clipboard_goal_check.py",
+    "tests/sandbox/test_file_goal_check.py",
+    "tests/sandbox/test_sqlite_goal_params.py",
+    "tests/sandbox/test_zuordnen_plan.py",
 ]
 # Coverage pro Mutant aus (addopts enthält --cov; "-p no:cov" würde mit Exit 4 abbrechen).
 pytest_add_cli_args = ["--no-cov"]
