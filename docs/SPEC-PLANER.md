@@ -1,5 +1,5 @@
 # Spezifikation: Planer, Plan schrittweise ausführen (M3d, Baustein 17)
-Version 1.0 · Stand 2026-12-13
+Version 1.2 · Stand 2026-12-13
 
 **Grundlagen:**
 - Laufkern, `Decider`-Protokoll, Budgets, Policy: `docs/SPEC-LAUFKERN.md`.
@@ -19,6 +19,9 @@ Version 1.0 · Stand 2026-12-13
 - `PlanDecider` (neu, z. B. `src/click_agent/deciders/plan.py`) erfüllt das `Decider`-Protokoll.
 - Er umhüllt einen vorhandenen Adapter, den **Ausführer** (GUI-Owl oder Claude).
 - Der Laufkern bleibt unverändert.
+- Nahtstellen für die Decider-Auswahl mit Plan:
+  - `cli.decider_for_task(model, taskfile, task_path, claude, gui_owl)`
+  - `ui.plan.decider_for_run(run_plan, tasks_dir, claude, gui_owl)`
 
 ## 3. Aktueller Schritt
 - Er wird aus `DecisionContext.history` abgeleitet, ohne eigenen Zustand.
@@ -34,44 +37,72 @@ Genau eine Aktion pro Schritt. Es gibt zwei Arten.
 - Grund: Wiederholungen und Tipp-Inhalte sind deterministisch (Regel „deterministische Schritte vor Modell-Aufrufen“).
 
 **Verortet durch den Ausführer:** `click` und `double_click`, mit einer Zielbeschreibung in Worten, z. B. „das Konto {konto} im Kontenbaum“.
-- Der Ausführer bekommt als Aufgabe nur diesen einen Schritt, nicht das Gesamtziel.
-- Er liefert die Koordinaten. Ein Doppelklick ist ein `Click` mit `count=2`; die Anzahl der Klicks setzt der `PlanDecider` gemäß dem Plan.
-- Liefert der Ausführer eine andere Aktionsart als verlangt, macht der `PlanDecider` daraus einen Entscheidungsfehler. Der Schritt wird wiederholt, und die bestehende Grenze `max_consecutive_faults` greift.
+- Der Ausführer bekommt als Aufgabe nur den Schritttext. Der lautet „Click on {target}.“ bzw. „Double-click on {target}.“. Der Verlauf bleibt unverändert, das Gesamtziel erreicht den Ausführer nicht.
+- Der zurückgegebene Klick bekommt `count` aus dem Plan (1 oder 2) und `button="left"`. Punkt und usage kommen vom Ausführer.
+- Liefert der Ausführer `request_input`, wird es unverändert durchgereicht: Die Eskalation an den Menschen bleibt möglich.
+- Jede andere Aktionsart, auch `Finish`, wird zum Entscheidungsfehler. Er trägt die usage des Ausführers, damit die Kosten gezählt werden, und nennt die erwartete und die gelieferte Art. Danach wird der Schritt wiederholt, `max_consecutive_faults` greift.
+- Wirft der Ausführer selbst einen Entscheidungsfehler, wird dieser weitergereicht.
 
 ## 5. Planende
-- Nach dem letzten Schritt gibt der `PlanDecider` selbst `Finish` zurück, mit `usage` null.
+- Nach dem letzten Schritt gibt der `PlanDecider` selbst `Finish` zurück, mit `usage` null und `claimed="success"`. Die reason nennt den Plannamen.
 - Danach läuft die normale Zielprüfung.
 - Schlägt sie fehl, gelten die bestehenden Regeln (`goal_not_met`, `max_goal_rejections`).
 
 ## 6. Planformat
 - Datei: YAML pro Programm unter `sandbox/plans/<programm>.yaml`.
-- Inhalt: benannte Pläne, jeweils mit
-  - Beschreibung,
-  - Platzhaltern mit Typangabe (z. B. `betrag: Geldbetrag`, `datum: Datum TT.MM.JJJJ`, `konto: Kontonummer`),
-  - Schrittliste.
-- Ein Schritt hat das Feld `kind` (`click`, `double_click`, `type_text`, `key`, `wait`), dazu je nach Art `target`, `text`, `key` oder `seconds`.
+- Die oberste Ebene ist `plans:` (Name → Plan).
+- Ein Plan hat
+  - `description`,
+  - `placeholders` (Name → Typangabe, z. B. `betrag: Geldbetrag`, `datum: Datum TT.MM.JJJJ`, `konto: Kontonummer`),
+  - `steps` (mindestens ein Schritt).
+- Ein Schritt hat das Feld `kind` und je nach Art ein weiteres Feld:
+  - `click` / `double_click` mit `target`,
+  - `type_text` mit `text`,
+  - `key` mit `keys` als Akkord-Liste, z. B. `[ctrl, i]`,
+  - `wait` mit `seconds`.
 - Validierung mit Pydantic, `extra` verboten.
-- Jeder in einem Schritt verwendete Platzhalter muss deklariert sein und einen Wert haben, sonst wird der Lauf vor dem Start abgelehnt (fail closed).
-- Ein unbekannter Planname wird ebenfalls vor dem Start abgelehnt.
-- Die Aufgabendatei (`taskfile.py`, `TaskFile`) bekommt das optionale Feld `plan` mit `file`, `name` und `values`. Ohne `plan` verhält sich alles wie bisher.
+- Die YAML-Datei wird sicher geladen; Tags wie `!!python/object` werden abgelehnt.
+- Die Aufgabendatei (`taskfile.py`, `TaskFile`) bekommt das optionale Feld `plan` (`TaskPlan`) mit `file`, `name` und `values`. Ohne `plan` verhält sich alles wie bisher.
+  - `file` ist nur ein Dateiname nach dem Muster `^[a-z0-9-]+\.yaml$`, ohne Pfad und ohne `..`.
+  - Gesucht wird im Ordner `plans` neben dem Ordner `tasks`, also `sandbox/plans/`.
+- Ablehnung vor dem Start (fail closed): Schon `load_task_file` prüft den Plan. Abgelehnt wird bei
+  - fehlender Datei,
+  - ungültigem YAML,
+  - Validierungsfehler,
+  - unbekanntem Plannamen,
+  - nicht deklariertem Platzhalter,
+  - fehlendem Wert,
+  - einem Wert in `values`, der nicht deklariert ist.
 
 ## 7. Platzhalter und Datenschutz
+- Syntax `{name}` mit `name` nach dem Muster `[a-z_][a-z0-9_]*`. Platzhalter stehen nur in `text` und `target`.
+- Strenge Prüfung (fail closed): Ein Tippfehler im Plan darf nicht unbemerkt als Text in das Zielprogramm eingegeben werden. Jede dieser Verletzungen ist ein `PlanError`:
+  - Jeder Klammerausdruck `{…}` in `text` oder `target` muss ein in `placeholders` deklarierter Platzhalter mit gültigem Namen sein. Ungültig sind z. B. `{Betrag}`, `{}`, `{a-b}` und nicht deklarierte Namen.
+  - Ungültige Namen in `placeholders`, auch wenn der Platzhalter ungenutzt ist.
+  - Einzelne Klammern ohne Gegenstück (`{`, `}`, `{abc`) sowie doppelte oder verschachtelte Klammern (`{{a}}`).
+  - Ein leerer Platzhalterwert, auch bei ungenutztem Platzhalter.
+- Es gibt keinen Escape-Mechanismus. Wörtliche geschweifte Klammern sind in Planschritten nicht möglich.
+- Die Ersetzung läuft genau einmal: Ein Wert mit `{x}` bleibt wörtlich stehen.
 - Die Werte werden lokal im Harness eingesetzt.
+- Fehlermeldungen nennen Namen, aber nie Werte, denn die Werte sind echte Daten.
 - Pläne enthalten nur Platzhalter, nie echte Werte.
-- Pläne entstehen auf einem Testmandanten mit erfundenen Daten. Wie sie entstehen, ist nicht Teil dieses Bausteins (siehe Abschnitt 13).
+- Pläne entstehen auf einem Testmandanten mit erfundenen Daten. Wie sie entstehen, ist nicht Teil dieses Bausteins (siehe Abschnitt 14).
 
 ## 8. Rückmeldung an den Ausführer
-- GUI-Owl bekommt als Aufgabe den Schritttext, z. B. „Double-click the account 1000 Kasse in the account tree“. Vorgabe ist Englisch wie bei den übrigen GUI-Owl-Notizen; die Tests legen den Wortlaut fest.
-- Dazu kommt der normale Verlauf.
+- Beispiel für einen Schritttext: „Double-click on the account 1000 Kasse in the account tree.“ Der genaue Wortlaut steht in Abschnitt 4.
+- Der Schritttext ist Englisch wie bei den übrigen GUI-Owl-Notizen.
 
 ## 9. Modellwahl
-- Neue Varianten über `ModelChoice` bzw. CLI, z. B. `gui-owl-plan` und `haiku-plan`, aktiv nur mit Aufgaben, die einen `plan` haben.
-- Der Ausführer ist wählbar; Haiku dient als billiger Prüf-Ausführer.
-- Die genaue Umsetzung wird mit den Tests festgelegt.
+- Es gibt keine eigenen Modellnamen.
+- Hat die Aufgabendatei einen `plan`, umhüllt der Harness das gewählte Modell automatisch mit dem `PlanDecider`. Das gilt für CLI-Lauf, Messreihe (`eval`) und Demo-UI; `build_decider` bekommt dafür den optionalen Parameter `plan`. `ModelChoice` bleibt unverändert.
+- Übergangslösung in der Demo-UI bis zur Zuordnung von Freitext zu Plänen (Baustein 19):
+  - Plan-Vorlage mit unverändertem Ziel-Text: Lauf mit Plan (`PlanDecider`).
+  - Von Hand geänderter Text (nicht verifiziert): Lauf ohne Plan mit dem normalen Decider.
+- Mit und ohne Plan vergleicht man über zwei Aufgabendateien, z. B. `gnucash-porto` und `gnucash-porto-plan`.
 
 ## 10. Aufzeichnung
 - Direkt ausgeführte Schritte erscheinen im Verlauf wie andere Aktionen.
-- Die `rationale` nennt die Schrittnummer, z. B. „Plan barbuchung, Schritt 5/12“.
+- Die `rationale` nennt die Schrittnummer, z. B. „Plan barbuchung, Schritt 5/18“.
 
 ## 11. Grenzen
 - Der Plan setzt einen festen Startzustand voraus (frisch geladener Mandant).
@@ -79,21 +110,48 @@ Genau eine Aktion pro Schritt. Es gibt zwei Arten.
 - Es gibt keine Verzweigungen im Plan.
 
 ## 12. Randfälle und Tests (je ein Test)
-- Schrittzählung über `executed` und `no_progress`.
-- Stillstand bei Deny, Fehler und `goal_not_met`.
+- Schrittzählung: Der Schrittindex rückt nur bei `executed` und `no_progress` vor.
+- Stillstand: `denied`, `decision_error` und `goal_not_met` wiederholen den Schritt.
 - Direkte Schritte rufen den Ausführer nicht auf.
 - Klick-Schritte geben nur den Schritttext weiter.
 - Falsche Aktionsart wird zum Entscheidungsfehler.
+- `Finish` vom Ausführer bei einem Klick-Schritt führt zum Entscheidungsfehler.
+- `request_input` wird durchgereicht.
 - Doppelklick bekommt `count=2`.
 - Nach dem letzten Schritt kommt `Finish`.
 - Platzhalter werden eingesetzt.
 - Fehlender Wert oder nicht deklarierter Platzhalter führt zur Ablehnung vor dem Start.
 - Unbekannter Planname führt zur Ablehnung.
+- Ungültige oder nicht deklarierte Klammerausdrücke (`{Betrag}`, `{}`, `{a-b}`) führen zu `PlanError`.
+- Einzelne und doppelte Klammern (`{`, `}`, `{abc`, `{{a}}`) führen zu `PlanError`.
+- Ungültige Namen in `placeholders` führen zu `PlanError`, auch bei ungenutztem Platzhalter.
+- Leerer Platzhalterwert führt zu `PlanError`, auch bei ungenutztem Platzhalter.
+- UI mit geändertem Ziel-Text läuft ohne Plan, mit unverändertem Text mit Plan.
+- Die Plan-Aufgabe hat einen eigenen Titel (siehe Abschnitt 13).
+- Pfadausbruch bei `file` (`../`, Unterordner, absolute Pfade) wird abgelehnt.
+- Unsicheres YAML wird abgelehnt.
+- Fehlermeldungen enthalten keine Werte.
 - YAML-Validierung.
 - Aufgabe ohne Plan verhält sich unverändert.
+- Pro Einstieg (CLI, eval, UI): Eine Aufgabe mit Plan erzeugt einen `PlanDecider`.
 - Property-Test: Bei jeder Folge von Ausgängen ist der Schrittindex gleich der Anzahl der Einträge mit `executed` oder `no_progress`, begrenzt auf die Planlänge.
+- Property-Test: Werte mit beliebigem Text landen wörtlich im Ergebnis.
 
-## 13. Ausblick (nicht Teil dieses Bausteins)
+## 13. Erster Plan
+- `barbuchung` in `sandbox/plans/gnucash.yaml`, mit den Platzhaltern `kasse`, `kasse_nr`, `datum`, `beleg`, `text`, `konto`, `betrag`.
+- Schrittfolge: Strg+I, `{kasse}`, Return, Shift+Tab, Return, `{kasse_nr}`, Return, `{datum}`, Tab, `{beleg}`, Tab, `{text}`, Tab, `{konto}`, Tab, Tab, `{betrag}`, Return.
+- Das sind 18 Schritte, nur Tasten und Texteingaben, kein Klick. Bei Bedarf kommen `wait`-Schritte dazu.
+- In der Sandbox geprüft: Die Folge erfüllt die SQLite-Prüfungen von `gnucash-porto`.
+- Schritte 1–7:
+  - „Konto suchen“ springt zum Konto und klappt den Baum auf.
+  - Die Tippsuche im Baum setzt den Fokus.
+  - Return öffnet das Register.
+  - Enter direkt nach dem Sprung würde die oberste Zeile öffnen.
+- Die zwei Tabs nach dem Konto führen über die Spalte „Empfangen“ zur Spalte „Ausgabe“.
+- Aufgabe dazu: `sandbox/tasks/gnucash-porto-plan.json`, gleiches Ziel wie `gnucash-porto`, aber eigener Titel „GnuCash: Porto bar buchen (Plan)“ (Pflicht, geprüft im Vertragstest).
+- Regel für weitere Pläne: Tastatur vor Maus. Klick-Schritte nur, wo es keinen Tastenweg gibt.
+
+## 14. Ausblick (nicht Teil dieses Bausteins)
 Baustein 18 legt fest, wie Pläne entstehen. Geplante Stufen:
 1. Recherche von Anleitungen im Internet (Handbuch, Foren).
 2. Entwurf mit Platzhaltern.

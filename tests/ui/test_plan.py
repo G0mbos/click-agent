@@ -518,8 +518,10 @@ def test_sandbox_templates_load_with_titles() -> None:
     # Spezifikation WEB-DOM 5: web.json nutzt Chromium und ein DOM-Ziel statt einer Datei.
     # Spezifikation GNUCASH 9: Die drei GnuCash-Aufgaben erscheinen automatisch als Vorlagen.
     # Spezifikation MESSREIHE 4: dazu die sieben neuen GnuCash-Aufgaben der Messreihe.
+    # Spezifikation PLANER 8: dazu die Porto-Buchung mit Plan.
     gnucash = (
         "gnucash-porto",
+        "gnucash-porto-plan",
         "gnucash-erloes",
         "gnucash-lieferant",
         "gnucash-kunde",

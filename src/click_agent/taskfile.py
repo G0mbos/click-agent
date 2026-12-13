@@ -19,6 +19,7 @@ from pydantic import (
 
 from click_agent.core.budget import BudgetLimits
 from click_agent.domain.task import Task
+from click_agent.planfile import ResolvedPlan
 
 
 class FileGoal(BaseModel):
@@ -71,6 +72,16 @@ GoalSpec = FileGoal | ClipboardGoal | DomGoal | SqliteGoal
 type Toolset = Literal["computer", "browser"]
 
 
+class TaskPlan(BaseModel):
+    """Verweis auf einen Plan (docs/SPEC-PLANER.md, Abschnitt 6); `file` liegt in `plans/`."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    file: str
+    name: str
+    values: dict[str, str]
+
+
 class TaskFile(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -81,6 +92,7 @@ class TaskFile(BaseModel):
     launch: tuple[str, ...] = Field(min_length=1)
     startup_seconds: float = Field(default=5.0, gt=0, le=60)
     budget: BudgetLimits = Field(default_factory=BudgetLimits)
+    plan: TaskPlan | None = None  # docs/SPEC-PLANER.md, Abschnitt 6
 
     @model_validator(mode="after")
     def _browser_needs_dom_goal(self) -> TaskFile:
@@ -88,6 +100,11 @@ class TaskFile(BaseModel):
             msg = "toolset 'browser' verlangt ein Ziel vom Typ 'dom'."
             raise ValueError(msg)
         return self
+
+
+def plan_for(taskfile: TaskFile, task_path: Path) -> ResolvedPlan | None:
+    """Der aufgelöste Plan der Aufgabe aus `<tasks>/../plans/<file>`; `None` ohne Plan."""
+    raise NotImplementedError
 
 
 def load_task_file(path: Path) -> TaskFile:

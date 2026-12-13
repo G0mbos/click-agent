@@ -29,7 +29,9 @@ from click_agent.cli import (
     load_task_file,
 )
 from click_agent.core.budget import BudgetLimits
-from click_agent.core.protocols import GoalCheck
+from click_agent.core.protocols import Decider, GoalCheck
+from click_agent.deciders.claude_client import ClaudeSettings
+from click_agent.deciders.gui_owl_client import GuiOwlSettings
 from click_agent.domain.task import Task
 from click_agent.model_choice import ModelChoice
 from click_agent.sandbox.commands import CommandRunner
@@ -128,3 +130,16 @@ def load_templates(directory: Path) -> dict[str, TaskFile]:
             _check_goal_path(path.stem, template.goal.path)
         templates[path.stem] = template
     return templates
+
+
+def decider_for_run(
+    plan: RunPlan,
+    tasks_dir: Path,
+    claude: ClaudeSettings | None,
+    gui_owl: GuiOwlSettings | None,
+) -> Decider:
+    """Decider für einen Lauf der Demo-Oberfläche, mit dem Plan der Vorlage (SPEC-PLANER, 9).
+
+    Die Vorlage ist `<tasks_dir>/<template_name>.json`.
+    """
+    raise NotImplementedError

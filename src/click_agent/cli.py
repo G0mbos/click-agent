@@ -49,6 +49,7 @@ from click_agent.model_choice import (
 from click_agent.model_choice import (
     ModelChoice as ModelChoice,
 )
+from click_agent.planfile import ResolvedPlan
 from click_agent.record.jsonl import JsonlRecorder, events_path
 from click_agent.sandbox.browser import BrowserEnvironment, CdpPageDriver
 from click_agent.sandbox.commands import SubprocessRunner
@@ -264,8 +265,13 @@ def build_decider(
     toolset: Toolset,
     claude: ClaudeSettings | None,
     gui_owl: GuiOwlSettings | None,
+    *,
+    plan: ResolvedPlan | None = None,
 ) -> Decider:
-    """Neuer Decider für genau einen Lauf; wirft `ValueError`, wenn die Einstellungen fehlen."""
+    """Neuer Decider für genau einen Lauf; wirft `ValueError`, wenn die Einstellungen fehlen.
+
+    Mit `plan` umhüllt ein `PlanDecider` den gebauten Decider (docs/SPEC-PLANER.md, Abschnitt 9).
+    """
     if model == "gui-owl":
         if gui_owl is None:
             msg = f"{KEY_VARIABLES[model]} fehlt oder ist ungültig"
@@ -281,6 +287,17 @@ def build_decider(
     return ClaudeDecider(
         config, AnthropicMessagesClient(build_anthropic(claude, config)), PillowImageScaler()
     )
+
+
+def decider_for_task(
+    model: ModelChoice,
+    taskfile: TaskFile,
+    task_path: Path,
+    claude: ClaudeSettings | None,
+    gui_owl: GuiOwlSettings | None,
+) -> Decider:
+    """Decider für den CLI-Lauf einer Aufgabendatei, mit ihrem Plan (docs/SPEC-PLANER.md, 9)."""
+    raise NotImplementedError
 
 
 def _eval_main(args: argparse.Namespace) -> int:
