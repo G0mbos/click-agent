@@ -89,6 +89,9 @@ only_mutate = [
     "src/click_agent/planfile.py",
     "src/click_agent/taskfile.py",
     "src/click_agent/ui/plan.py",
+    "src/click_agent/values.py",
+    "src/click_agent/assign.py",
+    "src/click_agent/sandbox/goal.py",
 ]
 # Tests lesen sandbox/ (Aufgaben, Pläne); mutmut kopiert sie sonst nicht in mutants/.
 also_copy = ["sandbox"]

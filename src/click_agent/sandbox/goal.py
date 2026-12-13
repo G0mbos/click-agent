@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -43,12 +43,17 @@ class SqliteGoalCheck:
     """
 
     def __init__(
-        self, path: Path, checks: Sequence[tuple[str, str]], *, timeout: float = 2.0
+        self,
+        path: Path,
+        checks: Sequence[tuple[str, str] | tuple[str, str, Mapping[str, str]]],
+        *,
+        timeout: float = 2.0,
     ) -> None:
         if not checks:
             raise ValueError("checks darf nicht leer sein")
         self._path = path
-        self._checks = tuple(checks)
+        # Dritter Eintrag: gebundene benannte Parameter (SPEC-ZUORDNEN, 5), nie im SQL-Text.
+        self._checks = tuple((c[0], c[1], dict(c[2]) if len(c) == 3 else {}) for c in checks)
         self._timeout = timeout
 
     def check(self, task: Task) -> bool:
@@ -59,8 +64,8 @@ class SqliteGoalCheck:
             try:
                 connection.execute("PRAGMA query_only=ON")
                 return all(
-                    _rows_as_text(connection.execute(query).fetchall()) == equals
-                    for query, equals in self._checks
+                    _rows_as_text(connection.execute(query, params).fetchall()) == equals
+                    for query, equals, params in self._checks
                 )
             finally:
                 connection.close()
@@ -138,6 +143,7 @@ def build_goal_check(spec: GoalSpec, runner: CommandRunner) -> GoalCheck:
         return DomGoalCheck(CdpPageReader(spec.cdp_url), spec.heading, spec.lines)
     if spec.kind == "sqlite":
         return SqliteGoalCheck(
-            Path(spec.path), tuple((check.query, check.equals) for check in spec.checks)
+            Path(spec.path),
+            tuple((check.query, check.equals, check.params) for check in spec.checks),
         )
     return FileGoalCheck(Path(spec.path), spec.contains)

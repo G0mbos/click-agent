@@ -19,6 +19,7 @@ from click_agent.domain.actions import Key, TypeText, Wait, normalize_chord
 PLACEHOLDER_NAME = r"[a-z_][a-z0-9_]*"
 _NAME = re.compile(PLACEHOLDER_NAME)
 _BRACES = re.compile(r"\{([^{}]*)\}")
+_PARAMETER = re.compile(r":([A-Za-z_][A-Za-z0-9_]*)")
 
 
 class _Model(BaseModel):
@@ -64,6 +65,23 @@ class Placeholder(_Model):
     muster: str | None = None
     vorgabe: str | None = None
 
+    @field_validator("muster")
+    @classmethod
+    def _muster_compiles(cls, muster: str | None) -> str | None:
+        if muster is not None:
+            try:
+                re.compile(muster)
+            except re.error:
+                raise ValueError("muster ist kein gültiger regulärer Ausdruck") from None
+        return muster
+
+    @field_validator("vorgabe")
+    @classmethod
+    def _vorgabe_not_empty(cls, vorgabe: str | None) -> str | None:
+        if vorgabe is not None and not vorgabe:
+            raise ValueError("vorgabe darf nicht leer sein")
+        return vorgabe
+
 
 class PlanCheck(_Model):
     """Prüfabfrage eines Plans; Werte nur als gebundene Parameter `:name` (SPEC-ZUORDNEN, 5)."""
@@ -100,6 +118,17 @@ class Plan(_Model):
         if any(_NAME.fullmatch(name) is None for name in self.placeholders):
             msg = "Ungültiger Platzhaltername in placeholders (erlaubt: [a-z_][a-z0-9_]*)."
             raise ValueError(msg)
+        declared = set(self.placeholders)
+        for number, check in enumerate(self.checks, start=1):
+            where = f"checks[{number}]"
+            for name in _PARAMETER.findall(check.query):
+                if _NAME.fullmatch(name) is None or name not in declared:
+                    msg = f"{where}: Parameter in query ist kein deklarierter Platzhalter"
+                    raise ValueError(msg)
+            try:
+                _template_names(check.equals, declared, f"{where}.equals")
+            except PlanError as error:
+                raise ValueError(str(error)) from None
         return self
 
 
@@ -159,7 +188,7 @@ def _read_plan_file(path: Path) -> PlanFile:
 
 def load_plan_file(path: Path) -> PlanFile:
     """Lädt die ganze Plandatei (SPEC-ZUORDNEN, 4 und 5); Fehler wie `load_plan`."""
-    raise NotImplementedError
+    return _read_plan_file(path)
 
 
 def load_plan(path: Path, name: str, values: Mapping[str, str]) -> ResolvedPlan:

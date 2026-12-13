@@ -238,3 +238,6 @@ button:disabled { opacity: 0.35; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) {
   .ring, .ring-label, .drag-line { animation-duration: 0.01s; }
 }
+
+.field { margin-bottom: 0.75rem; }
+.field .check { display: inline-flex; gap: 0.3rem; align-items: center; }

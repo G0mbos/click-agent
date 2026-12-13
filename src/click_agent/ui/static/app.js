@@ -22,6 +22,7 @@ let running = false;
 let maxCost = 0;
 let lastStep = 0;
 let goalDirty = false;
+let assigned = null; // { name, template, fields: [{ name, beschreibung, raw, issue, input, ok }] }
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -53,7 +54,9 @@ function setBadge(state) {
 
 function setRunning(value) {
   running = value;
-  $('start').disabled = value;
+  refreshStart();
+  $('assign').disabled = value;
+  $('start-without-plan').disabled = value;
   $('stop').disabled = !value;
   $('template').disabled = value;
   $('model').disabled = value;
@@ -309,8 +312,103 @@ function message(text) {
   $('form-message').textContent = text;
 }
 
-async function onStart(event) {
-  event.preventDefault();
+// --- Zuordnen (docs/SPEC-ZUORDNEN.md, Abschnitt 6) --------------------------------------------
+// Werte aus der Antwort kommen nur per textContent oder value in die Seite.
+
+function fieldResolved(field) {
+  const value = field.input.value.trim();
+  if (value === '') return false;
+  if (field.edited) return true;
+  if (field.issue === null) return true;
+  if (field.issue === 'nicht_im_text') return field.checkbox.checked;
+  return false; // fehlt, format: nur durch Eintippen oder Ändern lösbar
+}
+
+function refreshStart() {
+  const locked = assigned !== null && !assigned.fields.every(fieldResolved);
+  $('start').disabled = running || locked;
+}
+
+function questionText(field) {
+  if (field.issue === 'nicht_im_text') {
+    return `Im Text steht „${field.raw}“ – ist das: ${field.beschreibung}?`;
+  }
+  if (field.issue === 'format') {
+    return `Im Text steht „${field.raw}“ – das ist kein gültiger Wert für: ${field.beschreibung}. Bitte ändern.`;
+  }
+  return `Im Text steht dazu nichts: ${field.beschreibung}. Bitte eintragen.`;
+}
+
+function renderField(field) {
+  const row = el('div', 'field');
+  row.append(el('label', '', field.beschreibung));
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.maxLength = 200;
+  input.value = field.value === null ? '' : field.value;
+  field.input = input;
+  field.edited = false;
+  input.addEventListener('input', () => {
+    field.edited = true;
+    refreshStart();
+  });
+  row.append(input);
+  if (field.issue !== null) {
+    row.append(el('p', 'hint', questionText(field)));
+  }
+  if (field.issue === 'nicht_im_text') {
+    const label = el('label', 'check');
+    const box = document.createElement('input');
+    box.type = 'checkbox';
+    box.addEventListener('change', refreshStart);
+    field.checkbox = box;
+    label.append(box, document.createTextNode(' Wert stimmt'));
+    row.append(label);
+  }
+  return row;
+}
+
+function clearAssignment() {
+  assigned = null;
+  $('assign-box').hidden = true;
+  $('assign-fields').replaceChildren();
+  refreshStart();
+}
+
+function showAssignment(data) {
+  const box = $('assign-box');
+  const fields = $('assign-fields');
+  fields.replaceChildren();
+  assigned = null;
+  box.hidden = false;
+  if (data.status === 'ok') {
+    $('assign-title').textContent = `Plan: ${data.title || data.template}`;
+    $('assign-message').textContent = 'Bitte die Werte prüfen. Der Start ist frei, wenn alle stimmen.';
+    assigned = { name: data.plan, template: data.template, fields: data.fields.map((f) => ({ ...f })) };
+    for (const field of assigned.fields) fields.append(renderField(field));
+  } else if (data.status === 'kein_plan') {
+    $('assign-title').textContent = 'Kein passender Plan';
+    $('assign-message').textContent = 'Für diesen Text gibt es keinen Plan.';
+  } else if (data.status === 'nicht_erreichbar') {
+    $('assign-title').textContent = 'Zuordnen nicht möglich';
+    $('assign-message').textContent = 'Der lokale Modell-Server ist nicht erreichbar.';
+  } else {
+    $('assign-title').textContent = 'Zuordnen fehlgeschlagen';
+    $('assign-message').textContent = 'Das Zuordnen hat nicht geklappt.';
+  }
+  refreshStart();
+}
+
+async function onAssign() {
+  message('');
+  clearAssignment();
+  const { status, data } = await postJson('/api/assign', { goal: $('goal').value });
+  if (status === 200) showAssignment(data);
+  else if (status === 422) message('Eingabe ungültig: ' + (data.fields || []).join(', '));
+  else message('Zuordnen fehlgeschlagen (' + status + ').');
+}
+
+async function startRun(withPlan) {
   message('');
   const body = {
     template: $('template').value,
@@ -318,11 +416,31 @@ async function onStart(event) {
     goal: $('goal').value,
     max_cost_usd: Number($('budget').value).toFixed(2),
   };
+  if (withPlan && assigned !== null) {
+    const values = {};
+    const confirmed = [];
+    for (const field of assigned.fields) {
+      values[field.name] = field.input.value;
+      if (field.edited || (field.checkbox && field.checkbox.checked)) confirmed.push(field.name);
+    }
+    body.template = assigned.template;
+    body.plan = { name: assigned.name, values, confirmed };
+  }
   const { status, data } = await postJson('/api/start', body);
   if (status === 409) message('Es läuft bereits ein Lauf.');
   else if (status === 400) message(data.error || 'Modell nicht verfügbar.');
   else if (status === 422) message('Eingabe ungültig: ' + (data.fields || []).join(', '));
   else if (status !== 202) message('Start fehlgeschlagen (' + status + ').');
+}
+
+function onStart(event) {
+  event.preventDefault();
+  return startRun(true);
+}
+
+function onStartWithoutPlan() {
+  clearAssignment();
+  return startRun(false);
 }
 
 async function onStop() {
@@ -341,16 +459,20 @@ $('input-form').addEventListener('submit', async (submitEvent) => {
 });
 $('start-form').addEventListener('submit', onStart);
 $('stop').addEventListener('click', onStop);
+$('assign').addEventListener('click', onAssign);
+$('start-without-plan').addEventListener('click', onStartWithoutPlan);
 $('confirm-yes').addEventListener('click', () => answer(true));
 $('confirm-no').addEventListener('click', () => answer(false));
 $('template').addEventListener('change', () => {
   const template = currentTemplate();
   if (template) $('goal').value = template.goal;
   goalDirty = false;
+  clearAssignment();
   updateGoalHint();
 });
 $('goal').addEventListener('input', () => {
   goalDirty = true;
+  clearAssignment();
   updateGoalHint();
 });
 
