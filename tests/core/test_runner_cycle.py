@@ -487,6 +487,19 @@ def test_cycle_limit_is_configurable() -> None:
     assert cr.outcomes == [OUT.EXECUTED, OUT.NO_PROGRESS, OUT.LOOP_DETECTED]
 
 
+def test_action_sequences_differing_only_in_expectation_are_the_same() -> None:
+    # Abschnitt 3: Aktionen werden wie bei der bisherigen Schleifenregel verglichen, also ohne
+    # `expectation`. cycle_limit = 1: Rückkehr bei 2 mit (X, Y) ist neu → Warnung; Rückkehr bei 4
+    # mit denselben Klicks, nur mit anderer Erwartung, ist wiederholt → Ende.
+    first = [click(95, 70, expectation="Dialog öffnet"), click(96, 70, expectation="Dialog zu")]
+    second = [click(95, 70, expectation="jetzt aber"), click(96, 70)]
+    script = [decision(a) for a in (*first, *second)]
+    start, after = screens_with_returns(4, {2: 2, 4: 2})
+    cr = run_cycle(script, start, after, config=RunConfig(cycle_limit=1))
+    assert_cycle_end(cr, steps=4)
+    assert cr.outcomes == [OUT.EXECUTED, OUT.NO_PROGRESS, OUT.EXECUTED, OUT.LOOP_DETECTED]
+
+
 def test_cycle_span_is_configurable() -> None:
     # cycle_limit = 2, cycle_span = 2, immer derselbe Klick T, Rückkehren bei 2, 4, 6, 7 (k = 2,
     # Folge (T, T)). Wiederholt: 4, 6, 7. 4 und 6 liegen nicht in 2 Aktionen, 6 und 7 schon.
