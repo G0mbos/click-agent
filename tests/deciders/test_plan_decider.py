@@ -434,3 +434,49 @@ def test_step_index_counts_executed_and_no_progress_capped(
     else:
         assert decision.action == step
         assert executor.contexts == []
+
+
+# --- Nachtests (Mutation Testing): genaue Texte, SPEC-PLANER 1.3 -------------------------------
+
+
+def test_finish_after_last_step_has_exact_rationale_and_reason() -> None:
+    decision = PlanDecider(plan(), must_not_be_called()).decide(context(executed(5)))
+
+    assert decision.rationale == "Plan barbuchung, Ende"
+    assert isinstance(decision.action, Finish)
+    assert decision.action.reason == "Plan barbuchung vollständig ausgeführt"
+
+
+def test_click_step_rationale_is_exactly_prefix_colon_executor_rationale() -> None:
+    executor = ScriptedExecutor(click_answer(rationale="Konto 4910 steht links oben."))
+
+    decision = PlanDecider(plan(), executor).decide(context(executed(1)))
+
+    assert decision.rationale == "Plan barbuchung, Schritt 2/5: Konto 4910 steht links oben."
+
+
+def test_click_step_with_empty_executor_rationale_has_only_the_prefix() -> None:
+    executor = ScriptedExecutor(click_answer(rationale=""))
+
+    decision = PlanDecider(plan(), executor).decide(context(executed(3)))
+
+    assert decision.rationale == "Plan barbuchung, Schritt 4/5"
+
+
+def test_click_step_returns_left_button_for_ordinary_executor_click() -> None:
+    """Absicht festhalten: Plan-Klicks sind immer Linksklicks."""
+    decision = PlanDecider(plan(), ScriptedExecutor(click_answer())).decide(context(executed(1)))
+
+    assert isinstance(decision.action, Click)
+    assert decision.action.button == "left"
+
+
+def test_wrong_action_kind_message_names_step_and_both_kinds_exactly() -> None:
+    answer = Decision(action=TypeText(text="4910"), usage=executor_usage(), rationale="r")
+
+    with pytest.raises(DecisionError) as caught:
+        PlanDecider(plan(), ScriptedExecutor(answer)).decide(context(executed(1)))
+
+    assert str(caught.value) == (
+        "Plan barbuchung, Schritt 2/5: erwartet wurde click, geliefert wurde type_text"
+    )

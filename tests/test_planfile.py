@@ -644,3 +644,140 @@ def test_any_value_is_inserted_literally(tmp_path: Path, a: str, b: str) -> None
         GroundStep(target=b, count=1),
         GroundStep(target=f"Ziel {a}", count=2),
     )
+
+
+# --- Nachtests (Mutation Testing): genaue Meldungen, SPEC-PLANER 1.3 ----------------------------
+
+_GOOD_STEP = "      - kind: key\n        keys: [Tab]\n"
+
+
+def _steps_with_bad_at(position: int, bad: str) -> str:
+    """Drei Schritte; an `position` (1-basiert) steht der fehlerhafte Schritt."""
+    return "".join(bad if number == position else _GOOD_STEP for number in (1, 2, 3))
+
+
+@pytest.mark.parametrize("position", [1, 3])
+def test_undeclared_placeholder_message_names_one_based_step(tmp_path: Path, position: int) -> None:
+    bad = '      - kind: type_text\n        text: "{unbekannt}"\n'
+    path = write_plan(tmp_path, single_plan(_steps_with_bad_at(position, bad)))
+    with pytest.raises(PlanError) as caught:
+        load_plan(path, "p", {})
+    assert str(caught.value) == (
+        f"Plan p, Schritt {position}: Platzhalter 'unbekannt' ist nicht deklariert"
+    )
+
+
+@pytest.mark.parametrize("position", [1, 3])
+def test_stray_brace_message_names_one_based_step(tmp_path: Path, position: int) -> None:
+    bad = '      - kind: click\n        target: "Konto {"\n'
+    path = write_plan(tmp_path, single_plan(_steps_with_bad_at(position, bad)))
+    with pytest.raises(PlanError) as caught:
+        load_plan(path, "p", {})
+    assert str(caught.value) == (
+        f"Plan p, Schritt {position}: einzelne, doppelte oder verschachtelte geschweifte Klammern"
+    )
+
+
+@pytest.mark.parametrize("position", [1, 3])
+def test_invalid_name_in_braces_message_names_one_based_step(tmp_path: Path, position: int) -> None:
+    bad = '      - kind: double_click\n        target: "Konto {Gross}"\n'
+    path = write_plan(tmp_path, single_plan(_steps_with_bad_at(position, bad)))
+    with pytest.raises(PlanError) as caught:
+        load_plan(path, "p", {})
+    assert str(caught.value) == (
+        f"Plan p, Schritt {position}: ungültiger Platzhaltername in Klammern "
+        "(erlaubt: [a-z_][a-z0-9_]*)"
+    )
+
+
+def test_unknown_plan_message_is_exact(tmp_path: Path) -> None:
+    path = write_plan(tmp_path, VALID_PLAN)
+    with pytest.raises(PlanError) as caught:
+        load_plan(path, "gibt_es_nicht", {})
+    assert str(caught.value) == "Plan 'gibt_es_nicht' nicht in programm.yaml gefunden"
+
+
+_THREE_PLACEHOLDERS = "{datum: Datum, betrag: Betrag, konto: Konto}"
+
+
+def test_missing_values_message_lists_all_names_sorted_and_comma_separated(
+    tmp_path: Path,
+) -> None:
+    path = write_plan(tmp_path, single_plan(_GOOD_STEP, _THREE_PLACEHOLDERS))
+    with pytest.raises(PlanError) as caught:
+        load_plan(path, "p", {"konto": "4910"})
+    assert str(caught.value) == "Plan p: Wert fehlt für betrag, datum"
+
+
+def test_undeclared_values_message_lists_all_names_sorted_and_comma_separated(
+    tmp_path: Path,
+) -> None:
+    path = write_plan(tmp_path, single_plan(_GOOD_STEP))
+    with pytest.raises(PlanError) as caught:
+        load_plan(path, "p", {"zweit": "x", "erst": "y"})
+    assert str(caught.value) == "Plan p: Wert für nicht deklarierten Platzhalter erst, zweit"
+
+
+def test_empty_values_message_lists_all_names_sorted_and_comma_separated(
+    tmp_path: Path,
+) -> None:
+    path = write_plan(tmp_path, single_plan(_GOOD_STEP, _THREE_PLACEHOLDERS))
+    with pytest.raises(PlanError) as caught:
+        load_plan(path, "p", {"datum": "", "betrag": "", "konto": "4910"})
+    assert str(caught.value) == "Plan p: leerer Wert für betrag, datum"
+
+
+def test_validation_message_names_file_field_path_and_error_text(tmp_path: Path) -> None:
+    path = write_plan(tmp_path, single_plan('      - kind: click\n        target: ""\n'))
+    with pytest.raises(PlanError) as caught:
+        load_plan(path, "p", {})
+    message = str(caught.value)
+    assert message.startswith("Plandatei ungültig (programm.yaml): ")
+    assert "plans.p.steps.0.click.target: String should have at least 1 character" in message
+
+
+def test_validation_message_joins_several_problems_with_semicolon(tmp_path: Path) -> None:
+    steps = (
+        _GOOD_STEP
+        + '      - kind: click\n        target: ""\n'
+        + "      - kind: key\n        keys: [ctrl, ctrl]\n"
+    )
+    path = write_plan(tmp_path, single_plan(steps))
+    with pytest.raises(PlanError) as caught:
+        load_plan(path, "p", {})
+    message = str(caught.value)
+    assert message.startswith("Plandatei ungültig (programm.yaml): ")
+    problems = message.removeprefix("Plandatei ungültig (programm.yaml): ").split("; ")
+    assert "plans.p.steps.1.click.target: String should have at least 1 character" in problems
+    assert any(p.startswith("plans.p.steps.2.key.keys: Value error, ") for p in problems)
+
+
+def test_validation_message_contains_no_input_values(tmp_path: Path) -> None:
+    steps = f"      - kind: wait\n        seconds: {PRIVATE_VALUE}\n"
+    path = write_plan(tmp_path, single_plan(steps))
+    with pytest.raises(PlanError) as caught:
+        load_plan(path, "p", {})
+    message = str(caught.value)
+    assert "plans.p.steps.0.wait.seconds: " in message
+    assert PRIVATE_VALUE not in message
+
+
+def test_missing_file_message_names_file_and_error_kind(tmp_path: Path) -> None:
+    with pytest.raises(PlanError) as caught:
+        load_plan(tmp_path / "fehlt.yaml", "buchung", VALUES)
+    assert str(caught.value) == "Plandatei nicht lesbar: fehlt.yaml (FileNotFoundError)"
+
+
+def test_non_utf8_file_message_names_file_and_error_kind(tmp_path: Path) -> None:
+    path = tmp_path / "kaputt.yaml"
+    path.write_bytes(b"\xff\xfe plans: {}\n")
+    with pytest.raises(PlanError) as caught:
+        load_plan(path, "p", {})
+    assert str(caught.value) == "Plandatei nicht lesbar: kaputt.yaml (UnicodeDecodeError)"
+
+
+def test_invalid_yaml_message_names_file(tmp_path: Path) -> None:
+    path = write_plan(tmp_path, "plans: [nicht geschlossen\n  - : :\n")
+    with pytest.raises(PlanError) as caught:
+        load_plan(path, "p", {})
+    assert str(caught.value) == "Plandatei ist kein gültiges YAML: programm.yaml"
