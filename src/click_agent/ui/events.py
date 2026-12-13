@@ -26,6 +26,7 @@ _PROBLEMS = frozenset(
         RunEvent.DENY,
         RunEvent.REJECTED,
         RunEvent.LOOP_DETECTED,
+        RunEvent.NO_PROGRESS,
         RunEvent.SCREEN_MISMATCH,
         RunEvent.GOAL_REJECTED_REPEATEDLY,
     }

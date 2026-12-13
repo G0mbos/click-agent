@@ -414,6 +414,11 @@ def _note(record: StepRecord | None) -> str:
         return f"(not executed: {record.detail})"
     if record.outcome is StepOutcome.GOAL_NOT_MET:
         return _NOT_FINISHED
+    if record.outcome is StepOutcome.NO_PROGRESS and record.cycle_steps is not None:
+        return (
+            f"(no progress? the screen looks the same as {record.cycle_steps} steps ago; "
+            "if those steps had no effect, try a different way)"
+        )
     if record.outcome is StepOutcome.HUMAN_ANSWER:
         return f"Answer from the user: {record.detail}"
     return ""
