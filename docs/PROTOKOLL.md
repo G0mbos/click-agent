@@ -18,6 +18,22 @@
 
 ---
 
+## 2026-12-13 – Übergabe beim Compact erzwingen
+**Problem:** Der Auto-Compact verliert den Arbeitsstand. Der Agent sieht den Kontextfüllstand nicht und bemerkt den Compact erst danach; eine Textregel „vorher Übergabe schreiben“ greift deshalb nicht.
+**Ansätze:** (A) Hooks schreiben die Übergabe aus der Compact-Zusammenfassung: PreCompact gibt die Gliederung vor, PostCompact speichert, SessionStart weist darauf hin. (B) Warnung bei 80 % über eine Brücke aus Statuszeile und Hook, das Modell schreibt die Übergabe selbst. (C) Kombination aus A und B.
+**Gewählt:** A, dazu `idleCompaction: false`. Grund: greift bei jedem Compact, keine Zusatzkosten, nur dokumentierte Schnittstellen, gut testbar.
+**Verworfen:** B vorerst, weil die Brücke über die Statuszeile nicht offiziell abgesichert ist, nicht bei jedem Compact greift und das Modell die Warnung übergehen kann. Den Compact blockieren, bis eine Übergabe existiert, weil ein blockierter Auto-Compact den laufenden Request scheitern lassen kann. Den Auto-Compact abschalten, weil die Sitzung am Limit hart endet.
+**Ergebnis:** Commits 80ada86 (Tests) und 196a0c4 (Hook und Einstellungen), 120 Tests grün, Coverage 87 %; Praxistest beim nächsten echten Compact.
+
+## 2026-12-13 – Barbuchung in GnuCash vollständig per Tastatur, ohne Modell
+**Problem:** GUI-Owl scheiterte bei der Barbuchung an zwei Stellen: am verschachtelten Kontenbaum (SKR03-Vorlage, „1000 Kasse“ liegt unter „Aktiva:Finanzkonten 1“) und an der Zahl der Tabs bis zur Betragsspalte. Anleitungen aus dem Netz (Handbuch, Release Notes, Mailingliste) decken grob 60–70 % des Ablaufs ab; genau diese beiden Stellen fehlen dort.
+**Ansätze:** Auf dem Testmandanten in der Sandbox eine reine Tastenfolge ausprobieren, ohne Modell, und mit den SQLite-Prüfungen der Aufgabe `gnucash-porto` kontrollieren.
+**Gewählt:** Bei der Planerstellung gilt „Tastatur vor Maus“. Pläne nutzen, wo möglich, Tastenkürzel und Suchdialoge statt Klicks im Baum. Solche Schritte führt der Harness nach SPEC-PLANER selbst aus, ohne Modell. Grund: vorhersagbar und kostenlos. Klick-Schritte mit Grounding durch das Modell bleiben für Schritte ohne Tastenweg. Eine Web-Recherche als erste Stufe der Planerstellung lohnt sich, aber nur zusammen mit einem Pflicht-Probelauf auf dem Testmandanten. Der Suchauftrag nennt Version, Sprache, Kontenvorlage und den Vorrang der Tastatur.
+**Verworfen:** einen Plan allein aus Web-Anleitungen übernehmen. Grund: Die vorlagenspezifischen Stellen (Baumtiefe, Spaltennamen, Zahl der Tabs) fehlen dort.
+**Ergebnis:** In einem frischen Container lief die Folge am Stück durch (23 Schritte, nur Tasten und Texteingaben); beide SQLite-Prüfungen der Aufgabe waren erfüllt.
+- **Folge:** (1) Strg+I („Konto suchen“), Kontoname tippen, Enter. (2) Shift+Tab, Enter: Sprung zum Konto, der Baum klappt dabei selbst auf. (3) Kontonummer tippen (Tippsuche im Baum), Enter: das Register öffnet sich, der Cursor steht im Datum. (4) Datum, Tab, Nummer, Tab, Beschreibung, Tab. (5) Kontonummer, Tab: GnuCash ergänzt den vollen Kontonamen. (6) Tab (Spalte „Empfangen“), Tab (Spalte „Ausgabe“), Betrag, Enter.
+- **Fallen** (nur durch Ausprobieren gefunden): Enter direkt nach dem Sprung öffnet das Register „Aktiva“, weil der Sprung die Zielzeile markiert, der Tastaturfokus aber auf der obersten Zeile bleibt; erst die Tippsuche setzt ihn um. Strg+O öffnet eine Datei, kein Konto. Bei einer Kasse heißen die Betragsspalten „Empfangen“ und „Ausgabe“.
+
 ## 2026-12-13 – Woher die Pläne kommen: Ausführung und Planerstellung getrennt
 **Problem:** GUI-Owl fehlt Programmwissen. Offen war, wie Pläne entstehen, ohne dass Claude echte Daten sieht.
 **Ansätze:**
