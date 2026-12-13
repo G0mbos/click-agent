@@ -18,6 +18,13 @@
 
 ---
 
+## 2026-12-13 – Zuordnen von Freitext zu Plänen: zweistufig mit GUI-Owl, lokale Normalisierung, Sperre mit Nachfrage
+**Problem:** Freitext soll lokal einem Plan zugeordnet und Werte sollen extrahiert werden; unklar, ob GUI-Owl-1.5-8B als reines Textmodell das zuverlässig kann.
+**Ansätze:** Einstufig (ein Schema mit `anyOf` über alle Pläne) oder zweistufig (Planwahl, dann Werte); Formate im Schema per `pattern` erzwingen oder lokal prüfen; nicht wörtlich gefundene Werte nur markieren oder sperren.
+**Gewählt:** Zweistufig; kein `pattern` im Schema, Normalisierung lokal (`format` datum/betrag, `muster`, `vorgabe`); keine echten Beispielwerte im Prompt; Werte, die nicht im Text stehen, sperren den Start, die Seite fragt je Feld konkret nach (bestätigen per Häkchen oder ändern); der Server prüft beim Start erneut. Grund: Formatzwang im Modell erzeugt gültig aussehende falsche Werte; lokale Prüfung ist deterministisch und testbar; ein erfundener Wert darf nicht unbemerkt gebucht werden.
+**Verworfen:** Einstufig (größeres Schema, Fehler schwerer zuzuordnen); nur Warnung bei nicht gefundenen Werten (zu leicht zu übersehen); Werte verwerfen statt nachfragen (unnötige Tipparbeit, wenn der Wert stimmt).
+**Ergebnis:** Live-Test vor der Spezifikation (16 Freitexte, vLLM 0.34 structured outputs, lokal ohne Kosten): Planwahl 16/16 richtig in ca. 0,2 s, zwei Injection-Versuche ohne Wirkung; Werte immer gültiges JSON in ca. 3 s, aber nicht immer wörtlich (Betrag ohne Währung 5/10, Stichwort als Satzteil 3/10, „4530 Kfz-Kosten“ statt „4530“, Kassenname aus Beispielwert im Prompt übernommen); ungültiges Schema führt zu HTTP 400 „Grammar error“. Spezifikation `docs/SPEC-ZUORDNEN.md` 1.0.
+
 ## 2026-12-13 – Planer umgesetzt: strenge Platzhalterprüfung und Übergangslösung in der Demo-UI
 **Problem:** Pläne enthalten Platzhalter in geschweiften Klammern. Ein Tippfehler im Plan (falscher Name, lose oder doppelte Klammer) würde sonst als Text ins Zielprogramm eingegeben. Außerdem kann in der Demo-UI der Zieltext einer Plan-Vorlage von Hand geändert werden; eine Zuordnung von Freitext zu Plänen gibt es noch nicht.
 **Ansätze:** Ungültige Klammern wörtlich übernehmen, mit Escape (`{{ }}`) erlauben oder alles ablehnen. Demo-UI: geänderten Text trotzdem mit Plan ausführen oder ohne Plan.

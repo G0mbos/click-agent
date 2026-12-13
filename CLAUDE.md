@@ -36,6 +36,7 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Spezifikation Messreihe und Metriken: Mess-Skript, Bericht, 7 weitere GnuCash-Aufgaben (M3b, Baustein 15) | [docs/SPEC-MESSREIHE.md](docs/SPEC-MESSREIHE.md) |
 | Spezifikation Zyklus-Erkennung mit Rückmeldung an das Modell (M3b, Baustein 16) | [docs/SPEC-ZYKLUS.md](docs/SPEC-ZYKLUS.md) |
 | Spezifikation Planer: Plan schrittweise ausführen, Platzhalter, Planformat (M3d, Baustein 17) | [docs/SPEC-PLANER.md](docs/SPEC-PLANER.md) |
+| Spezifikation Zuordnen: Freitext lokal mit GUI-Owl einem Plan zuordnen, Werte prüfen und bestätigen (M3d, Baustein 19) | [docs/SPEC-ZUORDNEN.md](docs/SPEC-ZUORDNEN.md) |
 | Kontextgröße, Subagent-Limits, Übergaben (`.claude/handoffs/`) | [docs/RECHERCHE-KONTEXT.md](docs/RECHERCHE-KONTEXT.md) |
 | Teststrategie (Test-first, Testarten, keine Typfehler) | [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md) |
 | Code-Regeln (laden automatisch bei Code-Dateien) | [.claude/rules/code.md](.claude/rules/code.md) |

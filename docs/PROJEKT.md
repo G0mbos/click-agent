@@ -159,7 +159,7 @@ Keine Deadline. Die Reihenfolge ist empfohlen:
 | 3b | Zwischenmeilenstein 2: Das Beispiel-Zielprogramm in der Sandbox bereitstellen, mit Testdaten und prüfbarem Endzustand | in Arbeit: 3 Aufgaben bereit (2026-12-10), 7 weitere nach `docs/SPEC-MESSREIHE.md` |
 | 3c | Baustein 16: Zyklus-Erkennung mit Rückmeldung an das Modell, siehe `docs/SPEC-ZYKLUS.md` | erledigt (2026-12-13) |
 | 3d | Baustein 17: Planer. Der Harness gibt GUI-Owl immer nur den aktuellen Schritt aus einem geprüften Plan mit Platzhaltern und zählt selbst mit, siehe `docs/SPEC-PLANER.md` | erledigt (2026-12-13): Probelauf gnucash-porto-plan erfolgreich (18 Schritte, goal_met, ohne Modell, 0 Tokens) |
-| 3d1 | Baustein 19: Freitext lokal einem vorhandenen Plan zuordnen (GUI-Owl als Textmodell), Platzhalterwerte vom Nutzer bestätigen lassen | nächster Schritt |
+| 3d1 | Baustein 19: Freitext lokal einem vorhandenen Plan zuordnen (GUI-Owl als Textmodell), Platzhalterwerte vom Nutzer bestätigen lassen | in Arbeit (Spezifikation `docs/SPEC-ZUORDNEN.md`, 2026-12-13) |
 | 3d2 | Baustein 18: Pläne erstellen (Web-Recherche, Probelauf auf Testmandant; Claude sieht nur die anonymisierte Aufgabe) | folgt nach 3d1 |
 | 3e | Große Messreihe (GUI-Owl gegen Haiku) | zurückgestellt, bis GUI-Owl Aufgaben löst |
 | 4 | Deterministische Teile herausziehen, Verifikation und Caching ergänzen | offen |
