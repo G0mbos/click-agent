@@ -92,6 +92,7 @@ only_mutate = [
     "src/click_agent/values.py",
     "src/click_agent/assign.py",
     "src/click_agent/sandbox/goal.py",
+    "src/click_agent/plancreate.py",
 ]
 # Tests lesen sandbox/ (Aufgaben, Pläne); mutmut kopiert sie sonst nicht in mutants/.
 also_copy = ["sandbox"]
@@ -116,6 +117,12 @@ pytest_add_cli_args_test_selection = [
     "tests/sandbox/test_file_goal_check.py",
     "tests/sandbox/test_sqlite_goal_params.py",
     "tests/sandbox/test_zuordnen_plan.py",
+    "tests/test_plancreate_anonymize.py",
+    "tests/test_plancreate_draft.py",
+    "tests/test_plancreate_flow.py",
+    "tests/test_plancreate_loop.py",
+    "tests/test_plancreate_probe.py",
+    "tests/test_plancreate_save.py",
 ]
 # Coverage pro Mutant aus (addopts enthält --cov; "-p no:cov" würde mit Exit 4 abbrechen).
 pytest_add_cli_args = ["--no-cov"]

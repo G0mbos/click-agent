@@ -926,7 +926,7 @@ def create_flow(text: str, program: str, deps: CreateDeps, *, testdaten: bool) -
     return 0
 
 
-class DockerProber:  # pragma: no cover  (startet echte Container und prüft GUI-Owl im Netz)
+class DockerProber:  # pragma: no cover, no mutate block  (echte Container, Netz)
     """Probelauf im Container mit den Beispielwerten (SPEC-PLAN-ERSTELLEN, Abschnitt 6)."""
 
     def __init__(self, out: Path, program: str, env_file: Path | None = None) -> None:
