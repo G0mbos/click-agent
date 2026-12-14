@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import IO, get_args
 
+from openai.types.chat import ChatCompletion
 from pydantic import (
     ValidationError,
 )
@@ -19,7 +21,7 @@ from pydantic import (
 from click_agent.core.protocols import Decider, Environment, RecordedEvent
 from click_agent.core.runner import RunConfig, RunnerDeps, RunResult, run
 from click_agent.core.state_machine import RunState
-from click_agent.deciders.claude import ClaudeConfig, ClaudeDecider
+from click_agent.deciders.claude import ClaudeConfig, ClaudeDecider, ClaudeModel
 from click_agent.deciders.claude_client import (
     AnthropicMessagesClient,
     ClaudeSettings,
@@ -50,6 +52,7 @@ from click_agent.model_choice import (
 from click_agent.model_choice import (
     ModelChoice as ModelChoice,
 )
+from click_agent.plancreate import PROGRAMS, CreateDeps, DockerProber, create_flow
 from click_agent.planfile import ResolvedPlan
 from click_agent.record.jsonl import JsonlRecorder, events_path
 from click_agent.sandbox.browser import BrowserEnvironment, CdpPageDriver
@@ -172,7 +175,74 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     series_parser.add_argument("--image", default=DEFAULT_IMAGE)
     report_parser = eval_sub.add_parser("report", help="Bericht aus einem Serienordner erzeugen")
     report_parser.add_argument("directory", type=Path)
+    plan_parser = sub.add_parser("plan", help="Pläne verwalten")
+    plan_sub = plan_parser.add_subparsers(dest="plan_command", required=True)
+    create_parser = plan_sub.add_parser("create", help="Plan aus einer Aufgabe erstellen")
+    create_parser.add_argument("--program", choices=sorted(PROGRAMS), required=True)
+    create_parser.add_argument("--model", choices=sorted(_PLAN_MODELS), default="sonnet")
+    create_parser.add_argument("--testdaten", action="store_true")
+    create_parser.add_argument("--out", type=Path, default=Path("out"))
+    create_parser.add_argument("text")
     return parser.parse_args(argv)
+
+
+_PLAN_MODELS: dict[str, ClaudeModel] = {
+    "sonnet": "claude-sonnet-5-5",
+    "haiku": "claude-haiku-5-5",
+}
+
+
+class _LazyChat:  # pragma: no cover  (nur mit echten Einstellungen und Netz)
+    """GUI-Owl-Client, der erst beim ersten Aufruf gebaut wird.
+
+    So entsteht beim Start keine Verbindung und ungültige Einstellungen melden sich mit einem
+    klaren Hinweis (ohne Key) statt mit einem Abbruch vor dem Ablauf; der Ablauf scheitert dann
+    geschlossen in der Anonymisierung.
+    """
+
+    def __init__(self, config: GuiOwlConfig) -> None:
+        self._config = config
+        self._client: OpenAIChatClient | None = None
+
+    def create(self, params: Mapping[str, object]) -> ChatCompletion:
+        if self._client is None:
+            settings = _gui_owl_settings()
+            if settings is None:
+                print(
+                    "Fehler: GUI_OWL_API_KEY fehlt oder ist ungültig, oder GUI_OWL_BASE_URL "
+                    "ist nicht erlaubt (Umgebungsvariablen prüfen).",
+                    file=sys.stderr,
+                )
+                raise RuntimeError("GUI-Owl-Einstellungen ungültig")
+            self._client = OpenAIChatClient(build_openai(settings, self._config))
+        return self._client.create(params)
+
+
+def _plan_main(args: argparse.Namespace) -> int:
+    claude = _claude_settings()
+    if claude is None:
+        print(
+            "Fehler: ANTHROPIC_API_KEY fehlt oder ist ungültig (Umgebungsvariable prüfen).",
+            file=sys.stderr,
+        )
+        return 2
+    model = _PLAN_MODELS[args.model]
+    claude_config = ClaudeConfig(model=model)
+    owl_config = GuiOwlConfig()
+    env_file = Path(".env")
+    deps = CreateDeps(
+        gui_owl=_LazyChat(owl_config),
+        gui_owl_model=owl_config.model,
+        claude=AnthropicMessagesClient(build_anthropic(claude, claude_config)),
+        claude_model=model,
+        prober=DockerProber(args.out, args.program, env_file if env_file.exists() else None),
+        confirm=lambda prompt: input(prompt).strip().lower() in ("j", "ja", "y", "yes"),
+        show=print,
+        plans_dir=Path("sandbox/plans"),
+        tasks_dir=Path("sandbox/tasks"),
+        out=args.out,
+    )
+    return create_flow(args.text, args.program, deps, testdaten=args.testdaten)
 
 
 def _id_list(text: str) -> tuple[str, ...]:
@@ -234,6 +304,18 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
     except subprocess.TimeoutExpired:
         process.kill()
         process.wait()
+
+
+def _save_final_screenshot(path: Path) -> None:  # pragma: no cover  (braucht X11 im Container)
+    """Schlussbild des Bildschirms für den Probelauf; Fehler brechen den Lauf nie ab."""
+    with contextlib.suppress(OSError, subprocess.SubprocessError):
+        subprocess.run(  # noqa: S603  (feste Argumentliste, keine Shell)
+            ["import", "-window", "root", f"png:{path}"],  # noqa: S607  (ImageMagick im Image)
+            timeout=15,
+            check=False,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
 
 
 def _claude_settings() -> ClaudeSettings | None:
@@ -350,6 +432,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parse(argv)
     if args.command == "eval":
         return _eval_main(args)
+    if args.command == "plan":
+        return _plan_main(args)
     if args.command == "ui":
         from click_agent.ui.live import serve
 
@@ -431,6 +515,7 @@ def _run_task(  # pragma: no cover
             time.sleep(taskfile.startup_seconds)
             result = run(taskfile.task, deps, RunConfig(budget=taskfile.budget))
         finally:
+            _save_final_screenshot(out / f"{taskfile.task.id}-ende.png")
             _stop(process)
     print(format_summary(result))
     return 0 if result.state is RunState.ERFOLG else 1
