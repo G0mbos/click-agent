@@ -18,6 +18,25 @@
 
 ---
 
+## 2026-12-14 – Baustein 18 ohne Knowledge Base; Haiku 5.5 löst die GnuCash-Aufgaben, GUI-Owl nicht
+**Problem:** GUI-Owl-1.5-8B löste am 2026-12-11 keine der 32 GnuCash-Läufe. Offen war, ob Aufgaben und Aufbau lösbar sind und wie Pläne entstehen, ohne dass Claude echte Werte sieht.
+**Ansätze:**
+- **Messung Haiku 5.5** auf denselben 32 Läufen (2 Probeläufe plus 5 Prompt-Varianten × 2 Aufgaben × 3): 32/32 Ziel erreicht (Zielprüfung in der Datenbank), Median 12 Schritte und 29 s, gesamt 0,17 $. GUI-Owl-1.5-8B: 0/32. Pläne im Prompt erhöhten bei Haiku die Schritte (15–16 statt 10–12). Folgerung: Aufgabe und Aufbau sind lösbar, GUI-Owl scheitert am Modell.
+- **Einordnung:** GUI-Owl-1.5-8B erreicht 52,3 % auf OSWorld-Verified (Herstellerangabe, Einzelmodell ohne Planer), auf OpenComputer (arXiv 2605.19769, 33 fremde Desktop-Programme) nur 5,7 %. Der Vorgänger GUI-Owl v1 wurde laut eigenem Paper per RL in der OSWorld-Umgebung trainiert. Haiku 5.5 hat keinen OSWorld-Verified-Wert; Anthropic nennt 72,4 % auf OSWorld 2.1 (nur der Offline-Teil, 82 Aufgaben, Teilpunkte). Korrektur: Die Angabe „50 Schritte“ für die 8B-Messung von GUI-Owl im Eintrag vom 2026-12-11 ist durch keine Primärquelle belegt; der Wert „72 %“ in der Modelltabelle früherer Einträge meint den Offline-Teil mit Teilpunkten.
+- **Nachtrainieren von GUI-Owl:** Claude-Ausgaben dürfen laut Anthropic-Nutzungsrichtlinie ohne Genehmigung nicht zum Training eines Modells verwendet werden; 32 gleichartige Läufe wären zu wenig; Risiko Überanpassung.
+- **Offenes Modell mit besserem Transfer:** Qwen3.5-27B (Apache-2.0) erreicht 32,3 % auf OpenComputer, passt aber nur in 4 Bit knapp auf 20 GB VRAM.
+- **Baustein 18:** mit oder ohne Knowledge Base bzw. Web-Recherche; Probelauf mit echten oder mit Beispielwerten; Anonymisierung manuell oder automatisch.
+**Gewählt:**
+- **Ohne Knowledge Base und Web-Recherche.** Grund: erst messen, ob Vorwissen von Claude plus Probelauf und Korrektur ausreicht.
+- **Ablauf:** Entwurf, Probelauf, bis 3 Korrekturen.
+- **Anonymisierung:** automatisch und lokal durch GUI-Owl, mit Nachprüfung durch den Harness und Freigabe vor dem Senden. Grund: Daten nach außen brauchen eine Bestätigung.
+- **Probelauf mit Beispielwerten** von Claude statt mit echten Werten. Grund: Screenshots des Probelaufs gehen bei der Korrektur an Claude.
+- **Prüfabfragen** schlägt Claude vor, der Nutzer gibt sie frei.
+- **Test:** 7 GnuCash-Aufgaben × 3 Läufe, nur GnuCash. Claude darf Screenshots des Testmandanten sehen (Testdaten).
+- **Nachtrainieren vorerst nicht.** Falls später: eigene Demonstrationen oder per Zielprüfung bestätigte GUI-Owl-Läufe. Qwen3.5-27B ist Kandidat für einen späteren Test, noch nicht entschieden.
+**Verworfen:** Nachtraining mit Claude-Läufen (Nutzungsrichtlinie, zu wenige Daten, Überanpassung); Probelauf mit echten Werten (Werte wären auf Screenshots an Claude sichtbar).
+**Ergebnis:** Spezifikation `docs/SPEC-PLAN-ERSTELLEN.md` 1.0.
+
 ## 2026-12-13 – Zuordnen von Freitext zu Plänen: zweistufig mit GUI-Owl, lokale Normalisierung, Sperre mit Nachfrage
 **Problem:** Freitext soll lokal einem Plan zugeordnet und Werte sollen extrahiert werden; unklar, ob GUI-Owl-1.5-8B als reines Textmodell das zuverlässig kann.
 **Ansätze:** Einstufig (ein Schema mit `anyOf` über alle Pläne) oder zweistufig (Planwahl, dann Werte); Formate im Schema per `pattern` erzwingen oder lokal prüfen; nicht wörtlich gefundene Werte nur markieren oder sperren.
