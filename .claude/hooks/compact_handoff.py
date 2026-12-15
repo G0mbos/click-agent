@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+import time
 from collections.abc import Callable, Mapping, Sequence
 from datetime import date, datetime
 from pathlib import Path
@@ -34,6 +35,8 @@ MAX_SLUG = 60
 GIT_TIMEOUT_SECONDS = 5
 MAX_SUFFIX_TRIES = 1000
 SESSION_LABEL = "Session-ID: "
+START_WAIT_SECONDS = 10
+START_POLL_SECONDS = 0.2
 
 
 def project_root() -> Path:
@@ -195,7 +198,13 @@ def write_handoff(payload: Mapping[str, object], root: Path, now: datetime, git:
     raise FileExistsError(f"keine freie Übergabedatei für {slug}")
 
 
-def session_start_hint(payload: Mapping[str, object], root: Path) -> str | None:
+def session_start_hint(
+    payload: Mapping[str, object],
+    root: Path,
+    *,
+    sleep: Callable[[float], None] = time.sleep,
+    monotonic: Callable[[], float] = time.monotonic,
+) -> str | None:
     """Hinweis auf die neueste Übergabedatei dieser Session, nur bei ``source == "compact"``."""
     session_id = _text(payload, "session_id")
     if _text(payload, "source") != "compact" or not session_id:

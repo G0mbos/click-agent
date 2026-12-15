@@ -24,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -187,7 +188,8 @@ def test_pre_prints_instructions_regardless_of_trigger(tmp_path: Path, trigger: 
 def test_pre_does_not_write_a_handoff(tmp_path: Path) -> None:
     payload = {"session_id": SESSION, "hook_event_name": "PreCompact", "trigger": "auto"}
     run_main(["pre"], json.dumps(payload), tmp_path)
-    assert not handoffs(tmp_path).exists() or not any(handoffs(tmp_path).iterdir())
+    # Seit 2026-12-15 schreibt pre die Markerdatei .letzter-compact.json, aber nie eine Übergabe.
+    assert not handoffs(tmp_path).exists() or not list(handoffs(tmp_path).glob("*.md"))
 
 
 # --- branch_slug ----------------------------------------------------------------------
@@ -805,3 +807,604 @@ def test_settings_idle_compaction_disabled() -> None:
 
 def test_settings_guard_entry_unchanged() -> None:
     assert event_entries("PreToolUse") == [EXPECTED_GUARD_ENTRY]
+
+
+# =====================================================================================
+# Markerdatei, Subagent-Übergaben und Warten auf PostCompact (Spezifikation 2026-12-15)
+#
+# Fehlerbild 2026-12-15: Nach einem Auto-Compact zeigte der Hinweis auf eine alte
+# Übergabe (15:51, beim Compact eines Subagents mit derselben session_id geschrieben),
+# obwohl PostCompact um 17:28 die richtige Datei ``...-2.md`` schrieb. Ursachen:
+# (1) SessionStart läuft vor dem Ende von PostCompact, (2) Subagent-Übergaben tragen die
+# Session-ID des Hauptagenten.
+# =====================================================================================
+
+MARKER_NAME = ".letzter-compact.json"
+STALE_NOTE = " (möglicherweise veraltet, Zeitpunkt prüfen)"
+MARKER_TIME = datetime(2026, 12, 15, 17, 28, 41)
+OLD_TIME = datetime(2026, 12, 15, 15, 51, 0)
+BASE_NAME = "2026-12-15-compact-feat-plan-erstellen"
+AGENT_ID = "a1b2c3"
+AGENT_TYPE = "test-writer"
+
+
+class RunawayLoopError(BaseException):
+    """Bricht eine Warteschleife ab, die nie endet (BaseException: kein fail open fängt sie)."""
+
+
+class FakeClock:
+    """Gefälschte Uhr: ``sleep`` rückt ``monotonic`` vor und führt Aktionen nach n Polls aus."""
+
+    def __init__(self, actions: dict[int, list[tuple[Path, str]]] | None = None) -> None:
+        self.start = 1000.0
+        self.now = self.start
+        self.sleeps: list[float] = []
+        self.actions: dict[int, list[tuple[Path, str]]] = actions or {}
+
+    def monotonic(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        if len(self.sleeps) >= 1000:
+            raise RunawayLoopError("Warteschleife endet nicht")
+        self.sleeps.append(seconds)
+        self.now += seconds
+        for action in self.actions.get(len(self.sleeps), []):
+            path, content = action
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+
+    @property
+    def waited(self) -> float:
+        return self.now - self.start
+
+
+def marker_file(root: Path) -> Path:
+    return handoffs(root) / MARKER_NAME
+
+
+def write_marker(
+    root: Path,
+    *,
+    session_id: str = SESSION,
+    zeit: datetime = MARKER_TIME,
+    agent: str | None = None,
+) -> Path:
+    path = marker_file(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    data = {"session_id": session_id, "zeit": zeit.isoformat(timespec="seconds"), "agent": agent}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def handoff_text(
+    *,
+    zeitpunkt: datetime | None,
+    session_id: str = SESSION,
+    agent: tuple[str, str] | None = None,
+) -> str:
+    """Übergabe im Format von ``render_handoff``; ``agent`` = (agent_type, agent_id)."""
+    lines = [ch.HEADER, ""]
+    if zeitpunkt is not None:
+        lines.append(f"- Zeitpunkt: {zeitpunkt.strftime('%Y-%m-%d %H:%M')}")
+    lines += ["- Auslöser: auto", f"- Session-ID: {session_id}", "- Branch: feat/plan-erstellen"]
+    if agent is not None:
+        lines.append(f"- Agent: {agent[0]} ({agent[1]})")
+    lines += ["- Letzter Commit: 342655a x", "", "## Zusammenfassung", "", "Text", ""]
+    return "\n".join(lines)
+
+
+def put_handoff(
+    root: Path,
+    name: str,
+    *,
+    zeitpunkt: datetime | None,
+    mtime: float,
+    session_id: str = SESSION,
+    agent: tuple[str, str] | None = None,
+) -> Path:
+    text = handoff_text(zeitpunkt=zeitpunkt, session_id=session_id, agent=agent)
+    return make_handoff(root, name, text, mtime)
+
+
+def hint_with(payload: dict[str, object], root: Path, clock: FakeClock) -> str | None:
+    return ch.session_start_hint(payload, root, sleep=clock.sleep, monotonic=clock.monotonic)
+
+
+def stale_hints(root: Path, path: Path) -> set[str]:
+    rel = path.relative_to(root)
+    return {f"{HINT_PREFIX}{form}{STALE_NOTE}{HINT_SUFFIX}" for form in (rel.as_posix(), str(rel))}
+
+
+def sub_payload(**overrides: object) -> dict[str, object]:
+    return start_payload(agent_id=AGENT_ID, agent_type=AGENT_TYPE, **overrides)
+
+
+def read_marker(root: Path) -> dict[str, object]:
+    data = json.loads(marker_file(root).read_text(encoding="utf-8"))
+    assert isinstance(data, dict)
+    return data
+
+
+# --- Konstanten -----------------------------------------------------------------------
+
+
+def test_start_wait_constants() -> None:
+    assert ch.START_WAIT_SECONDS == 10
+    assert ch.START_POLL_SECONDS == 0.2
+
+
+def test_settings_session_start_timeout_covers_wait() -> None:
+    _, hook = compact_hooks("SessionStart", "start")[0]
+    timeout = hook.get("timeout")
+    assert isinstance(timeout, int | float)
+    assert timeout >= ch.START_WAIT_SECONDS + 5
+
+
+# --- pre: Markerdatei -----------------------------------------------------------------
+
+
+def pre_payload(**overrides: object) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "session_id": SESSION,
+        "transcript_path": TRANSCRIPT,
+        "hook_event_name": "PreCompact",
+        "trigger": "auto",
+        "custom_instructions": None,
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_pre_writes_marker_for_main_agent(tmp_path: Path) -> None:
+    code, out, _ = run_main(["pre"], json.dumps(pre_payload()), tmp_path)
+    assert code == 0
+    assert out.strip() == ch.instructions().strip()
+    data = read_marker(tmp_path)
+    assert set(data) == {"session_id", "zeit", "agent"}
+    assert data["session_id"] == SESSION
+    assert data["agent"] is None
+    zeit = data["zeit"]
+    assert isinstance(zeit, str)
+    assert re.match(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}", zeit)
+    assert datetime.fromisoformat(zeit) == NOW
+
+
+def test_pre_marker_records_subagent_id(tmp_path: Path) -> None:
+    payload = pre_payload(agent_id=AGENT_ID, agent_type=AGENT_TYPE)
+    run_main(["pre"], json.dumps(payload), tmp_path)
+    assert read_marker(tmp_path)["agent"] == AGENT_ID
+
+
+@pytest.mark.parametrize("agent_id", [42, None, ["a"]])
+def test_pre_marker_treats_non_string_agent_id_as_main(tmp_path: Path, agent_id: object) -> None:
+    run_main(["pre"], json.dumps(pre_payload(agent_id=agent_id)), tmp_path)
+    assert read_marker(tmp_path)["agent"] is None
+
+
+def test_pre_overwrites_existing_marker(tmp_path: Path) -> None:
+    write_marker(tmp_path, session_id="alte-session", zeit=OLD_TIME, agent="alt")
+    run_main(["pre"], json.dumps(pre_payload()), tmp_path)
+    data = read_marker(tmp_path)
+    assert data["session_id"] == SESSION
+    assert data["agent"] is None
+    assert data["zeit"] == NOW.isoformat(timespec="seconds")
+
+
+def test_pre_marker_write_error_keeps_stdout_and_exit(tmp_path: Path) -> None:
+    blocker = tmp_path / ".claude"
+    blocker.mkdir()
+    (blocker / "handoffs").write_text("kein Ordner", encoding="utf-8")
+    code, out, _ = run_main(["pre"], json.dumps(pre_payload()), tmp_path)
+    assert code == 0
+    assert out.strip() == ch.instructions().strip()
+
+
+@pytest.mark.parametrize("stdin_text", ["", "{kaputt", "[1, 2]", "null"])
+def test_pre_broken_json_still_prints_instructions(tmp_path: Path, stdin_text: str) -> None:
+    code, out, _ = run_main(["pre"], stdin_text, tmp_path)
+    assert code == 0
+    assert out.strip() == ch.instructions().strip()
+    assert not marker_file(tmp_path).exists()
+
+
+# --- post: Agent-Zeile ----------------------------------------------------------------
+
+
+def agent_lines(text: str) -> list[str]:
+    return [line for line in text.splitlines() if line.startswith("- Agent:")]
+
+
+def header_block(text: str) -> list[str]:
+    lines = text.splitlines()
+    return lines[: lines.index("## git status --short")]
+
+
+def test_post_subagent_writes_agent_line_in_header(tmp_path: Path) -> None:
+    payload = post_payload(agent_id=AGENT_ID, agent_type=AGENT_TYPE)
+    text = ch.write_handoff(payload, tmp_path, NOW, FakeGit()).read_text(encoding="utf-8")
+    assert agent_lines(text) == [f"- Agent: {AGENT_TYPE} ({AGENT_ID})"]
+    assert agent_lines(text)[0] in header_block(text)
+
+
+@pytest.mark.parametrize("agent_type", [None, 7])
+def test_post_subagent_without_type_is_unknown(tmp_path: Path, agent_type: object) -> None:
+    payload = post_payload(agent_id=AGENT_ID)
+    if agent_type is not None:
+        payload["agent_type"] = agent_type
+    text = ch.write_handoff(payload, tmp_path, NOW, FakeGit()).read_text(encoding="utf-8")
+    assert agent_lines(text) == [f"- Agent: unbekannt ({AGENT_ID})"]
+
+
+def test_post_agent_line_is_single_line(tmp_path: Path) -> None:
+    payload = post_payload(agent_id=AGENT_ID, agent_type="test\nwriter\r\n")
+    text = ch.write_handoff(payload, tmp_path, NOW, FakeGit()).read_text(encoding="utf-8")
+    assert agent_lines(text) == [f"- Agent: test writer ({AGENT_ID})"]
+
+
+@pytest.mark.parametrize("agent_id", ["missing", None, 42])
+def test_post_main_agent_has_no_agent_line(tmp_path: Path, agent_id: object) -> None:
+    payload = post_payload(agent_type=AGENT_TYPE)
+    if agent_id != "missing":
+        payload["agent_id"] = agent_id
+    text = ch.write_handoff(payload, tmp_path, NOW, FakeGit()).read_text(encoding="utf-8")
+    assert agent_lines(text) == []
+
+
+def test_post_agent_line_is_the_only_difference(tmp_path: Path) -> None:
+    main_root, sub_root = tmp_path / "haupt", tmp_path / "sub"
+    main_text = ch.write_handoff(post_payload(), main_root, NOW, FakeGit()).read_text(
+        encoding="utf-8"
+    )
+    sub = post_payload(agent_id=AGENT_ID, agent_type=AGENT_TYPE)
+    sub_text = ch.write_handoff(sub, sub_root, NOW, FakeGit()).read_text(encoding="utf-8")
+    without = [line for line in sub_text.splitlines() if not line.startswith("- Agent:")]
+    assert without == main_text.splitlines()
+
+
+# --- start: Agent-Regeln ohne Marker --------------------------------------------------
+
+
+def test_hint_main_ignores_newer_subagent_handoff(tmp_path: Path) -> None:
+    main = put_handoff(tmp_path, f"{BASE_NAME}.md", zeitpunkt=OLD_TIME, mtime=1000)
+    put_handoff(
+        tmp_path, f"{BASE_NAME}-2.md", zeitpunkt=MARKER_TIME, mtime=5000, agent=("x", AGENT_ID)
+    )
+    clock = FakeClock()
+    assert hint_with(start_payload(), tmp_path, clock) in accepted_hints(tmp_path, main)
+    assert clock.sleeps == []
+
+
+def test_hint_main_none_when_only_subagent_handoffs(tmp_path: Path) -> None:
+    put_handoff(tmp_path, f"{BASE_NAME}.md", zeitpunkt=OLD_TIME, mtime=1000, agent=("x", "a"))
+    assert hint_with(start_payload(), tmp_path, FakeClock()) is None
+
+
+def test_hint_subagent_picks_own_handoff(tmp_path: Path) -> None:
+    own = put_handoff(
+        tmp_path, f"{BASE_NAME}.md", zeitpunkt=OLD_TIME, mtime=1000, agent=(AGENT_TYPE, AGENT_ID)
+    )
+    put_handoff(tmp_path, f"{BASE_NAME}-2.md", zeitpunkt=OLD_TIME, mtime=3000)
+    put_handoff(tmp_path, f"{BASE_NAME}-3.md", zeitpunkt=OLD_TIME, mtime=5000, agent=("x", "fremd"))
+    assert hint_with(sub_payload(), tmp_path, FakeClock()) in accepted_hints(tmp_path, own)
+
+
+def test_hint_subagent_id_must_match_exactly(tmp_path: Path) -> None:
+    put_handoff(
+        tmp_path, f"{BASE_NAME}.md", zeitpunkt=OLD_TIME, mtime=1000, agent=("x", f"{AGENT_ID}0")
+    )
+    put_handoff(
+        tmp_path, f"{BASE_NAME}-2.md", zeitpunkt=OLD_TIME, mtime=2000, agent=("x", AGENT_ID[:-1])
+    )
+    assert hint_with(sub_payload(), tmp_path, FakeClock()) is None
+
+
+def test_hint_subagent_ignores_main_handoffs(tmp_path: Path) -> None:
+    put_handoff(tmp_path, f"{BASE_NAME}.md", zeitpunkt=OLD_TIME, mtime=1000)
+    assert hint_with(sub_payload(), tmp_path, FakeClock()) is None
+
+
+def test_hint_subagent_needs_same_session(tmp_path: Path) -> None:
+    put_handoff(
+        tmp_path,
+        f"{BASE_NAME}.md",
+        zeitpunkt=OLD_TIME,
+        mtime=1000,
+        session_id="fremde-session",
+        agent=(AGENT_TYPE, AGENT_ID),
+    )
+    assert hint_with(sub_payload(), tmp_path, FakeClock()) is None
+
+
+def test_hint_after_real_subagent_write(tmp_path: Path) -> None:
+    payload = post_payload(agent_id=AGENT_ID, agent_type=AGENT_TYPE)
+    path = ch.write_handoff(payload, tmp_path, NOW, FakeGit())
+    assert hint_with(sub_payload(), tmp_path, FakeClock()) in accepted_hints(tmp_path, path)
+    assert hint_with(start_payload(), tmp_path, FakeClock()) is None
+
+
+# --- start: Warten auf die Übergabe dieses Compacts -----------------------------------
+
+
+def test_hint_with_marker_and_ready_handoff_does_not_sleep(tmp_path: Path) -> None:
+    write_marker(tmp_path)
+    path = put_handoff(tmp_path, f"{BASE_NAME}.md", zeitpunkt=MARKER_TIME, mtime=1000)
+    clock = FakeClock()
+    assert hint_with(start_payload(), tmp_path, clock) in accepted_hints(tmp_path, path)
+    assert clock.sleeps == []
+
+
+def test_hint_accepts_handoff_from_same_minute_as_marker(tmp_path: Path) -> None:
+    write_marker(tmp_path, zeit=datetime(2026, 12, 15, 17, 28, 59))
+    path = put_handoff(
+        tmp_path, f"{BASE_NAME}.md", zeitpunkt=datetime(2026, 12, 15, 17, 28), mtime=1000
+    )
+    clock = FakeClock()
+    assert hint_with(start_payload(), tmp_path, clock) in accepted_hints(tmp_path, path)
+    assert clock.sleeps == []
+
+
+def test_regression_hint_waits_for_postcompact_instead_of_old_subagent_handoff(
+    tmp_path: Path,
+) -> None:
+    """Fehler 2026-12-15: Subagent-Übergabe 15:51 statt ``-2.md`` von 17:28."""
+    put_handoff(tmp_path, f"{BASE_NAME}.md", zeitpunkt=OLD_TIME, mtime=9000)  # altes Format
+    write_marker(tmp_path)
+    late = handoffs(tmp_path) / f"{BASE_NAME}-2.md"
+    clock = FakeClock({3: [(late, handoff_text(zeitpunkt=datetime(2026, 12, 15, 17, 28)))]})
+    assert hint_with(start_payload(), tmp_path, clock) in accepted_hints(tmp_path, late)
+    assert len(clock.sleeps) == 3
+    assert all(s == pytest.approx(ch.START_POLL_SECONDS) for s in clock.sleeps)
+
+
+def test_hint_waits_while_only_subagent_has_new_handoff(tmp_path: Path) -> None:
+    write_marker(tmp_path)
+    put_handoff(
+        tmp_path, f"{BASE_NAME}.md", zeitpunkt=MARKER_TIME, mtime=9000, agent=("x", AGENT_ID)
+    )
+    late = handoffs(tmp_path) / f"{BASE_NAME}-2.md"
+    clock = FakeClock({2: [(late, handoff_text(zeitpunkt=MARKER_TIME))]})
+    assert hint_with(start_payload(), tmp_path, clock) in accepted_hints(tmp_path, late)
+    assert len(clock.sleeps) == 2
+
+
+def test_hint_waits_while_only_other_session_has_new_handoff(tmp_path: Path) -> None:
+    write_marker(tmp_path)
+    put_handoff(tmp_path, f"{BASE_NAME}.md", zeitpunkt=MARKER_TIME, mtime=9000, session_id="fremd")
+    late = handoffs(tmp_path) / f"{BASE_NAME}-2.md"
+    clock = FakeClock({4: [(late, handoff_text(zeitpunkt=MARKER_TIME))]})
+    assert hint_with(start_payload(), tmp_path, clock) in accepted_hints(tmp_path, late)
+    assert len(clock.sleeps) == 4
+
+
+def test_hint_subagent_waits_for_own_handoff(tmp_path: Path) -> None:
+    write_marker(tmp_path, agent=AGENT_ID)
+    put_handoff(tmp_path, f"{BASE_NAME}.md", zeitpunkt=MARKER_TIME, mtime=9000)
+    put_handoff(
+        tmp_path, f"{BASE_NAME}-2.md", zeitpunkt=MARKER_TIME, mtime=9000, agent=("x", "fremd")
+    )
+    late = handoffs(tmp_path) / f"{BASE_NAME}-3.md"
+    text = handoff_text(zeitpunkt=MARKER_TIME, agent=(AGENT_TYPE, AGENT_ID))
+    clock = FakeClock({2: [(late, text)]})
+    assert hint_with(sub_payload(), tmp_path, clock) in accepted_hints(tmp_path, late)
+    assert len(clock.sleeps) == 2
+
+
+def test_hint_timeout_falls_back_to_newest_with_stale_note(tmp_path: Path) -> None:
+    write_marker(tmp_path)
+    put_handoff(tmp_path, f"{BASE_NAME}.md", zeitpunkt=datetime(2026, 12, 15, 9, 0), mtime=1000)
+    newest = put_handoff(tmp_path, f"{BASE_NAME}-2.md", zeitpunkt=OLD_TIME, mtime=2000)
+    put_handoff(
+        tmp_path, f"{BASE_NAME}-3.md", zeitpunkt=OLD_TIME, mtime=3000, agent=("x", AGENT_ID)
+    )
+    clock = FakeClock()
+    assert hint_with(start_payload(), tmp_path, clock) in stale_hints(tmp_path, newest)
+    assert all(0 < s <= ch.START_POLL_SECONDS + 1e-9 for s in clock.sleeps)
+    assert clock.waited >= ch.START_WAIT_SECONDS - ch.START_POLL_SECONDS
+    assert clock.waited <= ch.START_WAIT_SECONDS + ch.START_POLL_SECONDS + 1e-9
+
+
+def test_hint_timeout_without_any_handoff_returns_none(tmp_path: Path) -> None:
+    write_marker(tmp_path)
+    clock = FakeClock()
+    assert hint_with(start_payload(), tmp_path, clock) is None
+    assert clock.waited >= ch.START_WAIT_SECONDS - ch.START_POLL_SECONDS
+    assert clock.waited <= ch.START_WAIT_SECONDS + ch.START_POLL_SECONDS + 1e-9
+
+
+def test_hint_handoff_without_zeitpunkt_is_no_candidate_while_waiting(tmp_path: Path) -> None:
+    write_marker(tmp_path)
+    path = put_handoff(tmp_path, f"{BASE_NAME}.md", zeitpunkt=None, mtime=9000)
+    clock = FakeClock()
+    assert hint_with(start_payload(), tmp_path, clock) in stale_hints(tmp_path, path)
+    assert clock.waited >= ch.START_WAIT_SECONDS - ch.START_POLL_SECONDS
+
+
+def test_hint_prefers_latest_zeitpunkt_over_mtime(tmp_path: Path) -> None:
+    write_marker(tmp_path)
+    later = put_handoff(
+        tmp_path, f"{BASE_NAME}.md", zeitpunkt=datetime(2026, 12, 15, 17, 30), mtime=1000
+    )
+    put_handoff(tmp_path, f"{BASE_NAME}-2.md", zeitpunkt=MARKER_TIME, mtime=9000)
+    assert hint_with(start_payload(), tmp_path, FakeClock()) in accepted_hints(tmp_path, later)
+
+
+def test_hint_tie_breaks_by_highest_number_not_lexically(tmp_path: Path) -> None:
+    write_marker(tmp_path)
+    for number, mtime in ((1, 9000), (2, 8000), (9, 7000), (10, 1000)):
+        suffix = "" if number == 1 else f"-{number}"
+        put_handoff(tmp_path, f"{BASE_NAME}{suffix}.md", zeitpunkt=MARKER_TIME, mtime=mtime)
+    expected = handoffs(tmp_path) / f"{BASE_NAME}-10.md"
+    assert hint_with(start_payload(), tmp_path, FakeClock()) in accepted_hints(tmp_path, expected)
+
+
+# --- start: Marker gilt nicht → kein Warten, Auswahl wie bisher -----------------------
+
+
+@pytest.mark.parametrize(
+    "marker_text",
+    [
+        "{kaputt",
+        "[]",
+        "null",
+        json.dumps({"session_id": "fremde-session", "zeit": "2026-12-15T17:28:41", "agent": None}),
+        json.dumps({"session_id": SESSION, "zeit": "2026-12-15T17:28:41", "agent": "fremd"}),
+        json.dumps({"session_id": SESSION, "agent": None}),
+        json.dumps({"session_id": SESSION, "zeit": "gestern", "agent": None}),
+        json.dumps({"session_id": SESSION, "zeit": 5, "agent": None}),
+    ],
+    ids=[
+        "kaputt",
+        "liste",
+        "null",
+        "fremde-session",
+        "fremder-agent",
+        "ohne-zeit",
+        "zeit-unlesbar",
+        "zeit-zahl",
+    ],
+)
+def test_hint_invalid_or_foreign_marker_does_not_wait(tmp_path: Path, marker_text: str) -> None:
+    folder = handoffs(tmp_path)
+    folder.mkdir(parents=True)
+    (folder / MARKER_NAME).write_text(marker_text, encoding="utf-8")
+    put_handoff(tmp_path, f"{BASE_NAME}.md", zeitpunkt=OLD_TIME, mtime=1000)
+    newest = put_handoff(tmp_path, f"{BASE_NAME}-2.md", zeitpunkt=OLD_TIME, mtime=3000)
+    clock = FakeClock()
+    assert hint_with(start_payload(), tmp_path, clock) in accepted_hints(tmp_path, newest)
+    assert clock.sleeps == []
+
+
+def test_hint_main_marker_does_not_make_subagent_wait(tmp_path: Path) -> None:
+    write_marker(tmp_path, agent=None)
+    own = put_handoff(
+        tmp_path, f"{BASE_NAME}.md", zeitpunkt=OLD_TIME, mtime=1000, agent=(AGENT_TYPE, AGENT_ID)
+    )
+    clock = FakeClock()
+    assert hint_with(sub_payload(), tmp_path, clock) in accepted_hints(tmp_path, own)
+    assert clock.sleeps == []
+
+
+def test_marker_alone_is_never_chosen_as_handoff(tmp_path: Path) -> None:
+    write_marker(tmp_path, session_id="fremde-session")
+    clock = FakeClock()
+    assert hint_with(start_payload(session_id="fremde-session"), tmp_path, clock) is None
+
+
+@pytest.mark.parametrize("source", ["startup", "resume", "clear"])
+def test_hint_other_source_never_waits(tmp_path: Path, source: str) -> None:
+    write_marker(tmp_path)
+    clock = FakeClock()
+    assert hint_with(start_payload(source=source), tmp_path, clock) is None
+    assert clock.sleeps == []
+
+
+# --- Property-based -------------------------------------------------------------------
+
+
+@settings(max_examples=40, deadline=None)
+@given(offset=st.integers(-180, 180), second=st.integers(0, 59))
+def test_property_candidate_iff_zeitpunkt_not_before_marker_minute(
+    offset: int, second: int
+) -> None:
+    marker_time = datetime(2026, 12, 15, 17, 28, second)
+    file_time = datetime(2026, 12, 15, 17, 28) + timedelta(minutes=offset)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        write_marker(root, zeit=marker_time)
+        path = put_handoff(root, f"{BASE_NAME}.md", zeitpunkt=file_time, mtime=1000)
+        clock = FakeClock()
+        hint = hint_with(start_payload(), root, clock)
+        if offset >= 0:
+            assert hint in accepted_hints(root, path)
+            assert clock.sleeps == []
+        else:
+            assert hint in stale_hints(root, path)
+            assert clock.waited >= ch.START_WAIT_SECONDS - ch.START_POLL_SECONDS
+
+
+@settings(max_examples=30, deadline=None)
+@given(numbers=st.sets(st.integers(1, 30), min_size=1, max_size=6))
+def test_property_tie_break_picks_highest_number(numbers: set[int]) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        write_marker(root)
+        for number in numbers:
+            suffix = "" if number == 1 else f"-{number}"
+            # mtime fällt mit der Nummer: mtime darf den Gleichstand nicht entscheiden
+            put_handoff(
+                root, f"{BASE_NAME}{suffix}.md", zeitpunkt=MARKER_TIME, mtime=10_000 - number
+            )
+        top = max(numbers)
+        expected = handoffs(root) / (f"{BASE_NAME}.md" if top == 1 else f"{BASE_NAME}-{top}.md")
+        assert hint_with(start_payload(), root, FakeClock()) in accepted_hints(root, expected)
+
+
+@settings(max_examples=25, deadline=None)
+@given(polls=st.integers(1, 45))
+def test_property_handoff_found_on_the_poll_it_appears(polls: int) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        write_marker(root)
+        put_handoff(root, f"{BASE_NAME}.md", zeitpunkt=OLD_TIME, mtime=9000)
+        late = handoffs(root) / f"{BASE_NAME}-2.md"
+        clock = FakeClock({polls: [(late, handoff_text(zeitpunkt=MARKER_TIME))]})
+        assert hint_with(start_payload(), root, clock) in accepted_hints(root, late)
+        assert len(clock.sleeps) == polls
+
+
+# --- Integration über main ------------------------------------------------------------
+
+
+def test_main_pre_post_start_points_to_handoff_of_this_compact(tmp_path: Path) -> None:
+    # Ältere Übergabe derselben Session (altes Format, ohne Agent-Zeile) mit neuerer mtime.
+    put_handoff(
+        tmp_path,
+        "2026-12-13-compact-alt.md",
+        zeitpunkt=datetime(2026, 12, 13, 11, 0),
+        mtime=time.time() + 3600,
+    )
+    run_main(["pre"], json.dumps(pre_payload()), tmp_path)
+    run_main(["post"], json.dumps(post_payload()), tmp_path)
+    new = handoffs(tmp_path) / "2026-12-13-compact-feat-zielprogramm-gnucash.md"
+    assert new.is_file()
+    code, out, _ = run_main(["start"], json.dumps(start_payload()), tmp_path)
+    assert code == 0
+    assert out.strip() in accepted_hints(tmp_path, new)
+
+
+def test_main_subagent_roundtrip_points_to_own_handoff(tmp_path: Path) -> None:
+    main_file = ch.write_handoff(post_payload(), tmp_path, NOW, FakeGit())
+    os.utime(main_file, (time.time() + 3600, time.time() + 3600))
+    agent = {"agent_id": AGENT_ID, "agent_type": AGENT_TYPE}
+    run_main(["pre"], json.dumps(pre_payload(**agent)), tmp_path)
+    run_main(["post"], json.dumps(post_payload(**agent)), tmp_path)
+    own = handoffs(tmp_path) / "2026-12-13-compact-feat-zielprogramm-gnucash-2.md"
+    assert agent_lines(own.read_text(encoding="utf-8")) == [f"- Agent: {AGENT_TYPE} ({AGENT_ID})"]
+    code, out, _ = run_main(["start"], json.dumps(start_payload(**agent)), tmp_path)
+    assert code == 0
+    assert out.strip() in accepted_hints(tmp_path, own)
+
+
+@pytest.mark.parametrize("marker_text", ["{kaputt", "", "[1]"])
+def test_main_start_with_broken_marker_fails_open(tmp_path: Path, marker_text: str) -> None:
+    path = ch.write_handoff(post_payload(), tmp_path, NOW, FakeGit())
+    (handoffs(tmp_path) / MARKER_NAME).write_text(marker_text, encoding="utf-8")
+    code, out, _ = run_main(["start"], json.dumps(start_payload()), tmp_path)
+    assert code == 0
+    assert out.strip() in accepted_hints(tmp_path, path)
+
+
+def test_script_pre_post_start_roundtrip_with_marker(tmp_path: Path) -> None:
+    root = install_copy(tmp_path)
+    for mode, payload in (("pre", pre_payload()), ("post", post_payload())):
+        result = run_script(root, mode, json.dumps(payload).encode("utf-8"), cwd=tmp_path)
+        assert result.returncode == 0, result.stderr
+    assert (handoffs(root) / MARKER_NAME).is_file()
+    files = sorted(handoffs(root).glob("*.md"))
+    assert len(files) == 1
+    started = time.monotonic()
+    start = run_script(root, "start", json.dumps(start_payload()).encode("utf-8"), cwd=tmp_path)
+    assert start.returncode == 0, start.stderr
+    assert start.stdout.decode("utf-8").strip() in accepted_hints(root, files[0])
+    assert time.monotonic() - started < ch.START_WAIT_SECONDS
