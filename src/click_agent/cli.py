@@ -55,6 +55,12 @@ from click_agent.model_choice import (
 from click_agent.plancreate import PROGRAMS, CreateDeps, DockerProber, create_flow
 from click_agent.planfile import ResolvedPlan
 from click_agent.record.jsonl import JsonlRecorder, events_path
+from click_agent.recording import (
+    DEFAULT_RECORD_PORT,
+    DockerRecordingSandbox,
+    RecordDeps,
+    record_flow,
+)
 from click_agent.sandbox.browser import BrowserEnvironment, CdpPageDriver
 from click_agent.sandbox.commands import SubprocessRunner
 from click_agent.sandbox.goal import build_goal_check
@@ -175,6 +181,11 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     series_parser.add_argument("--image", default=DEFAULT_IMAGE)
     report_parser = eval_sub.add_parser("report", help="Bericht aus einem Serienordner erzeugen")
     report_parser.add_argument("directory", type=Path)
+    record_parser = sub.add_parser("record", help="Eine Vorführung in der Sandbox aufzeichnen")
+    record_parser.add_argument("--task", required=True)
+    record_parser.add_argument("--out", type=Path, required=True)
+    record_parser.add_argument("--image", default=DEFAULT_IMAGE)
+    record_parser.add_argument("--port", type=int, default=DEFAULT_RECORD_PORT)
     plan_parser = sub.add_parser("plan", help="Pläne verwalten")
     plan_sub = plan_parser.add_subparsers(dest="plan_command", required=True)
     create_parser = plan_sub.add_parser("create", help="Plan aus einer Aufgabe erstellen")
@@ -243,6 +254,18 @@ def _plan_main(args: argparse.Namespace) -> int:
         out=args.out,
     )
     return create_flow(args.text, args.program, deps, testdaten=args.testdaten)
+
+
+def _record_main(args: argparse.Namespace) -> int:
+    deps = RecordDeps(
+        sandbox=DockerRecordingSandbox(
+            container_name="click-agent-record", image=args.image, port=args.port
+        ),
+        wait=input,
+        show=lambda text: print(text, file=sys.stderr),
+        tasks_dir=Path("sandbox/tasks"),
+    )
+    return record_flow(args.task, args.out, deps)
 
 
 def _id_list(text: str) -> tuple[str, ...]:
@@ -434,6 +457,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _eval_main(args)
     if args.command == "plan":
         return _plan_main(args)
+    if args.command == "record":
+        return _record_main(args)
     if args.command == "ui":
         from click_agent.ui.live import serve
 

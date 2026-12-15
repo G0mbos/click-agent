@@ -14,7 +14,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         xvfb openbox xdotool x11-utils imagemagick ffmpeg \
         chromium libatomic1 galculator xclip fonts-dejavu x11vnc curl ca-certificates \
-        gnucash libdbd-sqlite3 python3-gnucash locales libglib2.0-bin \
+        gnucash libdbd-sqlite3 python3-gnucash locales libglib2.0-bin python3-xlib \
     && rm -rf /var/lib/apt/lists/*
 
 # GnuCash (SPEC-GNUCASH 5): Locale de_DE, kein "Tipp des Tages", Mandant einmalig erzeugen.
