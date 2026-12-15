@@ -194,6 +194,13 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     create_parser.add_argument("--testdaten", action="store_true")
     create_parser.add_argument("--out", type=Path, default=Path("out"))
     create_parser.add_argument("text")
+    recorded_parser = plan_sub.add_parser(
+        "from-recording", help="Plan aus einer korrigierten Vorführung (schritte.txt) erzeugen"
+    )
+    recorded_parser.add_argument("--schritte", type=Path, required=True)
+    recorded_parser.add_argument("--vorlage", type=Path, required=True)
+    recorded_parser.add_argument("--name", required=True)
+    recorded_parser.add_argument("--plans-dir", type=Path, default=Path("sandbox/plans"))
     return parser.parse_args(argv)
 
 
@@ -254,6 +261,10 @@ def _plan_main(args: argparse.Namespace) -> int:
         out=args.out,
     )
     return create_flow(args.text, args.program, deps, testdaten=args.testdaten)
+
+
+def _plan_from_recording_main(args: argparse.Namespace) -> int:
+    raise NotImplementedError
 
 
 def _record_main(args: argparse.Namespace) -> int:
@@ -456,6 +467,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "eval":
         return _eval_main(args)
     if args.command == "plan":
+        if args.plan_command == "from-recording":
+            return _plan_from_recording_main(args)
         return _plan_main(args)
     if args.command == "record":
         return _record_main(args)

@@ -101,6 +101,7 @@ class Plan(_Model):
     placeholders: dict[str, Placeholder]
     steps: tuple[PlanStep, ...] = Field(min_length=1)
     checks: tuple[PlanCheck, ...] = ()
+    quelle: Literal["nutzer"] | None = None
 
     @field_validator("placeholders", mode="before")
     @classmethod
