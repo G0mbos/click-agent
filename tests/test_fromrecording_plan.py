@@ -231,6 +231,32 @@ def test_placeholder_used_nowhere_is_rejected() -> None:
         build_plan(steps, vorlage)
 
 
+@pytest.mark.parametrize("fmt", ["betrag", "datum"])
+def test_placeholder_with_format_used_nowhere_is_rejected(fmt: str) -> None:
+    vorlage = PlanVorlage.model_validate(
+        {
+            "description": "d",
+            "placeholders": {
+                "beleg": "Belegnummer",
+                "rest": {"beschreibung": "Unbenutzt", "format": fmt},
+            },
+        }
+    )
+    steps = (TypeTextStep(kind="type_text", text="{beleg}"),)
+    with pytest.raises(SchritteError, match="rest"):
+        build_plan(steps, vorlage)
+
+
+def test_cli_vorlage_placeholder_unused_in_steps_and_checks_exit_2(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    only_beleg = doc([("Text", '"{beleg}"')])
+    schritte, vorlage, plans_dir = _inputs(tmp_path, only_beleg)
+    assert _exit_code(_argv(schritte, vorlage, plans_dir)) == 2
+    assert "betrag" in capsys.readouterr().err
+    assert list(plans_dir.iterdir()) == []
+
+
 def test_build_plan_with_empty_steps_is_rejected() -> None:
     with pytest.raises(SchritteError):
         build_plan((), PlanVorlage(description="d", placeholders={}))
@@ -419,6 +445,7 @@ def _valid_schritte() -> str:
         [
             ("Klick", f"Num cell [GUI-Owl] (x=1, y=2) {DASH} Bild s001.png"),
             ("Text", '"{beleg}"'),
+            ("Text", '"{betrag}"'),
         ]
     )
 
@@ -435,8 +462,10 @@ def test_cli_writes_plan_and_prints_path(
     assert plan.steps == (
         ClickStep(kind="click", target="Num cell"),
         TypeTextStep(kind="type_text", text="{beleg}"),
+        TypeTextStep(kind="type_text", text="{betrag}"),
     )
     assert plan.description == "Testvorlage"
+    assert plan.placeholders["betrag"] == Placeholder(beschreibung="Geldbetrag", format="betrag")
 
 
 def test_cli_plans_dir_defaults_to_sandbox_plans(
