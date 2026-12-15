@@ -47,7 +47,7 @@ from click_agent.eval.series import (
     probe_endpoint,
 )
 from click_agent.planfile import (
-    _PARAMETER,
+    PARAMETER,
     ClickStep,
     DoubleClickStep,
     KeyStep,
@@ -584,7 +584,7 @@ def _authorizer(action: int, *_args: object) -> int:
 
 
 def _query_params(query: str, values: Mapping[str, str]) -> dict[str, str]:
-    return {name: values[name] for name in dict.fromkeys(_PARAMETER.findall(query))}
+    return {name: values[name] for name in dict.fromkeys(PARAMETER.findall(query))}
 
 
 def _expected(equals: str, values: Mapping[str, str]) -> str:

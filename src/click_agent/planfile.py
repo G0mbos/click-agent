@@ -18,8 +18,8 @@ from click_agent.domain.actions import Key, TypeText, Wait, normalize_chord
 
 PLACEHOLDER_NAME = r"[a-z_][a-z0-9_]*"
 _NAME = re.compile(PLACEHOLDER_NAME)
-_BRACES = re.compile(r"\{([^{}]*)\}")
-_PARAMETER = re.compile(r":([A-Za-z_][A-Za-z0-9_]*)")
+BRACES = re.compile(r"\{([^{}]*)\}")
+PARAMETER = re.compile(r":([A-Za-z_][A-Za-z0-9_]*)")
 
 
 class _Model(BaseModel):
@@ -96,6 +96,16 @@ type PlanStep = Annotated[
 ]
 
 
+def text_is_description(value: object) -> object:
+    """Kurzform für Platzhalter: ein reiner Text ist die Beschreibung (SPEC-ZUORDNEN, 4)."""
+    if isinstance(value, dict):
+        return {
+            key: {"beschreibung": item} if isinstance(item, str) else item
+            for key, item in value.items()
+        }
+    return value
+
+
 class Plan(_Model):
     description: str
     placeholders: dict[str, Placeholder]
@@ -106,13 +116,7 @@ class Plan(_Model):
     @field_validator("placeholders", mode="before")
     @classmethod
     def _text_is_description(cls, value: object) -> object:
-        # Abwärtskompatibel (SPEC-ZUORDNEN, 4): ein reiner Text ist die Beschreibung.
-        if isinstance(value, dict):
-            return {
-                key: {"beschreibung": item} if isinstance(item, str) else item
-                for key, item in value.items()
-            }
-        return value
+        return text_is_description(value)
 
     @model_validator(mode="after")
     def _valid_placeholder_names(self) -> Plan:
@@ -122,12 +126,12 @@ class Plan(_Model):
         declared = set(self.placeholders)
         for number, check in enumerate(self.checks, start=1):
             where = f"checks[{number}]"
-            for name in _PARAMETER.findall(check.query):
+            for name in PARAMETER.findall(check.query):
                 if _NAME.fullmatch(name) is None or name not in declared:
                     msg = f"{where}: Parameter in query ist kein deklarierter Platzhalter"
                     raise ValueError(msg)
             try:
-                _template_names(check.equals, declared, f"{where}.equals")
+                template_names(check.equals, declared, f"{where}.equals")
             except PlanError as error:
                 raise ValueError(str(error)) from None
         return self
@@ -153,22 +157,22 @@ class PlanError(ValueError):
     """Plan nicht ladbar oder Werte passen nicht (fail closed); die Meldung nennt nie Werte."""
 
 
-def _template_names(template: str, declared: set[str], where: str) -> None:
+def template_names(template: str, declared: set[str], where: str) -> None:
     """Prüft jeden Klammerausdruck; Klammern außerhalb gültiger `{name}` sind ein Fehler."""
-    for match in _BRACES.finditer(template):
+    for match in BRACES.finditer(template):
         name = match.group(1)
         if _NAME.fullmatch(name) is None:
             msg = f"{where}: ungültiger Platzhaltername in Klammern (erlaubt: [a-z_][a-z0-9_]*)"
             raise PlanError(msg)
         if name not in declared:
             raise PlanError(f"{where}: Platzhalter {name!r} ist nicht deklariert")
-    if "{" in _BRACES.sub("", template) or "}" in _BRACES.sub("", template):
+    if "{" in BRACES.sub("", template) or "}" in BRACES.sub("", template):
         raise PlanError(f"{where}: einzelne, doppelte oder verschachtelte geschweifte Klammern")
 
 
 def _fill(template: str, values: Mapping[str, str]) -> str:
     """Genau eine Ersetzung; Werte werden wörtlich eingesetzt."""
-    return _BRACES.sub(lambda match: values[match.group(1)], template)
+    return BRACES.sub(lambda match: values[match.group(1)], template)
 
 
 def _read_plan_file(path: Path) -> PlanFile:
@@ -212,14 +216,14 @@ def load_plan(path: Path, name: str, values: Mapping[str, str]) -> ResolvedPlan:
         where = f"Plan {name}, Schritt {number}"
         match step:
             case TypeTextStep():
-                _template_names(step.text, declared, where)
+                template_names(step.text, declared, where)
                 steps.append(TypeText(text=_fill(step.text, values)))
             case KeyStep():
                 steps.append(Key(keys=step.keys))
             case WaitStep():
                 steps.append(Wait(seconds=step.seconds))
             case ClickStep() | DoubleClickStep():
-                _template_names(step.target, declared, where)
+                template_names(step.target, declared, where)
                 count: Literal[1, 2] = 1 if isinstance(step, ClickStep) else 2
                 steps.append(GroundStep(target=_fill(step.target, values), count=count))
     return ResolvedPlan(name=name, steps=tuple(steps))

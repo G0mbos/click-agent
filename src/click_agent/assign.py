@@ -16,7 +16,7 @@ import openai
 from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, ConfigDict, StrictStr, TypeAdapter, ValidationError
 
-from click_agent.planfile import _PARAMETER, Placeholder, Plan, _fill, load_plan_file
+from click_agent.planfile import PARAMETER, Placeholder, Plan, _fill, load_plan_file
 from click_agent.taskfile import SqliteCheck, SqliteGoal, TaskFile
 from click_agent.values import ValueFormatError, normalize, normalize_amount, normalize_date
 
@@ -315,7 +315,7 @@ def plan_goal(entry: CatalogEntry, template: TaskFile, values: Mapping[str, str]
         SqliteCheck(
             query=check.query,
             equals=_fill(check.equals, values),
-            params={name: values[name] for name in dict.fromkeys(_PARAMETER.findall(check.query))},
+            params={name: values[name] for name in dict.fromkeys(PARAMETER.findall(check.query))},
         )
         for check in entry.plan.checks
     )

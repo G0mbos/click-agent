@@ -45,6 +45,14 @@ from click_agent.eval.series import (
     probe_endpoint,
     run_series,
 )
+from click_agent.fromrecording import (
+    PlanSpeicherError,
+    SchritteError,
+    build_plan,
+    load_vorlage,
+    parse_schritte,
+    save_recorded_plan,
+)
 from click_agent.model_choice import (
     DEFAULT_MODEL,
     KEY_VARIABLES,
@@ -264,7 +272,25 @@ def _plan_main(args: argparse.Namespace) -> int:
 
 
 def _plan_from_recording_main(args: argparse.Namespace) -> int:
-    raise NotImplementedError
+    try:
+        text = args.schritte.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        print(f"Fehler: schritte-Datei nicht lesbar: {args.schritte.name}", file=sys.stderr)
+        return 2
+    try:
+        plan = build_plan(parse_schritte(text), load_vorlage(args.vorlage))
+        path = save_recorded_plan(args.name, plan, args.plans_dir)
+    except (SchritteError, PlanSpeicherError) as error:
+        print(f"Fehler: {error}", file=sys.stderr)
+        return 2
+    except OSError as error:
+        print(
+            f"Fehler: Plan nicht gespeichert ({error.strerror or type(error).__name__})",
+            file=sys.stderr,
+        )
+        return 1
+    print(path)
+    return 0
 
 
 def _record_main(args: argparse.Namespace) -> int:
