@@ -65,6 +65,7 @@ Version 1.1 · Stand 2026-12-14
 **Präzisierung:**
 - Ein Plan aus Tastaturschritten läuft meist bis zum Ende durch; ob er stimmt, zeigt erst die Zielprüfung. Darum bekommt Claude bei der Korrektur zusätzlich je Prüfabfrage Soll und Ist.
 - **Soll/Ist:** Die GnuCash-Datei des Probelaufs liegt im Ausgabeordner auf dem Rechner. Der Harness führt die Prüfabfragen des Entwurfs dort read-only aus (`mode=ro`, `query_only`, gebundene Parameter).
+- **SQLite-Authorizer:** Die Prüfabfragen laufen zusätzlich mit einem Authorizer, der u. a. `ATTACH`, `VACUUM INTO` und `PRAGMA query_only=OFF` verweigert.
 - **Schlussbild:** Jeder Lauf speichert vor dem Beenden des Programms einen Screenshot `/out/<aufgaben-id>-ende.png`. Er geht bei der Korrektur an Claude. Danach muss das Docker-Image neu gebaut werden.
 - **Probelauf per `docker run`:** Die erzeugte Aufgabendatei und Plandatei werden read-only in den Container gemountet (an die Stellen von `sandbox/tasks` und `sandbox/plans`). Das Image bleibt sonst unverändert.
 

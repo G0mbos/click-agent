@@ -41,3 +41,11 @@ Herstellerangaben; OSW-V = OSWorld-Verified (OSWorld 2.x ist nicht vergleichbar)
 - GUI-Owl-1.5-8B ist nicht mehr klar die beste lokale Wahl.
 - Kandidaten für einen späteren A/B-Vergleich auf dem Zielprogramm: UI-Mate-9B, Holo-3.1-9B (Apache-2.0), MAI-UI-8B. Vorher die vLLM-0.34-Unterstützung für die Qwen3.5-Basis prüfen.
 - Offen: Reddit ist nicht automatisch lesbar; Zahlen zu Sonnet 5.5 liegen nur sekundär vor.
+
+## f) Nachtraining GUI-Owl (Stand 2026-12-15)
+- Werkzeug: ms-swift 4.6.x im offiziellen Image (CUDA 13).
+- QLoRA nf4, r 8, alpha 32, all-linear; Vision-Teil und Aligner eingefroren; `loss_scale last_round`; `max_length` 8192.
+- Start mit 50 Läufen (etwa 950 Beispiele), Lernkurve 25/50/100, 10–20 % Rauschen (DART), Mischdaten.
+- Bereitstellung zuerst als LoRA-Adapter auf FP8-Basis in vLLM (`--enable-lora`), sonst Merge gegen BF16 und erneut FP8.
+- vLLM muss für das Training gestoppt werden (20 GB VRAM).
+- Trainingstexte dürfen nicht von Claude stammen (Herkunftsregel). Einzelheiten und Messung A–E: `docs/SPEC-TRAININGSDATEN.md`.

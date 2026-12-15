@@ -173,6 +173,11 @@ Begründungstexte nennen das Ziel, z. B. D1: „Code schreibt der `developer` (T
   - Nie überschreiben: bei vorhandenem Namen Zusatz `-2`, `-3` …, die Datei wird exklusiv angelegt.
   - Git-Fehler → `unbekannt`; Git läuft mit 5 s Timeout und ohne Shell.
 - **`start` (SessionStart, matcher `compact`):** gibt den Hinweis auf die neueste Übergabe (jüngste Änderungszeit) dieser Session-ID aus. stdout landet im Kontext des Modells.
+- **Reihenfolge nach Auto-Compact (2026-12-15):** `SessionStart` lief vor `PostCompact`, der Hinweis zeigte auf eine ältere Übergabe; Übergaben von Subagents tragen dieselbe Session-ID.
+  - `pre` schreibt zusätzlich eine Markerdatei.
+  - `start` wartet bis zu 10 s auf die zum Marker passende Übergabe.
+  - Übergaben von Subagents bekommen eine Agent-Zeile und werden für den Hauptagenten nie gewählt.
+  - Umsetzung test-first, Stand 2026-12-15 in Arbeit.
 - **Fail open:** immer Exit 0, Fehler nur auf stderr. Der Hook blockiert einen Compact nie (kein Exit 2, kein `onFailure: block`), weil ein blockierter Auto-Compact den laufenden Request scheitern lassen kann.
 - **Einstellung `idleCompaction: false`:** kein Compact unbemerkt in Pausen. Der Compact bei vollem Kontext bleibt aktiv; ein abgeschalteter Auto-Compact würde die Sitzung am Limit hart beenden.
 - **Bekannte Grenzen:**

@@ -18,6 +18,29 @@
 
 ---
 
+## 2026-12-15 – Compact-Hook: Übergabe nach Auto-Compact falsch gewählt
+**Problem:** Nach einem Auto-Compact zeigte der SessionStart-Hinweis auf eine ältere Übergabe. SessionStart lief vor PostCompact, und Übergaben von Subagents tragen dieselbe Session-ID wie die des Hauptagenten.
+**Gewählt:** PreCompact schreibt eine Markerdatei, SessionStart wartet bis zu 10 s auf die passende Übergabe, Übergaben von Subagents bekommen eine Agent-Zeile und werden für den Hauptagenten nie gewählt. Grund: Marker und Agent-Zeile machen die Zuordnung unabhängig von der Hook-Reihenfolge und der Session-ID.
+**Ergebnis:** Umsetzung test-first läuft; Spezifikation in `docs/HARNESS-REGELN.md` (K1).
+
+## 2026-12-15 – Richtung Nachtraining: Trainingsdaten aus einer aufgezeichneten Vorführung (Baustein 20)
+**Problem:** GUI-Owl-1.5-8B schafft die Barbuchung in GnuCash nicht zuverlässig.
+**Ansätze:**
+- **Nachtraining** auf genau einen Workflow (`barbuchung`, Nachbau eines BMD-Kundenablaufs) mit Daten aus einer Vorführung.
+- **Anleitung selbst schreiben** statt aufzeichnen.
+- **Action-Texte** von Claude, von GUI-Owl oder aus festen Vorlagen.
+- **Modellwechsel** statt Nachtraining.
+**Gewählt:**
+- **Nachtraining statt Modellwechsel** auf einen Workflow. Grund: Das Modell läuft lokal, echte Daten verlassen den Rechner nicht.
+- **Klicks in der Anleitung.** Grund: Das entspricht dem BMD-Ablauf beim Kunden.
+- **Recorder statt geschriebener Anleitung:** Maus und Tastatur werden in der Sandbox aufgezeichnet und mechanisch in Schritte umgewandelt, der Nutzer korrigiert `schritte.txt` und setzt Platzhalter. Grund: Die Schritte entsprechen dem tatsächlichen Ablauf, ohne dass Text von einem Modell stammt.
+- **Herkunftsregel:** keine Ausgaben von Claude als Trainingsdaten. Grund: Anthropic Usage Policy und Commercial Terms. Der vorhandene Plan `barbuchung` bleibt außen vor.
+- **Action-Texte von GUI-Owl** (MIT-Lizenz), bei schlechter Stichprobe feste Vorlagen pro Aktionsart. Grund: Herkunftsregel.
+- **Tab statt Scrollen** im korrigierten Ablauf. Grund: Die Scrollposition ist wackelig.
+- **Keine Messreihe mit Sonnet.** Grund: Kosten sparen, weil das Ziel das lokale Modell ist.
+**Verworfen:** Claude-Ausgaben als Trainingsdaten (Nutzungsbedingungen).
+**Ergebnis:** Recorder (Modus `record`, CLI `record`) umgesetzt; Spezifikation `docs/SPEC-TRAININGSDATEN.md` 1.0.
+
 ## 2026-12-14 – Baustein 18 ohne Knowledge Base; Haiku 5.5 löst die GnuCash-Aufgaben, GUI-Owl nicht
 **Problem:** GUI-Owl-1.5-8B löste am 2026-12-11 keine der 32 GnuCash-Läufe. Offen war, ob Aufgaben und Aufbau lösbar sind und wie Pläne entstehen, ohne dass Claude echte Werte sieht.
 **Ansätze:**
