@@ -18,6 +18,13 @@
 
 ---
 
+## 2026-12-16 – Plan aus der Vorführung: Probeläufe mit GUI-Owl, Zielnamen, Filter für Trainingsdaten
+**Problem:** Der aus der Vorführung erzeugte Plan `barbuchung_nutzer` gelang mit GUI-Owl zunächst in 0 von 6 Probeläufen. Ursachen: Klicks auf Spaltenüberschriften statt auf die Eingabezellen, Klick auf den Knopf „Buchen“ der Werkzeugleiste statt auf die Zelle der Spalte „Buchen“ (Überschrift abgeschnitten), Vorschlagsliste beim Klick noch nicht sichtbar, mit 3× Tab Betrag in einer neuen leeren Buchung. GUI-Owl klickt trotz temperature 0 nicht in jedem Lauf gleich.
+**Ansätze:** Buchungszeile per Tab statt Klick; genauere Zielnamen; Wartezeit; Anzahl Tabs.
+**Gewählt:** Genauere Zielnamen (vom Nutzer bzw. GUI-Owl-Vorschläge mit mechanischer Trefferprüfung), neue Aktion `Warten` (1,5 s nach dem Gegenkonto), 2× Tab nach dem Vorschlag. Grund: Klicks bleiben Teil des Workflows, das nachtrainierte Modell soll Eingabezelle und Überschrift unterscheiden lernen. Für die Trainingsdaten zusätzlich Filter Variante B (ganzer Lauf verworfen, wenn ein Klick außerhalb seines Trefferbereichs liegt). Grund: Auch erfolgreiche Läufe enthielten Fehlklicks.
+**Verworfen:** Tab statt Klick in der Buchungszeile, weil das Modell das Klicken lernen soll; Variante A (nur den Fehlschritt verwerfen), weil Folgeschritte nach einem Fehlklick nicht mehr zum Bild passen.
+**Ergebnis:** 5 von 5 Probeläufen erfolgreich (Zielprüfung bestanden); Klick auf den Vorschlag 2 von 5 im Trefferbereich, X am Reiter 0 von 5.
+
 ## 2026-12-15 – Compact-Hook: Übergabe nach Auto-Compact falsch gewählt
 **Problem:** Nach einem Auto-Compact zeigte der SessionStart-Hinweis auf eine ältere Übergabe. SessionStart lief vor PostCompact, und Übergaben von Subagents tragen dieselbe Session-ID wie die des Hauptagenten.
 **Gewählt:** PreCompact schreibt eine Markerdatei, SessionStart wartet bis zu 10 s auf die passende Übergabe, Übergaben von Subagents bekommen eine Agent-Zeile und werden für den Hauptagenten nie gewählt. Grund: Marker und Agent-Zeile machen die Zuordnung unabhängig von der Hook-Reihenfolge und der Session-ID.
