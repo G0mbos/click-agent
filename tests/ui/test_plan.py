@@ -519,9 +519,12 @@ def test_sandbox_templates_load_with_titles() -> None:
     # Spezifikation GNUCASH 9: Die drei GnuCash-Aufgaben erscheinen automatisch als Vorlagen.
     # Spezifikation MESSREIHE 4: dazu die sieben neuen GnuCash-Aufgaben der Messreihe.
     # Spezifikation PLANER 8: dazu die Porto-Buchung mit Plan.
+    # Spezifikation TRAININGSDATEN: dazu die Porto-Buchung mit dem Plan aus der Aufnahme
+    # des Nutzers.
     gnucash = (
         "gnucash-porto",
         "gnucash-porto-plan",
+        "gnucash-porto-nutzer",
         "gnucash-erloes",
         "gnucash-lieferant",
         "gnucash-kunde",
