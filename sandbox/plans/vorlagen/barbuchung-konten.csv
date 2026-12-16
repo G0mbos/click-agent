@@ -1,0 +1,38 @@
+# Gegenkonten für den Generator: alle Aufwandskonten 4xxx aus dem SKR03-Mandanten (mechanisch erzeugt).
+# text = Kontoname ohne Nummer; zurueckgehalten = für Messung B, nie im Training (Auswahl: random.Random(20261216).sample, 5 Konten).
+code;text;zurueckgehalten
+4120;Gehälter;nein
+4130;gesetzliche soziale Aufwendungen;nein
+4165;Aufwendungen für Altersvorsorge;nein
+4170;Vermögenswirksame Leistungen;nein
+4190;Aushilfslöhne;ja
+4210;Miete und Nebenkosten;nein
+4240;Gas, Wasser, Strom (Verwaltung, Vertrieb);nein
+4250;Reinigung;nein
+4360;Versicherungen;nein
+4380;Beiträge;nein
+4390;sonstige Ausgaben;nein
+4396;steuerlich abzugsfähige Verspätungszuschläge und Zwangsgelder;nein
+4510;Kfz-Steuer;nein
+4520;Kfz-Versicherungen;ja
+4530;laufende Kfz-Betriebskosten;nein
+4540;Kfz-Reparaturen;nein
+4570;Fremdfahrzeuge;nein
+4580;sonstige Kfz-Kosten;nein
+4610;Werbekosten;nein
+4653;Aufmerksamkeiten;nein
+4665;nicht abzugsfähige Betriebsausg. aus Werbe-, Repräs.- u. Reisekosten;nein
+4670;Reisekosten Unternehmer;nein
+4805;Reparatur u. Instandh. von Anlagen/Maschinen u. Betriebs- u. Geschäftsausst.;nein
+4855;Sofortabschreibung GWG;nein
+4910;Porto;nein
+4920;Telekom;nein
+4921;Mobilfunk D2;nein
+4922;Internet;nein
+4930;Bürobedarf;ja
+4940;Zeitschriften, Bücher;nein
+4945;Fortbildungskosten;nein
+4955;Buchführungskosten;ja
+4957;Abschluß- u. Prüfungskosten;nein
+4970;Nebenkosten des Geldverkehrs;ja
+4985;Werkzeuge und Kleingeräte;nein

@@ -1,0 +1,9 @@
+# Aufgabentexte für den Generator (Baustein 20, docs/SPEC-TRAININGSDATEN.md), wörtlich vom Nutzer (2026-12-16).
+# training: für Trainingsläufe; zurueckgehalten: nur für Messung D (neue Formulierung), nie im Training.
+quelle: nutzer
+training:
+  - "Erfasse eine Barzahlung aus der Kasse (1000) über {betrag} € mit dem Belegdatum {datum} und der Belegnummer {beleg}. Verwende {text} als Buchungstext und buche auf das Aufwandskonto {gegenkonto}."
+  - "Bitte verbuche die folgende Ausgabe als Barzahlung aus der Kasse (1000): Am {datum} wurde der Betrag von {betrag} € bezahlt. Der zugehörige Beleg trägt die Nummer {beleg}. Trage {text} als Buchungstext ein und verwende dafür das Gegenkonto {gegenkonto}."
+  - "Für das Aufwandskonto {gegenkonto} soll eine Barausgabe erfasst werden. Der Buchungstext lautet {text}, der Betrag beträgt {betrag} € und die Belegnummer ist {beleg}. Als Belegdatum ist der {datum} einzutragen. Die Zahlung erfolgte direkt aus der Kasse (1000)."
+zurueckgehalten:
+  - "Erstelle einen Kassenbeleg für eine bereits bar bezahlte betriebliche Ausgabe. Die Zahlung über {betrag} € erfolgte am {datum}, dokumentiert unter {beleg}. Ordne den Vorgang dem Aufwandskonto {gegenkonto} zu und halte ihn unter der Bezeichnung {text} fest. Die Buchung soll die Kasse (1000) betreffen."
