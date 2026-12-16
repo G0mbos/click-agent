@@ -17,7 +17,14 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from click_agent.fromrecording import SchritteError, parse_schritte
-from click_agent.planfile import ClickStep, DoubleClickStep, KeyStep, PlanStep, TypeTextStep
+from click_agent.planfile import (
+    ClickStep,
+    DoubleClickStep,
+    KeyStep,
+    PlanStep,
+    TypeTextStep,
+    WaitStep,
+)
 from click_agent.recording import Step, render_text
 
 WHERE = re.compile(r"(Schritt|Zeile) \d+")
@@ -228,6 +235,7 @@ def test_incomplete_or_malformed_step_is_rejected_with_location(text: str) -> No
         pytest.param("Scrollen", "runter \u00d73 bei (x=1, y=2)", "nicht unterstützt", id="scroll"),
         pytest.param("Wischen", "A", "unbekannt", id="unbekannt"),
         pytest.param("klick", "A", "unbekannt", id="kleinschreibung"),
+        pytest.param("warten", "1", "unbekannt", id="warten-kleinschreibung"),
     ],
 )
 def test_unsupported_or_unknown_kind_is_rejected(art: str, ziel: str, reason: str) -> None:
@@ -380,3 +388,83 @@ def test_broken_json_never_appears_in_message(secret: str) -> None:
     with pytest.raises(SchritteError) as caught:
         parse_schritte(doc([("Text", '"' + value)]))
     assert value not in str(caught.value)
+
+
+# --- Warten ---------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("ziel", "seconds"),
+    [
+        pytest.param("1.5", 1.5, id="punkt"),
+        pytest.param("1,5", 1.5, id="komma"),
+        pytest.param("2", 2.0, id="ganzzahl"),
+        pytest.param("  0,25  ", 0.25, id="leerraum-am-rand"),
+        pytest.param("0.001", 0.001, id="kleinster-wert"),
+        pytest.param("30", 30.0, id="obergrenze"),
+        pytest.param("30,000", 30.0, id="obergrenze-mit-nullen"),
+    ],
+)
+def test_wait_becomes_wait_step_with_seconds(ziel: str, seconds: float) -> None:
+    assert parse_schritte(doc([("Warten", ziel)])) == (WaitStep(kind="wait", seconds=seconds),)
+
+
+def test_wait_action_content_is_ignored() -> None:
+    steps = parse_schritte(doc([("Warten", "1")], action=" wait(seconds=99)"))
+    assert steps == (WaitStep(kind="wait", seconds=1.0),)
+
+
+def test_wait_between_other_steps_keeps_order() -> None:
+    steps = parse_schritte(doc([("Klick", "OK button"), ("Warten", "1,5"), ("Taste", "Tab")]))
+    assert steps == (
+        ClickStep(kind="click", target="OK button"),
+        WaitStep(kind="wait", seconds=1.5),
+        KeyStep(kind="key", keys=("Tab",)),
+    )
+
+
+@pytest.mark.parametrize(
+    "ziel",
+    [
+        pytest.param("", id="leer"),
+        pytest.param("   ", id="nur-leerraum"),
+        pytest.param("abc", id="keine-zahl"),
+        pytest.param("1.5s", id="einheit"),
+        pytest.param("1..5", id="doppelter-punkt"),
+        pytest.param("0", id="null"),
+        pytest.param("0,0", id="null-dezimal"),
+        pytest.param("-1", id="negativ"),
+        pytest.param("-0.5", id="negativ-dezimal"),
+        pytest.param("nan", id="nan"),
+        pytest.param("inf", id="inf"),
+        pytest.param("30.001", id="knapp-ueber-obergrenze"),
+        pytest.param("31", id="ueber-obergrenze"),
+    ],
+)
+def test_invalid_wait_time_is_rejected_with_step_number(ziel: str) -> None:
+    with pytest.raises(SchritteError) as caught:
+        parse_schritte(doc([("Taste", "Tab"), ("Warten", ziel)]))
+    message = str(caught.value)
+    assert "Schritt 2" in message
+    assert "Wartezeit" in message
+
+
+@st.composite
+def _wait_text(draw: st.DrawFn) -> tuple[str, float]:
+    millis = draw(st.integers(min_value=1, max_value=30_000))
+    whole, frac = divmod(millis, 1000)
+    sep = draw(st.sampled_from((".", ",")))
+    digits = f"{frac:03d}"
+    if draw(st.booleans()):
+        digits = digits.rstrip("0")
+    number = f"{whole}{sep}{digits}" if digits else str(whole)
+    pad_left = draw(st.sampled_from(("", " ", "  ", "\t")))
+    pad_right = draw(st.sampled_from(("", " ", "  ", "\t")))
+    return pad_left + number + pad_right, millis / 1000
+
+
+@settings(deadline=None)
+@given(_wait_text())
+def test_wait_seconds_round_trip_with_point_or_comma(entry: tuple[str, float]) -> None:
+    ziel, seconds = entry
+    assert parse_schritte(doc([("Warten", ziel)])) == (WaitStep(kind="wait", seconds=seconds),)

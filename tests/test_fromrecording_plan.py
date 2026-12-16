@@ -19,6 +19,7 @@ from pydantic import ValidationError
 
 from click_agent import cli, fromrecording
 from click_agent.cli import main
+from click_agent.domain.actions import Wait
 from click_agent.fromrecording import (
     PlanSpeicherError,
     PlanVorlage,
@@ -37,6 +38,7 @@ from click_agent.planfile import (
     PlanError,
     PlanStep,
     TypeTextStep,
+    WaitStep,
     load_plan,
     load_plan_file,
 )
@@ -581,3 +583,25 @@ def test_cli_error_messages_name_step_not_line_content(
     err = capsys.readouterr().err
     assert re.search(r"Schritt 2", err)
     assert "QZXgeheim42" not in err
+
+
+# --- Warten im Rundlauf ---------------------------------------------------------------------------
+
+
+def test_wait_step_survives_build_save_and_load(tmp_path: Path) -> None:
+    text = doc(
+        [
+            ("Klick", "Num cell"),
+            ("Warten", "1,5"),
+            ("Text", '"{beleg}"'),
+            ("Taste", "Tab"),
+            ("Text", '"{betrag}"'),
+        ]
+    )
+    plan = build_plan(parse_schritte(text), _vorlage())
+    path = save_recorded_plan("mit_warten", plan, tmp_path)
+    loaded = load_plan_file(path).plans["mit_warten"]
+    assert loaded == plan
+    assert loaded.steps[1] == WaitStep(kind="wait", seconds=1.5)
+    resolved = load_plan(path, "mit_warten", {"beleg": "T-1", "betrag": "1,00"})
+    assert resolved.steps[1] == Wait(seconds=1.5)
