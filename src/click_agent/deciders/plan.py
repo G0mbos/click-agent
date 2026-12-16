@@ -8,6 +8,7 @@ verortet der Ausführer.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 
 from click_agent.core.protocols import (
     Decider,
@@ -17,7 +18,7 @@ from click_agent.core.protocols import (
     StepOutcome,
     Usage,
 )
-from click_agent.domain.actions import Click, Finish, RequestInput
+from click_agent.domain.actions import Action, Click, Finish, Key, RequestInput, TypeText, Wait
 from click_agent.planfile import GroundStep, ResolvedPlan
 
 _LOG = logging.getLogger(__name__)
@@ -44,17 +45,37 @@ class PlanDecider:
         total = len(self.plan.steps)
         index = min(sum(1 for record in ctx.history if record.outcome in _ADVANCING), total)
         if index == total:
-            return Decision(
+            finish = Decision(
                 action=Finish(
                     claimed="success", reason=f"Plan {self.plan.name} vollständig ausgeführt"
                 ),
                 usage=Usage(),
                 rationale=f"Plan {self.plan.name}, Ende",
             )
+            if self.versuche is None:
+                return finish
+            return self._ask_direct(
+                ctx,
+                goal="The task is complete. Finish.",
+                label=f"Plan {self.plan.name}, Ende",
+                planned=finish,
+                planned_kind="finish",
+                is_hit=lambda a: isinstance(a, Finish) and a.claimed == "success",
+            )
         prefix = f"Plan {self.plan.name}, Schritt {index + 1}/{total}"
         step = self.plan.steps[index]
         if not isinstance(step, GroundStep):
-            return Decision(action=step, usage=Usage(), rationale=prefix)
+            planned = Decision(action=step, usage=Usage(), rationale=prefix)
+            if self.versuche is None:
+                return planned
+            return self._ask_direct(
+                ctx,
+                goal=_action_text(step),
+                label=prefix,
+                planned=planned,
+                planned_kind=step.kind.value,
+                is_hit=lambda a: _matches(step, a),
+            )
         verb = "Click" if step.count == 1 else "Double-click"
         task = ctx.task.model_copy(update={"goal": f"{verb} on {step.target}."})
         context = ctx.model_copy(update={"task": task})
@@ -95,6 +116,66 @@ class PlanDecider:
             )
         msg = f"{prefix}: Klick außerhalb des Trefferbereichs nach {attempts} Versuchen"
         raise DecisionError(msg, usage=usage)
+
+    def _ask_direct(
+        self,
+        ctx: DecisionContext,
+        *,
+        goal: str,
+        label: str,
+        planned: Decision,
+        planned_kind: str,
+        is_hit: Callable[[Action], bool],
+    ) -> Decision:
+        """Fragt den Ausführer bis zu `versuche`-mal; Ergebnis ist immer die geplante Decision."""
+        attempts = self.versuche or 1
+        context = ctx.model_copy(update={"task": ctx.task.model_copy(update={"goal": goal})})
+        usage = Usage()
+        for attempt in range(1, attempts + 1):
+            try:
+                answer = self.executor.decide(context)
+            except DecisionError as error:
+                usage = _add(usage, error.usage)
+                kind = "fehler"
+            else:
+                usage = _add(usage, answer.usage)
+                if is_hit(answer.action):
+                    rationale = f"{label}: {answer.rationale}" if answer.rationale else label
+                    return planned.model_copy(update={"usage": usage, "rationale": rationale})
+                kind = _kind_label(answer.action)
+            _LOG.info(
+                "%s: Aktion %s statt %s verworfen, Versuch %d/%d",
+                label,
+                kind,
+                planned_kind,
+                attempt,
+                attempts,
+            )
+        return planned.model_copy(update={"usage": usage, "rationale": label})
+
+
+def _kind_label(action: Action) -> str:
+    if isinstance(action, Finish) and action.claimed == "failure":
+        return "finish_failure"
+    return action.kind.value
+
+
+def _action_text(step: Action) -> str:
+    if isinstance(step, TypeText):
+        return f"Type '{step.text}'."
+    if isinstance(step, Key):
+        return f"Press {'+'.join(step.keys)}."
+    if isinstance(step, Wait):
+        return f"Wait {step.seconds} seconds."
+    raise ValueError(f"kein Action-Text für {step.kind.value}")
+
+
+def _matches(step: Action, answer: Action) -> bool:
+    if isinstance(step, TypeText):
+        return isinstance(answer, TypeText) and answer.text == step.text
+    if isinstance(step, Key):
+        return isinstance(answer, Key) and answer.keys == step.keys
+    return isinstance(step, Wait) and isinstance(answer, Wait)
 
 
 def _add(left: Usage, right: Usage | None) -> Usage:
