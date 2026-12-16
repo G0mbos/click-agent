@@ -17,26 +17,32 @@ plans:
     steps:
     - kind: click
       target: The arrow icon next to the "Aktiva" entry in the Konten column.
+      bereich: [2, 171, 19, 191]
     - kind: click
       target: the expand arrow next to "Finanzkonten 1" under "Aktiva" in the Konten
         list
+      bereich: [23, 219, 38, 239]
     - kind: double_click
       target: the '1000 Kasse' item under the 'Finanzkonten 1' section in the 'Kontenbezeichnung'
         column
+      bereich: [58, 240, 179, 262]
     - kind: type_text
       text: '{datum}'
     - kind: click
       target: the empty cell under the "Nr" column header in the yellow entry row
+      bereich: [114, 176, 169, 199]
     - kind: type_text
       text: '{beleg}'
     - kind: click
       target: the empty cell in the "Beschreibung" column for the yellow entry row
+      bereich: [170, 176, 428, 199]
     - kind: type_text
       text: '{text}'
     - kind: click
       target: the wide, empty cell in the yellow entry row, directly to the right
         of the "Beschreibung" cell, belonging to the "Buchen" column, not the "Buchen"
         button in the top toolbar
+      bereich: [429, 176, 1265, 199]
     - kind: type_text
       text: '{gegenkonto}'
     - kind: wait
@@ -44,6 +50,7 @@ plans:
     - kind: click
       target: the entry with the contra account {gegenkonto} in the suggestion list
         that appears below the field
+      bereich: [429, 201, 1265, 222]
     - kind: key
       keys:
       - Tab
@@ -61,6 +68,7 @@ plans:
       - s
     - kind: click
       target: the small X in the "1000 Kasse" tab at the top
+      bereich: [251, 117, 274, 141]
     checks:
     - query: SELECT count(*) FROM transactions WHERE num=:beleg
       equals: '1'

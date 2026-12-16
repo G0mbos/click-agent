@@ -7,6 +7,8 @@ verortet der Ausführer.
 
 from __future__ import annotations
 
+import logging
+
 from click_agent.core.protocols import (
     Decider,
     Decision,
@@ -17,6 +19,8 @@ from click_agent.core.protocols import (
 )
 from click_agent.domain.actions import Click, Finish, RequestInput
 from click_agent.planfile import GroundStep, ResolvedPlan
+
+_LOG = logging.getLogger(__name__)
 
 _ADVANCING = frozenset({StepOutcome.EXECUTED, StepOutcome.NO_PROGRESS})
 
@@ -57,7 +61,7 @@ class PlanDecider:
         bereich = step.bereich if self.versuche is not None else None
         attempts = 1 if bereich is None or self.versuche is None else self.versuche
         usage = Usage()
-        for _ in range(attempts):
+        for attempt in range(1, attempts + 1):
             try:
                 answer = self.executor.decide(context)
             except DecisionError as error:
@@ -78,6 +82,17 @@ class PlanDecider:
                     usage=usage,
                     rationale=rationale,
                 )
+            _LOG.info(
+                "Plan %s, Schritt %d/%d: Klick (%d, %d) außerhalb des Trefferbereichs "
+                "verworfen, Versuch %d/%d",
+                self.plan.name,
+                index + 1,
+                total,
+                action.point.x,
+                action.point.y,
+                attempt,
+                attempts,
+            )
         msg = f"{prefix}: Klick außerhalb des Trefferbereichs nach {attempts} Versuchen"
         raise DecisionError(msg, usage=usage)
 
