@@ -54,7 +54,7 @@ from click_agent.planfile import (
     Plan,
     PlanError,
     TypeTextStep,
-    _fill,
+    fill,
     load_plan_file,
 )
 from click_agent.sandbox.goal import _rows_as_text
@@ -583,13 +583,13 @@ def _authorizer(action: int, *_args: object) -> int:
     return sqlite3.SQLITE_OK if action in (*allowed, recursive) else sqlite3.SQLITE_DENY
 
 
-def _query_params(query: str, values: Mapping[str, str]) -> dict[str, str]:
+def query_params(query: str, values: Mapping[str, str]) -> dict[str, str]:
     return {name: values[name] for name in dict.fromkeys(PARAMETER.findall(query))}
 
 
 def _expected(equals: str, values: Mapping[str, str]) -> str:
     try:
-        return _fill(equals, values)
+        return fill(equals, values)
     except KeyError:
         return equals
 
@@ -613,7 +613,7 @@ def run_checks(db_path: Path, plan: Plan, values: Mapping[str, str]) -> tuple[Ch
             if connection is not None:
                 try:
                     rows = connection.execute(
-                        check.query, _query_params(check.query, values)
+                        check.query, query_params(check.query, values)
                     ).fetchall()
                     actual = _rows_as_text(rows)
                 except (sqlite3.Error, KeyError):
@@ -641,8 +641,8 @@ def probe_files(draft: Draft, program: str, probe_id: str) -> tuple[TaskFile, st
     checks = tuple(
         SqliteCheck(
             query=check.query,
-            equals=_fill(check.equals, values),
-            params=_query_params(check.query, values),
+            equals=fill(check.equals, values),
+            params=query_params(check.query, values),
         )
         for check in draft.plan.checks
     )

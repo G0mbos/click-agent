@@ -53,6 +53,7 @@ from click_agent.fromrecording import (
     parse_schritte,
     save_recorded_plan,
 )
+from click_agent.generator import GeneratorError, Split, erzeuge
 from click_agent.model_choice import (
     DEFAULT_MODEL,
     KEY_VARIABLES,
@@ -217,16 +218,30 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     generate_parser.add_argument("--aufgabe", type=Path, required=True)
     generate_parser.add_argument("--auftraege", type=Path, required=True)
     generate_parser.add_argument("--konten", type=Path, required=True)
-    generate_parser.add_argument("--split", required=True)
-    generate_parser.add_argument("--anzahl", required=True)
-    generate_parser.add_argument("--seed", required=True)
+    generate_parser.add_argument("--split", choices=get_args(Split.__value__), required=True)
+    generate_parser.add_argument("--anzahl", type=int, required=True)
+    generate_parser.add_argument("--seed", type=int, required=True)
     generate_parser.add_argument("--out", type=Path, required=True)
     return parser.parse_args(argv)
 
 
 def _trainingsdaten_main(args: argparse.Namespace) -> int:
-    """`trainingsdaten erzeugen` (docs/SPEC-TRAININGSDATEN.md, Abschnitt 6); Gerüst."""
-    raise NotImplementedError
+    """`trainingsdaten erzeugen` (docs/SPEC-TRAININGSDATEN.md, Abschnitt 6)."""
+    try:
+        ids = erzeuge(
+            aufgabe=args.aufgabe,
+            auftraege=args.auftraege,
+            konten=args.konten,
+            split=args.split,
+            anzahl=args.anzahl,
+            seed=args.seed,
+            out=args.out,
+        )
+    except GeneratorError as error:
+        print(f"Fehler: {error}", file=sys.stderr)
+        return 2
+    print(f"{len(ids)} Aufgaben erzeugt in {args.out}")
+    return 0
 
 
 _PLAN_MODELS: dict[str, ClaudeModel] = {

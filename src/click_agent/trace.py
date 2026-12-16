@@ -17,7 +17,7 @@ _LINE_BREAKS: dict[str | int, str | int | None] = {
 }
 
 
-def _one_line(text: str) -> str:
+def one_line(text: str) -> str:
     """Escapt Zeichen, die `str.splitlines` trennt, aber JSON roh lässt (U+0085, U+2028/2029)."""
     return text.translate(str.maketrans(_LINE_BREAKS))
 
@@ -61,5 +61,5 @@ class TraceDecider:
             "rationale": decision.rationale,
         }
         with (self.out_dir / "trace.jsonl").open("a", encoding="utf-8", newline="\n") as log:
-            log.write(_one_line(json.dumps(line, ensure_ascii=False)) + "\n")
+            log.write(one_line(json.dumps(line, ensure_ascii=False)) + "\n")
         return decision

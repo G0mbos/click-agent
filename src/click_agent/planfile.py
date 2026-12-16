@@ -170,7 +170,7 @@ def template_names(template: str, declared: set[str], where: str) -> None:
         raise PlanError(f"{where}: einzelne, doppelte oder verschachtelte geschweifte Klammern")
 
 
-def _fill(template: str, values: Mapping[str, str]) -> str:
+def fill(template: str, values: Mapping[str, str]) -> str:
     """Genau eine Ersetzung; Werte werden wörtlich eingesetzt."""
     return BRACES.sub(lambda match: values[match.group(1)], template)
 
@@ -217,7 +217,7 @@ def load_plan(path: Path, name: str, values: Mapping[str, str]) -> ResolvedPlan:
         match step:
             case TypeTextStep():
                 template_names(step.text, declared, where)
-                steps.append(TypeText(text=_fill(step.text, values)))
+                steps.append(TypeText(text=fill(step.text, values)))
             case KeyStep():
                 steps.append(Key(keys=step.keys))
             case WaitStep():
@@ -225,5 +225,5 @@ def load_plan(path: Path, name: str, values: Mapping[str, str]) -> ResolvedPlan:
             case ClickStep() | DoubleClickStep():
                 template_names(step.target, declared, where)
                 count: Literal[1, 2] = 1 if isinstance(step, ClickStep) else 2
-                steps.append(GroundStep(target=_fill(step.target, values), count=count))
+                steps.append(GroundStep(target=fill(step.target, values), count=count))
     return ResolvedPlan(name=name, steps=tuple(steps))
