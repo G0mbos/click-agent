@@ -449,8 +449,12 @@ def decider_for_task(
     task_path: Path,
     claude: ClaudeSettings | None,
     gui_owl: GuiOwlSettings | None,
+    *,
+    trace: Path | None = None,
 ) -> Decider:
     """Decider für den CLI-Lauf einer Aufgabendatei, mit ihrem Plan (docs/SPEC-PLANER.md, 9)."""
+    if trace is not None:
+        raise NotImplementedError  # Gerüst: Lauf-Aufzeichnung (docs/SPEC-TRAININGSDATEN.md, 6)
     plan = plan_for(taskfile, task_path)
     return build_decider(model, taskfile.toolset, claude, gui_owl, plan=plan)
 
