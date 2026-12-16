@@ -20,11 +20,18 @@ from click_agent.planfile import GroundStep, ResolvedPlan
 
 _ADVANCING = frozenset({StepOutcome.EXECUTED, StepOutcome.NO_PROGRESS})
 
+WAECHTER_VERSUCHE = 5
+WAECHTER_TEMPERATURE = 0.5
+
 
 class PlanDecider:
     """Umhüllt einen Ausführer; direkte Schritte ohne Modell, Klick-Schritte über den Ausführer."""
 
-    def __init__(self, plan: ResolvedPlan, executor: Decider) -> None:
+    def __init__(
+        self, plan: ResolvedPlan, executor: Decider, *, versuche: int | None = None
+    ) -> None:
+        if versuche is not None:
+            raise NotImplementedError("Treffer-Wächter (versuche) ist noch nicht umgesetzt")
         self.plan = plan
         self.executor = executor
 

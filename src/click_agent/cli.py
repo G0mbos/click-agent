@@ -171,6 +171,7 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     run_parser.add_argument("task_file", type=Path)
     run_parser.add_argument("--out", type=Path, required=True)
     run_parser.add_argument("--trace", type=Path, default=None)
+    run_parser.add_argument("--waechter", action="store_true")
     run_parser.add_argument(
         "--model", choices=get_args(ModelChoice.__value__), default=DEFAULT_MODEL
     )
@@ -443,11 +444,14 @@ def build_decider(
     gui_owl: GuiOwlSettings | None,
     *,
     plan: ResolvedPlan | None = None,
+    waechter: bool = False,
 ) -> Decider:
     """Neuer Decider für genau einen Lauf; wirft `ValueError`, wenn die Einstellungen fehlen.
 
     Mit `plan` umhüllt ein `PlanDecider` den gebauten Decider (docs/SPEC-PLANER.md, Abschnitt 9).
     """
+    if waechter:
+        raise NotImplementedError("Treffer-Wächter (waechter) ist noch nicht umgesetzt")
     executor = _build_executor(model, toolset, claude, gui_owl)
     return executor if plan is None else PlanDecider(plan, executor)
 
@@ -483,8 +487,11 @@ def decider_for_task(
     gui_owl: GuiOwlSettings | None,
     *,
     trace: Path | None = None,
+    waechter: bool = False,
 ) -> Decider:
     """Decider für den CLI-Lauf einer Aufgabendatei, mit ihrem Plan (docs/SPEC-PLANER.md, 9)."""
+    if waechter:
+        raise NotImplementedError("Treffer-Wächter (waechter) ist noch nicht umgesetzt")
     plan = plan_for(taskfile, task_path)
     decider = build_decider(model, taskfile.toolset, claude, gui_owl, plan=plan)
     return decider if trace is None else TraceDecider(decider, trace)

@@ -29,11 +29,13 @@ class _Model(BaseModel):
 class ClickStep(_Model):
     kind: Literal["click"]
     target: str = Field(min_length=1)
+    bereich: tuple[int, int, int, int] | None = None
 
 
 class DoubleClickStep(_Model):
     kind: Literal["double_click"]
     target: str = Field(min_length=1)
+    bereich: tuple[int, int, int, int] | None = None
 
 
 class TypeTextStep(_Model):
@@ -146,6 +148,7 @@ class GroundStep(_Model):
 
     target: str
     count: Literal[1, 2]
+    bereich: tuple[int, int, int, int] | None = None
 
 
 class ResolvedPlan(_Model):
