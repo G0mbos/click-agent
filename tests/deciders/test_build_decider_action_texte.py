@@ -1,0 +1,231 @@
+"""Integration: Action-Texte für direkte Schritte über `decider_for_task` mit Wächter und Trace.
+
+Festgelegt im Auftrag „Action-Texte für direkte Schritte“ (2026-12-16): Mit `--waechter` fragt
+der `PlanDecider` GUI-Owl auch bei `type_text`, `key`, `wait` und am Planende, jeweils mit einem
+Action-Text als Ziel. In `trace.jsonl` steht deshalb für jede Zeile hinter dem Präfix
+(`Plan probe, Schritt i/n: ` bzw. `Plan probe, Ende: `) der Action-Text des Modells.
+Ohne Netz: Die echte Client-Fabrik bekommt einen `httpx2.MockTransport`.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Sequence
+from pathlib import Path
+
+import anthropic
+import httpx2
+import openai
+import pytest
+from claude_fakes import context, make_task, observation
+from gui_owl_fakes import all_text, answer, completion_json, screen_1280
+from openai.types.chat import ChatCompletion
+from png_tools import solid_png
+from pydantic import SecretStr
+
+from click_agent import cli
+from click_agent.core.protocols import DecisionContext, StepOutcome, StepRecord
+from click_agent.deciders import gui_owl_client
+from click_agent.deciders.claude import ClaudeConfig
+from click_agent.deciders.claude_client import ClaudeSettings
+from click_agent.deciders.gui_owl import GuiOwlConfig
+from click_agent.deciders.gui_owl_client import GuiOwlSettings
+from click_agent.domain.actions import Click, Finish, Key, Point, TypeText, Wait
+from click_agent.taskfile import load_task_file
+
+GUI_OWL_KEY = "sk-test-GUIOWL-GEHEIM-1234567890"  # gitleaks:allow (Test-Dummy)
+GUI_OWL_URL = "http://127.0.0.1:8123/v1"
+ENV_NAMES = (
+    "ANTHROPIC_API_KEY",
+    "ANTHROPIC_BASE_URL",
+    "ANTHROPIC_AUTH_TOKEN",
+    "GUI_OWL_API_KEY",
+    "GUI_OWL_BASE_URL",
+    "OPENAI_API_KEY",
+    "OPENAI_BASE_URL",
+)
+
+PLAN_YAML = """\
+plans:
+  probe:
+    description: Probe
+    placeholders: {}
+    steps:
+      - kind: type_text
+        text: "abc"
+      - kind: key
+        keys: [enter]
+      - kind: wait
+        seconds: 1.5
+      - kind: click
+        target: "ziel-a"
+        bereich: [600, 380, 680, 420]
+"""
+
+# GUI-Owl-Koordinaten (0..1000) auf 1280x800: [500, 500] → (640, 400), im Bereich.
+TYPE_OK = answer("Type abc.", "type", text="abc")
+TYPE_WRONG = answer("Type abd.", "type", text="abd")
+KEY_OK = answer("Press enter.", "key", keys=["Return"])
+WAIT_OK = answer("Wait.", "wait", time=3)
+CLICK_OK = answer("Click.", "left_click", coordinate=[500, 500])
+END_OK = answer("All done.", "terminate", status="success")
+END_FAIL = answer("Not done.", "terminate", status="failure")
+
+
+class Wire:
+    """GUI-Owl antwortet der Reihe nach mit den gegebenen Antworten."""
+
+    def __init__(self, replies: Sequence[ChatCompletion]) -> None:
+        self.replies = list(replies)
+        self.requests: list[httpx2.Request] = []
+
+    def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        if not request.url.path.endswith("/chat/completions"):
+            raise AssertionError(f"Unerwarteter Request: {request.url}")
+        if len(self.requests) >= len(self.replies):
+            raise AssertionError("GUI-Owl öfter gefragt als erwartet")
+        self.requests.append(request)
+        return httpx2.Response(200, json=completion_json(self.replies[len(self.requests) - 1]))
+
+    def body(self, index: int) -> dict[str, object]:
+        loaded: dict[str, object] = json.loads(self.requests[index].content)
+        return loaded
+
+
+@pytest.fixture(autouse=True)
+def _isolated(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    for name in ENV_NAMES:
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
+
+
+def _install(monkeypatch: pytest.MonkeyPatch, recorder: Wire) -> Wire:
+    def fake_openai(settings: GuiOwlSettings, config: GuiOwlConfig) -> openai.OpenAI:
+        http_client = openai.DefaultHttpx2Client(transport=httpx2.MockTransport(recorder))
+        return gui_owl_client.build_openai(settings, config, http_client=http_client)
+
+    def forbidden_anthropic(settings: ClaudeSettings, config: ClaudeConfig) -> anthropic.Anthropic:
+        raise AssertionError("Claude darf hier nicht gebaut werden")
+
+    monkeypatch.setattr(cli, "build_openai", fake_openai)
+    monkeypatch.setattr(cli, "build_anthropic", forbidden_anthropic)
+    return recorder
+
+
+def _gui_owl() -> GuiOwlSettings:
+    return GuiOwlSettings(
+        gui_owl_api_key=SecretStr(GUI_OWL_KEY), gui_owl_base_url=GUI_OWL_URL, _env_file=None
+    )
+
+
+def _write_task(root: Path) -> Path:
+    (root / "tasks").mkdir(parents=True)
+    (root / "plans").mkdir()
+    (root / "plans" / "probe.yaml").write_text(PLAN_YAML, encoding="utf-8")
+    data: dict[str, object] = {
+        "task": {
+            "id": "probe",
+            "goal": "Probe.",
+            "screen": {"width": 1280, "height": 800},
+            "allowed_kinds": ["click", "type_text", "key", "wait"],
+        },
+        "goal": {"kind": "file", "path": "/out/x.txt", "contains": ["x"]},
+        "launch": ["/bin/true"],
+        "plan": {"file": "probe.yaml", "name": "probe", "values": {}},
+    }
+    path = root / "tasks" / "probe.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def _ctx(done: int) -> DecisionContext:
+    screen = screen_1280()
+    history = tuple(
+        StepRecord(step=n + 1, action=None, outcome=StepOutcome.EXECUTED, detail="")
+        for n in range(done)
+    )
+    return context(
+        history,
+        task=make_task(screen),
+        obs=observation(screen, image=solid_png(screen.width, screen.height)),
+    )
+
+
+def _run_plan(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, replies: Sequence[ChatCompletion]
+) -> tuple[Wire, list[dict[str, object]], list[object]]:
+    recorder = _install(monkeypatch, Wire(replies))
+    path = _write_task(tmp_path / "sandbox")
+    trace_dir = tmp_path / "trace"
+    decider = cli.decider_for_task(
+        "gui-owl", load_task_file(path), path, None, _gui_owl(), trace=trace_dir, waechter=True
+    )
+    actions: list[object] = [decider.decide(_ctx(done)).action for done in range(5)]
+    raw = (trace_dir / "trace.jsonl").read_text(encoding="utf-8").splitlines()
+    return recorder, [json.loads(line) for line in raw], actions
+
+
+def test_trace_has_action_text_after_prefix_for_every_line(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    replies = [TYPE_OK, KEY_OK, WAIT_OK, CLICK_OK, END_OK]
+
+    recorder, lines, _ = _run_plan(monkeypatch, tmp_path, replies)
+
+    assert [line["rationale"] for line in lines] == [
+        "Plan probe, Schritt 1/4: Type abc.",
+        "Plan probe, Schritt 2/4: Press enter.",
+        "Plan probe, Schritt 3/4: Wait.",
+        "Plan probe, Schritt 4/4: Click.",
+        "Plan probe, Ende: All done.",
+    ]
+    assert len(recorder.requests) == 5
+
+
+def test_planned_actions_are_executed_not_model_values(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    replies = [TYPE_OK, KEY_OK, WAIT_OK, CLICK_OK, END_OK]
+
+    _, lines, actions = _run_plan(monkeypatch, tmp_path, replies)
+
+    assert actions == [
+        TypeText(text="abc"),
+        Key(keys=("enter",)),
+        Wait(seconds=1.5),
+        Click(point=Point(x=640, y=400), count=1, button="left"),
+        Finish(claimed="success", reason="Plan probe vollständig ausgeführt"),
+    ]
+    assert [line["action"] for line in lines][2] == Wait(seconds=1.5).model_dump(mode="json")
+
+
+def test_gui_owl_gets_action_texts_as_goal(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    replies = [TYPE_OK, KEY_OK, WAIT_OK, CLICK_OK, END_OK]
+
+    recorder, _, _ = _run_plan(monkeypatch, tmp_path, replies)
+
+    expected = [
+        "Type 'abc'.",
+        "Press enter.",
+        "Wait 1.5 seconds.",
+        "Click on ziel-a.",
+        "The task is complete. Finish.",
+    ]
+    for index, goal in enumerate(expected):
+        assert goal in all_text(recorder.body(index))
+
+
+def test_wrong_text_is_retried_and_only_accepted_attempt_is_traced(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    replies = [TYPE_WRONG, TYPE_OK, KEY_OK, WAIT_OK, CLICK_OK, END_FAIL, END_OK]
+
+    recorder, lines, actions = _run_plan(monkeypatch, tmp_path, replies)
+
+    assert len(recorder.requests) == 7
+    assert len(lines) == 5
+    assert lines[0]["rationale"] == "Plan probe, Schritt 1/4: Type abc."
+    assert lines[4]["rationale"] == "Plan probe, Ende: All done."
+    assert actions[0] == TypeText(text="abc")

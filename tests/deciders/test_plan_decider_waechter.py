@@ -192,10 +192,12 @@ def test_step_without_bereich_is_not_guarded_even_with_versuche() -> None:
 
 
 @pytest.mark.parametrize("done", [0, 2, 3])
-def test_direct_steps_and_finish_never_call_executor_with_versuche(done: int) -> None:
+def test_direct_steps_and_finish_never_call_executor_without_versuche(done: int) -> None:
+    """Geändert 2026-12-16 (Action-Texte, Variante A): mit `versuche` fragen auch direkte
+    Schritte und das Ende den Ausführer; ohne `versuche` bleibt es bei keinem Aufruf."""
     executor = clicks([])
 
-    decision = PlanDecider(plan(), executor, versuche=5).decide(context(done))
+    decision = PlanDecider(plan(), executor, versuche=None).decide(context(done))
 
     assert executor.contexts == []
     assert decision.usage == Usage()
