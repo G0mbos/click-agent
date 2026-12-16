@@ -120,8 +120,12 @@ else
     if [ -n "${CLICK_AGENT_MODEL:-}" ]; then
         model_args=(--model "$CLICK_AGENT_MODEL")
     fi
+    trace_args=()
+    if [ "${CLICK_AGENT_TRACE:-}" = "1" ]; then
+        trace_args=(--trace "$OUT/trace")
+    fi
     python -m click_agent run "/app/sandbox/tasks/$TASK.json" --out "$OUT" \
-        ${model_args[@]+"${model_args[@]}"} || rc=$?
+        ${model_args[@]+"${model_args[@]}"} ${trace_args[@]+"${trace_args[@]}"} || rc=$?
 fi
 
 stop_ffmpeg

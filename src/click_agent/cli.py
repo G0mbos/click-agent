@@ -102,6 +102,7 @@ from click_agent.taskfile import (
     load_task_file as load_task_file,
 )
 from click_agent.taskfile import plan_for
+from click_agent.trace import TraceDecider
 
 _MAX_TEXT = 60
 
@@ -168,6 +169,7 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     run_parser = sub.add_parser("run", help="Eine Aufgabe ausführen")
     run_parser.add_argument("task_file", type=Path)
     run_parser.add_argument("--out", type=Path, required=True)
+    run_parser.add_argument("--trace", type=Path, default=None)
     run_parser.add_argument(
         "--model", choices=get_args(ModelChoice.__value__), default=DEFAULT_MODEL
     )
@@ -209,7 +211,22 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     recorded_parser.add_argument("--vorlage", type=Path, required=True)
     recorded_parser.add_argument("--name", required=True)
     recorded_parser.add_argument("--plans-dir", type=Path, default=Path("sandbox/plans"))
+    data_parser = sub.add_parser("trainingsdaten", help="Trainingsdaten für das Nachtraining")
+    data_sub = data_parser.add_subparsers(dest="data_command", required=True)
+    generate_parser = data_sub.add_parser("erzeugen", help="Aufgaben mit Zufallswerten erzeugen")
+    generate_parser.add_argument("--aufgabe", type=Path, required=True)
+    generate_parser.add_argument("--auftraege", type=Path, required=True)
+    generate_parser.add_argument("--konten", type=Path, required=True)
+    generate_parser.add_argument("--split", required=True)
+    generate_parser.add_argument("--anzahl", required=True)
+    generate_parser.add_argument("--seed", required=True)
+    generate_parser.add_argument("--out", type=Path, required=True)
     return parser.parse_args(argv)
+
+
+def _trainingsdaten_main(args: argparse.Namespace) -> int:
+    """`trainingsdaten erzeugen` (docs/SPEC-TRAININGSDATEN.md, Abschnitt 6); Gerüst."""
+    raise NotImplementedError
 
 
 _PLAN_MODELS: dict[str, ClaudeModel] = {
@@ -453,10 +470,9 @@ def decider_for_task(
     trace: Path | None = None,
 ) -> Decider:
     """Decider für den CLI-Lauf einer Aufgabendatei, mit ihrem Plan (docs/SPEC-PLANER.md, 9)."""
-    if trace is not None:
-        raise NotImplementedError  # Gerüst: Lauf-Aufzeichnung (docs/SPEC-TRAININGSDATEN.md, 6)
     plan = plan_for(taskfile, task_path)
-    return build_decider(model, taskfile.toolset, claude, gui_owl, plan=plan)
+    decider = build_decider(model, taskfile.toolset, claude, gui_owl, plan=plan)
+    return decider if trace is None else TraceDecider(decider, trace)
 
 
 def _eval_main(args: argparse.Namespace) -> int:
@@ -502,6 +518,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _plan_main(args)
     if args.command == "record":
         return _record_main(args)
+    if args.command == "trainingsdaten":
+        return _trainingsdaten_main(args)
     if args.command == "ui":
         from click_agent.ui.live import serve
 
@@ -536,7 +554,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValueError as error:
         print(f"Fehler: {error}", file=sys.stderr)
         return 2
-    return _run_task(args.out, model, claude, gui_owl, taskfile, args.task_file)  # pragma: no cover
+    return _run_task(  # pragma: no cover
+        args.out, model, claude, gui_owl, taskfile, args.task_file, args.trace
+    )
 
 
 def make_environment(
@@ -557,11 +577,12 @@ def _run_task(  # pragma: no cover
     gui_owl: GuiOwlSettings | None,
     taskfile: TaskFile,
     task_path: Path,
+    trace: Path | None = None,
 ) -> int:
     out.mkdir(parents=True, exist_ok=True)
     cdp_url = taskfile.goal.cdp_url if isinstance(taskfile.goal, DomGoal) else None
     deps = RunnerDeps(
-        decider=decider_for_task(model, taskfile, task_path, claude, gui_owl),
+        decider=decider_for_task(model, taskfile, task_path, claude, gui_owl, trace=trace),
         environment=make_environment(taskfile.toolset, cdp_url, taskfile.task.screen),
         human=ConsoleHumanGate(),
         goal_check=build_goal_check(taskfile.goal, SubprocessRunner()),
