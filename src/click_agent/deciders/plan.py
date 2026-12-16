@@ -30,8 +30,9 @@ class PlanDecider:
     def __init__(
         self, plan: ResolvedPlan, executor: Decider, *, versuche: int | None = None
     ) -> None:
-        if versuche is not None:
-            raise NotImplementedError("Treffer-Wächter (versuche) ist noch nicht umgesetzt")
+        if versuche is not None and versuche < 1:
+            raise ValueError("versuche muss mindestens 1 sein")
+        self.versuche = versuche
         self.plan = plan
         self.executor = executor
 
@@ -52,16 +53,45 @@ class PlanDecider:
             return Decision(action=step, usage=Usage(), rationale=prefix)
         verb = "Click" if step.count == 1 else "Double-click"
         task = ctx.task.model_copy(update={"goal": f"{verb} on {step.target}."})
-        answer = self.executor.decide(ctx.model_copy(update={"task": task}))
-        action = answer.action
-        if isinstance(action, RequestInput):
-            return answer
-        if not isinstance(action, Click):
-            msg = f"{prefix}: erwartet wurde click, geliefert wurde {action.kind.value}"
-            raise DecisionError(msg, usage=answer.usage)
-        rationale = f"{prefix}: {answer.rationale}" if answer.rationale else prefix
-        return Decision(
-            action=Click(point=action.point, count=step.count, button="left"),
-            usage=answer.usage,
-            rationale=rationale,
-        )
+        context = ctx.model_copy(update={"task": task})
+        bereich = step.bereich if self.versuche is not None else None
+        attempts = 1 if bereich is None or self.versuche is None else self.versuche
+        usage = Usage()
+        for _ in range(attempts):
+            try:
+                answer = self.executor.decide(context)
+            except DecisionError as error:
+                if bereich is None:
+                    raise
+                raise DecisionError(str(error), usage=_add(usage, error.usage)) from error
+            usage = _add(usage, answer.usage)
+            action = answer.action
+            if isinstance(action, RequestInput):
+                return answer.model_copy(update={"usage": usage})
+            if not isinstance(action, Click):
+                msg = f"{prefix}: erwartet wurde click, geliefert wurde {action.kind.value}"
+                raise DecisionError(msg, usage=usage)
+            if bereich is None or _inside(action.point.x, action.point.y, bereich):
+                rationale = f"{prefix}: {answer.rationale}" if answer.rationale else prefix
+                return Decision(
+                    action=Click(point=action.point, count=step.count, button="left"),
+                    usage=usage,
+                    rationale=rationale,
+                )
+        msg = f"{prefix}: Klick außerhalb des Trefferbereichs nach {attempts} Versuchen"
+        raise DecisionError(msg, usage=usage)
+
+
+def _add(left: Usage, right: Usage | None) -> Usage:
+    if right is None:
+        return left
+    return Usage(
+        input_tokens=left.input_tokens + right.input_tokens,
+        output_tokens=left.output_tokens + right.output_tokens,
+        cost_usd=left.cost_usd + right.cost_usd,
+    )
+
+
+def _inside(x: int, y: int, bereich: tuple[int, int, int, int]) -> bool:
+    x1, y1, x2, y2 = bereich
+    return x1 <= x <= x2 and y1 <= y <= y2

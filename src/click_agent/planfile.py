@@ -12,7 +12,15 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from click_agent.domain.actions import Key, TypeText, Wait, normalize_chord
 
@@ -26,16 +34,34 @@ class _Model(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
+def _ordered(bereich: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    x1, y1, x2, y2 = bereich
+    if x1 > x2 or y1 > y2:
+        raise ValueError("bereich: x1 <= x2 und y1 <= y2 erwartet")
+    return bereich
+
+
+Bereich = Annotated[
+    tuple[
+        Annotated[int, Field(strict=True, ge=0)],
+        Annotated[int, Field(strict=True, ge=0)],
+        Annotated[int, Field(strict=True, ge=0)],
+        Annotated[int, Field(strict=True, ge=0)],
+    ],
+    AfterValidator(_ordered),
+]
+
+
 class ClickStep(_Model):
     kind: Literal["click"]
     target: str = Field(min_length=1)
-    bereich: tuple[int, int, int, int] | None = None
+    bereich: Bereich | None = None
 
 
 class DoubleClickStep(_Model):
     kind: Literal["double_click"]
     target: str = Field(min_length=1)
-    bereich: tuple[int, int, int, int] | None = None
+    bereich: Bereich | None = None
 
 
 class TypeTextStep(_Model):
@@ -228,5 +254,7 @@ def load_plan(path: Path, name: str, values: Mapping[str, str]) -> ResolvedPlan:
             case ClickStep() | DoubleClickStep():
                 template_names(step.target, declared, where)
                 count: Literal[1, 2] = 1 if isinstance(step, ClickStep) else 2
-                steps.append(GroundStep(target=fill(step.target, values), count=count))
+                steps.append(
+                    GroundStep(target=fill(step.target, values), count=count, bereich=step.bereich)
+                )
     return ResolvedPlan(name=name, steps=tuple(steps))

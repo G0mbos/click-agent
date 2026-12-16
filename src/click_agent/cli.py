@@ -30,7 +30,7 @@ from click_agent.deciders.claude_client import (
 from click_agent.deciders.gui_owl import GuiOwlConfig, GuiOwlDecider
 from click_agent.deciders.gui_owl_client import GuiOwlSettings, OpenAIChatClient, build_openai
 from click_agent.deciders.image_scaler import PillowImageScaler
-from click_agent.deciders.plan import PlanDecider
+from click_agent.deciders.plan import WAECHTER_TEMPERATURE, WAECHTER_VERSUCHE, PlanDecider
 from click_agent.domain.actions import ClickRef, FillRef, TypeText
 from click_agent.domain.task import ScreenSize
 from click_agent.eval.aggregate import aggregate
@@ -62,7 +62,7 @@ from click_agent.model_choice import (
     ModelChoice as ModelChoice,
 )
 from click_agent.plancreate import PROGRAMS, CreateDeps, DockerProber, create_flow
-from click_agent.planfile import ResolvedPlan
+from click_agent.planfile import GroundStep, ResolvedPlan
 from click_agent.record.jsonl import JsonlRecorder, events_path
 from click_agent.recording import (
     DEFAULT_RECORD_PORT,
@@ -450,10 +450,10 @@ def build_decider(
 
     Mit `plan` umhüllt ein `PlanDecider` den gebauten Decider (docs/SPEC-PLANER.md, Abschnitt 9).
     """
-    if waechter:
-        raise NotImplementedError("Treffer-Wächter (waechter) ist noch nicht umgesetzt")
-    executor = _build_executor(model, toolset, claude, gui_owl)
-    return executor if plan is None else PlanDecider(plan, executor)
+    executor = _build_executor(model, toolset, claude, gui_owl, waechter=waechter)
+    if plan is None:
+        return executor
+    return PlanDecider(plan, executor, versuche=WAECHTER_VERSUCHE if waechter else None)
 
 
 def _build_executor(
@@ -461,12 +461,14 @@ def _build_executor(
     toolset: Toolset,
     claude: ClaudeSettings | None,
     gui_owl: GuiOwlSettings | None,
+    *,
+    waechter: bool = False,
 ) -> Decider:
     if model == "gui-owl":
         if gui_owl is None:
             msg = f"{KEY_VARIABLES[model]} fehlt oder ist ungültig"
             raise ValueError(msg)
-        owl_config = GuiOwlConfig()
+        owl_config = GuiOwlConfig(temperature=WAECHTER_TEMPERATURE) if waechter else GuiOwlConfig()
         return GuiOwlDecider(
             owl_config, OpenAIChatClient(build_openai(gui_owl, owl_config)), PillowImageScaler()
         )
@@ -490,10 +492,8 @@ def decider_for_task(
     waechter: bool = False,
 ) -> Decider:
     """Decider für den CLI-Lauf einer Aufgabendatei, mit ihrem Plan (docs/SPEC-PLANER.md, 9)."""
-    if waechter:
-        raise NotImplementedError("Treffer-Wächter (waechter) ist noch nicht umgesetzt")
     plan = plan_for(taskfile, task_path)
-    decider = build_decider(model, taskfile.toolset, claude, gui_owl, plan=plan)
+    decider = build_decider(model, taskfile.toolset, claude, gui_owl, plan=plan, waechter=waechter)
     return decider if trace is None else TraceDecider(decider, trace)
 
 
@@ -576,8 +576,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValueError as error:
         print(f"Fehler: {error}", file=sys.stderr)
         return 2
+    if args.waechter:
+        plan = plan_for(taskfile, args.task_file)
+        if plan is None:
+            print("Fehler: --waechter braucht eine Aufgabe mit Plan.", file=sys.stderr)
+            return 2
+        if not any(isinstance(s, GroundStep) and s.bereich is not None for s in plan.steps):
+            print("Fehler: --waechter braucht im Plan mindestens einen bereich.", file=sys.stderr)
+            return 2
     return _run_task(  # pragma: no cover
-        args.out, model, claude, gui_owl, taskfile, args.task_file, args.trace
+        args.out,
+        model,
+        claude,
+        gui_owl,
+        taskfile,
+        args.task_file,
+        args.trace,
+        waechter=args.waechter,
     )
 
 
@@ -600,11 +615,14 @@ def _run_task(  # pragma: no cover
     taskfile: TaskFile,
     task_path: Path,
     trace: Path | None = None,
+    waechter: bool = False,
 ) -> int:
     out.mkdir(parents=True, exist_ok=True)
     cdp_url = taskfile.goal.cdp_url if isinstance(taskfile.goal, DomGoal) else None
     deps = RunnerDeps(
-        decider=decider_for_task(model, taskfile, task_path, claude, gui_owl, trace=trace),
+        decider=decider_for_task(
+            model, taskfile, task_path, claude, gui_owl, trace=trace, waechter=waechter
+        ),
         environment=make_environment(taskfile.toolset, cdp_url, taskfile.task.screen),
         human=ConsoleHumanGate(),
         goal_check=build_goal_check(taskfile.goal, SubprocessRunner()),
