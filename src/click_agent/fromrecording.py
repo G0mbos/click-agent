@@ -28,6 +28,7 @@ from click_agent.planfile import (
     PlanError,
     PlanStep,
     TypeTextStep,
+    WaitStep,
     load_plan_file,
     template_names,
     text_is_description,
@@ -42,6 +43,8 @@ _MARKER = re.compile(r"\[GUI-Owl\]")
 _COORDS = re.compile(r"\(x=\d+,\s*y=\d+\)")
 _HINT = "BITTE SELBST BENENNEN"
 _UNSUPPORTED = ("Rechtsklick", "Scrollen")
+_SECONDS = re.compile(r"[0-9]+(?:[.,][0-9]+)?", re.ASCII)
+MAX_WAIT_SECONDS = 30.0
 
 
 class SchritteError(ValueError):
@@ -111,6 +114,14 @@ def _make_step(number: int, kind: str, raw: str) -> PlanStep:
             return KeyStep(kind="key", keys=tuple(raw.strip().split("+")))
         except ValidationError:
             raise SchritteError(f"{where}: ungültige Taste oder Tastenkombination") from None
+    if kind == "Warten":
+        value = raw.strip()
+        if not _SECONDS.fullmatch(value):
+            raise SchritteError(f"{where}: Wartezeit ungültig")
+        seconds = float(value.replace(",", "."))
+        if not 0 < seconds <= MAX_WAIT_SECONDS:
+            raise SchritteError(f"{where}: Wartezeit ungültig")
+        return WaitStep(kind="wait", seconds=seconds)
     raise SchritteError(f"{where}: Aktion unbekannt")
 
 
