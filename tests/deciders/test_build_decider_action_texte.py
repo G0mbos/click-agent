@@ -1,9 +1,11 @@
 """Integration: Action-Texte für direkte Schritte über `decider_for_task` mit Wächter und Trace.
 
 Festgelegt im Auftrag „Action-Texte für direkte Schritte“ (2026-12-16): Mit `--waechter` fragt
-der `PlanDecider` GUI-Owl auch bei `type_text`, `key`, `wait` und am Planende, jeweils mit einem
-Action-Text als Ziel. In `trace.jsonl` steht deshalb für jede Zeile hinter dem Präfix
+der `PlanDecider` GUI-Owl auch bei `type_text`, `key` und am Planende, jeweils mit einem
+Action-Text als Ziel. In `trace.jsonl` steht deshalb für diese Zeilen hinter dem Präfix
 (`Plan probe, Schritt i/n: ` bzw. `Plan probe, Ende: `) der Action-Text des Modells.
+Änderung 2026-12-17: `wait` fragt GUI-Owl nie (auch nicht mit Wächter); die Trace-Zeile trägt nur
+das Präfix.
 Ohne Netz: Die echte Client-Fabrik bekommt einen `httpx2.MockTransport`.
 """
 
@@ -67,7 +69,6 @@ plans:
 TYPE_OK = answer("Type abc.", "type", text="abc")
 TYPE_WRONG = answer("Type abd.", "type", text="abd")
 KEY_OK = answer("Press enter.", "key", keys=["Return"])
-WAIT_OK = answer("Wait.", "wait", time=3)
 CLICK_OK = answer("Click.", "left_click", coordinate=[500, 500])
 END_OK = answer("All done.", "terminate", status="success")
 END_FAIL = answer("Not done.", "terminate", status="failure")
@@ -167,27 +168,40 @@ def _run_plan(
     return recorder, [json.loads(line) for line in raw], actions
 
 
-def test_trace_has_action_text_after_prefix_for_every_line(
+def test_trace_has_action_text_after_prefix_and_wait_has_only_prefix(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    replies = [TYPE_OK, KEY_OK, WAIT_OK, CLICK_OK, END_OK]
+    replies = [TYPE_OK, KEY_OK, CLICK_OK, END_OK]
 
     recorder, lines, _ = _run_plan(monkeypatch, tmp_path, replies)
 
     assert [line["rationale"] for line in lines] == [
         "Plan probe, Schritt 1/4: Type abc.",
         "Plan probe, Schritt 2/4: Press enter.",
-        "Plan probe, Schritt 3/4: Wait.",
+        "Plan probe, Schritt 3/4",
         "Plan probe, Schritt 4/4: Click.",
         "Plan probe, Ende: All done.",
     ]
-    assert len(recorder.requests) == 5
+    assert len(recorder.requests) == 4
+
+
+def test_wait_step_sends_no_request_to_gui_owl(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    replies = [TYPE_OK, KEY_OK, CLICK_OK, END_OK]
+
+    recorder, _, actions = _run_plan(monkeypatch, tmp_path, replies)
+
+    assert actions[2] == Wait(seconds=1.5)
+    assert len(recorder.requests) == 4
+    for index in range(len(recorder.requests)):
+        assert "Wait 1.5 seconds." not in all_text(recorder.body(index))
 
 
 def test_planned_actions_are_executed_not_model_values(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    replies = [TYPE_OK, KEY_OK, WAIT_OK, CLICK_OK, END_OK]
+    replies = [TYPE_OK, KEY_OK, CLICK_OK, END_OK]
 
     _, lines, actions = _run_plan(monkeypatch, tmp_path, replies)
 
@@ -202,14 +216,14 @@ def test_planned_actions_are_executed_not_model_values(
 
 
 def test_gui_owl_gets_action_texts_as_goal(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    replies = [TYPE_OK, KEY_OK, WAIT_OK, CLICK_OK, END_OK]
+    replies = [TYPE_OK, KEY_OK, CLICK_OK, END_OK]
 
     recorder, _, _ = _run_plan(monkeypatch, tmp_path, replies)
 
+    assert len(recorder.requests) == 4
     expected = [
         "Type 'abc'.",
         "Press enter.",
-        "Wait 1.5 seconds.",
         "Click on ziel-a.",
         "The task is complete. Finish.",
     ]
@@ -220,11 +234,11 @@ def test_gui_owl_gets_action_texts_as_goal(monkeypatch: pytest.MonkeyPatch, tmp_
 def test_wrong_text_is_retried_and_only_accepted_attempt_is_traced(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    replies = [TYPE_WRONG, TYPE_OK, KEY_OK, WAIT_OK, CLICK_OK, END_FAIL, END_OK]
+    replies = [TYPE_WRONG, TYPE_OK, KEY_OK, CLICK_OK, END_FAIL, END_OK]
 
     recorder, lines, actions = _run_plan(monkeypatch, tmp_path, replies)
 
-    assert len(recorder.requests) == 7
+    assert len(recorder.requests) == 6
     assert len(lines) == 5
     assert lines[0]["rationale"] == "Plan probe, Schritt 1/4: Type abc."
     assert lines[4]["rationale"] == "Plan probe, Ende: All done."

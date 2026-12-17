@@ -2,18 +2,21 @@
 
 Festgelegt im Auftrag „Action-Texte für direkte Schritte“ (2026-12-16):
 - Ohne `versuche`: unverändert (direkte Schritte und Ende ohne Modell).
-- Mit `versuche=n`: Bei `TypeText`, `Key`, `Wait` wird der Ausführer bis zu n-mal gefragt, mit
-  demselben Kontext, nur `task.goal` ersetzt durch
-  `Type '{text}'.` / `Press {'+'.join(keys)}.` / `Wait {str(seconds)} seconds.`
-  Passend: gleiche Art und TypeText → text exakt gleich; Key → keys gleich nach Normalisierung;
-  Wait → beliebige Sekunden.
+- Mit `versuche=n`: Bei `TypeText` und `Key` wird der Ausführer bis zu n-mal gefragt, mit
+  demselben Kontext, nur `task.goal` ersetzt durch `Type '{text}'.` / `Press {'+'.join(keys)}.`
+  Passend: gleiche Art und TypeText → text exakt gleich; Key → keys gleich nach Normalisierung.
   - Treffer: Decision mit der GEPLANTEN Aktion, usage = Summe aller Versuche,
     rationale = `"{prefix}: {answer.rationale}"` bzw. `prefix` bei leerer Begründung.
   - Fehlversuch (andere Art, andere Werte, RequestInput, DecisionError): INFO-Zeile auf
     `click_agent.deciders.plan`:
     `Plan {name}, Schritt {i}/{total}: Aktion {kind} statt {geplant} verworfen, Versuch {k}/{n}`
     (kind = `action.kind.value` bzw. `fehler`; geplant = kind.value des Schritts).
-  - Nach n Fehlversuchen: kein Fehler; geplante Aktion, usage = Summe, rationale = `prefix`.
+  - Nach n Fehlversuchen (Änderung 2026-12-17): `DecisionError` mit Meldung
+    `"{prefix}: keine passende Antwort für {geplant} nach {n} Versuchen"`, usage = Summe aller
+    Versuche; keine Texte oder Werte in der Meldung.
+- `Wait` fragt auch mit `versuche` nie den Ausführer (Änderung 2026-12-17, nach Probeläufen:
+  GUI-Owl beantwortet „Wait … seconds.“ mit terminate): geplante Aktion, usage `Usage()`,
+  rationale nur `prefix`, keine Logzeile.
 - Ende: goal `The task is complete. Finish.`; passend ist `Finish(claimed="success")`. Dann die
   bisherige Finish-Aktion des Plans, rationale `"Plan {name}, Ende: {answer.rationale}"`.
   Fehlversuch-Zeile `Plan {name}, Ende: Aktion {kind} statt finish verworfen, Versuch {k}/{n}`;
@@ -179,7 +182,6 @@ def test_without_versuche_direct_steps_and_end_do_not_call_executor(done: int) -
     [
         (0, "Type 'abc'."),
         (1, "Press alt+tab."),
-        (2, "Wait 1.5 seconds."),
         (4, END_GOAL),
     ],
 )
@@ -255,17 +257,44 @@ def test_key_goal_joins_the_plan_keys_with_plus(keys: tuple[str, ...], goal: str
     assert executor.contexts[0].task.goal == goal
 
 
-@pytest.mark.parametrize(
-    ("seconds", "goal"), [(2, "Wait 2.0 seconds."), (0.25, "Wait 0.25 seconds.")]
-)
-def test_wait_goal_uses_python_float_text(seconds: float, goal: str) -> None:
+# --- Warten ohne Anfrage -------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("versuche", [1, 2, 5])
+def test_wait_with_versuche_does_not_call_executor(versuche: int) -> None:
+    executor = SequenceExecutor([])
+
+    decision = PlanDecider(make_plan(), executor, versuche=versuche).decide(context(2))
+
+    assert executor.contexts == []
+    assert decision.action == WAIT_STEP
+    assert decision.usage == Usage()
+    assert decision.rationale == "Plan probe, Schritt 3/4"
+
+
+@pytest.mark.parametrize("seconds", [0.25, 2.0, 60.0])
+def test_wait_with_versuche_keeps_planned_seconds(seconds: float) -> None:
     step = Wait(seconds=seconds)
     plan = ResolvedPlan(name="probe", steps=(step,))
-    executor = SequenceExecutor([step])
+    executor = SequenceExecutor([])
 
-    PlanDecider(plan, executor, versuche=1).decide(context(0))
+    decision = PlanDecider(plan, executor, versuche=3).decide(context(0))
 
-    assert executor.contexts[0].task.goal == goal
+    assert decision.action == step
+    assert executor.contexts == []
+
+
+def test_wait_with_versuche_equals_wait_without_versuche() -> None:
+    with_guard = PlanDecider(make_plan(), SequenceExecutor([]), versuche=4).decide(context(2))
+    without = PlanDecider(make_plan(), SequenceExecutor([])).decide(context(2))
+
+    assert with_guard == without
+
+
+def test_wait_with_versuche_logs_nothing(caplog: pytest.LogCaptureFixture) -> None:
+    PlanDecider(make_plan(), SequenceExecutor([]), versuche=3).decide(context(2))
+
+    assert lines(caplog) == []
 
 
 # --- Treffer -------------------------------------------------------------------------------------
@@ -276,7 +305,6 @@ def test_wait_goal_uses_python_float_text(seconds: float, goal: str) -> None:
     [
         (0, TYPE_STEP, TypeText(text="abc"), "Plan probe, Schritt 1/4"),
         (1, KEY_STEP, Key(keys=("alt", "tab")), "Plan probe, Schritt 2/4"),
-        (2, WAIT_STEP, Wait(seconds=1.5), "Plan probe, Schritt 3/4"),
     ],
 )
 def test_hit_on_first_attempt_returns_planned_action(
@@ -326,18 +354,6 @@ def test_type_text_hit_returns_planned_action_not_executor_action() -> None:
     decision = PlanDecider(make_plan(), executor, versuche=2).decide(context(0))
 
     assert decision.action == TYPE_STEP
-    assert len(executor.contexts) == 1
-
-
-@pytest.mark.parametrize("seconds", [0.1, 1.0, 3.0, 60.0])
-def test_wait_with_other_seconds_matches_and_keeps_planned_seconds(seconds: float) -> None:
-    executor = SequenceExecutor([Wait(seconds=seconds)])
-
-    decision = PlanDecider(make_plan(), executor, versuche=3).decide(context(2))
-
-    assert decision.action == WAIT_STEP
-    assert isinstance(decision.action, Wait)
-    assert decision.action.seconds == 1.5
     assert len(executor.contexts) == 1
 
 
@@ -411,49 +427,54 @@ def test_key_mismatch_is_retried(wrong: Action) -> None:
     assert len(executor.contexts) == 2
 
 
-@pytest.mark.parametrize("wrong", [KEY_STEP, TYPE_STEP, OTHER_CLICK, QUESTION, FAIL])
-def test_wait_mismatch_is_retried(wrong: Action | str) -> None:
-    executor = SequenceExecutor([wrong, Wait(seconds=9)])
-
-    decision = PlanDecider(make_plan(), executor, versuche=5).decide(context(2))
-
-    assert decision.action == WAIT_STEP
-    assert len(executor.contexts) == 2
-
-
 def test_request_input_is_not_passed_through_on_direct_steps() -> None:
     executor = SequenceExecutor([QUESTION, QUESTION])
 
-    decision = PlanDecider(make_plan(), executor, versuche=2).decide(context(0))
+    with pytest.raises(DecisionError):
+        PlanDecider(make_plan(), executor, versuche=2).decide(context(0))
 
-    assert decision.action == TYPE_STEP
     assert len(executor.contexts) == 2
 
 
-@pytest.mark.parametrize("done", [0, 1, 2])
+@pytest.mark.parametrize(("done", "geplant"), [(0, "type_text"), (1, "key")], ids=["text", "taste"])
 @pytest.mark.parametrize("versuche", [1, 2, 5])
-def test_after_all_misses_planned_action_with_prefix_and_summed_usage(
-    done: int, versuche: int
+def test_after_all_misses_raises_decision_error_with_summed_usage(
+    done: int, geplant: str, versuche: int
 ) -> None:
-    planned = PLANNED_BY_DONE[done]
     executor = SequenceExecutor([OTHER_CLICK] * versuche)
 
-    decision = PlanDecider(make_plan(), executor, versuche=versuche).decide(context(done))
+    with pytest.raises(DecisionError) as raised:
+        PlanDecider(make_plan(), executor, versuche=versuche).decide(context(done))
 
-    assert decision.action == planned
-    assert decision.usage == usage_sum(versuche)
-    assert decision.rationale == f"Plan probe, Schritt {done + 1}/4"
+    assert str(raised.value) == (
+        f"Plan probe, Schritt {done + 1}/4: keine passende Antwort für {geplant} "
+        f"nach {versuche} Versuchen"
+    )
+    assert raised.value.usage == usage_sum(versuche)
     assert len(executor.contexts) == versuche
 
 
-def test_all_attempts_decision_error_still_returns_planned_action() -> None:
+def test_all_attempts_decision_error_raises_decision_error_with_summed_usage() -> None:
     executor = SequenceExecutor([FAIL, FAIL, FAIL])
 
-    decision = PlanDecider(make_plan(), executor, versuche=3).decide(context(0))
+    with pytest.raises(DecisionError) as raised:
+        PlanDecider(make_plan(), executor, versuche=3).decide(context(0))
 
-    assert decision.action == TYPE_STEP
-    assert decision.usage == usage_sum(3)
-    assert decision.rationale == "Plan probe, Schritt 1/4"
+    assert str(raised.value) == (
+        "Plan probe, Schritt 1/4: keine passende Antwort für type_text nach 3 Versuchen"
+    )
+    assert raised.value.usage == usage_sum(3)
+
+
+def test_error_after_misses_uses_plan_name() -> None:
+    executor = SequenceExecutor([OTHER_CLICK, OTHER_CLICK])
+
+    with pytest.raises(DecisionError) as raised:
+        PlanDecider(make_plan(name="barbuchung_nutzer"), executor, versuche=2).decide(context(1))
+
+    assert str(raised.value) == (
+        "Plan barbuchung_nutzer, Schritt 2/4: keine passende Antwort für key nach 2 Versuchen"
+    )
 
 
 def test_decision_error_without_usage_counts_as_zero() -> None:
@@ -480,10 +501,11 @@ def test_each_decide_call_has_its_own_attempt_budget() -> None:
     executor = SequenceExecutor([OTHER_CLICK, OTHER_CLICK, OTHER_CLICK, TYPE_STEP])
     decider = PlanDecider(make_plan(), executor, versuche=2)
 
-    first = decider.decide(context(0))
+    with pytest.raises(DecisionError) as first:
+        decider.decide(context(0))
     second = decider.decide(context(0))
 
-    assert first.rationale == "Plan probe, Schritt 1/4"
+    assert first.value.usage == usage_sum(2)
     assert second.rationale == "Plan probe, Schritt 1/4: r4"
     assert len(executor.contexts) == 4
 
@@ -583,25 +605,15 @@ def test_each_miss_logs_its_kind_and_attempt(caplog: pytest.LogCaptureFixture) -
         Key(keys=("enter",)),
     ]
 
-    decision = PlanDecider(make_plan(), SequenceExecutor(answers), versuche=5).decide(context(1))
+    with pytest.raises(DecisionError):
+        PlanDecider(make_plan(), SequenceExecutor(answers), versuche=5).decide(context(1))
 
-    assert decision.action == KEY_STEP
     assert lines(caplog) == [
         "Plan probe, Schritt 2/4: Aktion type_text statt key verworfen, Versuch 1/5",
         "Plan probe, Schritt 2/4: Aktion request_input statt key verworfen, Versuch 2/5",
         "Plan probe, Schritt 2/4: Aktion fehler statt key verworfen, Versuch 3/5",
         "Plan probe, Schritt 2/4: Aktion finish statt key verworfen, Versuch 4/5",
         "Plan probe, Schritt 2/4: Aktion key statt key verworfen, Versuch 5/5",
-    ]
-
-
-def test_wait_miss_line_names_wait(caplog: pytest.LogCaptureFixture) -> None:
-    PlanDecider(make_plan(), SequenceExecutor([TYPE_STEP, WAIT_STEP]), versuche=2).decide(
-        context(2)
-    )
-
-    assert lines(caplog) == [
-        "Plan probe, Schritt 3/4: Aktion type_text statt wait verworfen, Versuch 1/2"
     ]
 
 
@@ -642,21 +654,22 @@ def test_log_contains_no_texts_or_values(caplog: pytest.LogCaptureFixture) -> No
         "fehler-geheim-3",
     ]
 
-    decision = PlanDecider(plan, SequenceExecutor(answers), versuche=3).decide(context(0))
+    with pytest.raises(DecisionError) as raised:
+        PlanDecider(plan, SequenceExecutor(answers), versuche=3).decide(context(0))
 
-    assert decision.action == TypeText(text="wert-geheim-42")
     assert len(lines(caplog)) == 3
     for secret in ("wert-geheim-42", "antwort-geheim-7", "frage-geheim-9", "fehler-geheim-3"):
         assert secret not in caplog.text
+        assert secret not in str(raised.value)
 
 
 # --- Property-based ------------------------------------------------------------------------------
 
-PLANNED_BY_DONE: dict[int, Action] = {0: TYPE_STEP, 1: KEY_STEP, 2: WAIT_STEP}
+PLANNED_BY_DONE: dict[int, Action] = {0: TYPE_STEP, 1: KEY_STEP}
+GEPLANT_BY_DONE: dict[int, str] = {0: "type_text", 1: "key"}
 HIT_BY_DONE: dict[int, Action] = {
     0: TYPE_STEP,
     1: Key(keys=("TAB", "Alt")),
-    2: Wait(seconds=7),
     4: Finish(claimed="success", reason="egal"),
 }
 MISSES: list[Action | str] = [
@@ -684,7 +697,7 @@ def _is_hit(answer: Action | str, done: int) -> bool:
 
 
 @settings(max_examples=200, suppress_health_check=[HealthCheck.function_scoped_fixture])
-@given(data=st.data(), done=st.sampled_from([0, 1, 2, 4]), versuche=st.integers(1, 6))
+@given(data=st.data(), done=st.sampled_from([0, 1, 4]), versuche=st.integers(1, 6))
 def test_calls_usage_and_action_follow_first_hit(
     caplog: pytest.LogCaptureFixture, data: st.DataObject, done: int, versuche: int
 ) -> None:
@@ -693,13 +706,40 @@ def test_calls_usage_and_action_follow_first_hit(
     executor = SequenceExecutor(answers)
     first_hit = next((k for k, a in enumerate(answers[:versuche]) if _is_hit(a, done)), None)
     calls = versuche if first_hit is None else first_hit + 1
+    decider = PlanDecider(make_plan(), executor, versuche=versuche)
 
-    decision = PlanDecider(make_plan(), executor, versuche=versuche).decide(context(done))
-
-    expected: Action = (
-        Finish(claimed="success", reason=END_REASON) if done == 4 else PLANNED_BY_DONE[done]
-    )
-    assert decision.action == expected
+    if first_hit is None and done != 4:
+        with pytest.raises(DecisionError) as raised:
+            decider.decide(context(done))
+        assert str(raised.value) == (
+            f"Plan probe, Schritt {done + 1}/4: keine passende Antwort für "
+            f"{GEPLANT_BY_DONE[done]} nach {versuche} Versuchen"
+        )
+        assert raised.value.usage == usage_sum(calls)
+    else:
+        decision = decider.decide(context(done))
+        expected: Action = (
+            Finish(claimed="success", reason=END_REASON) if done == 4 else PLANNED_BY_DONE[done]
+        )
+        assert decision.action == expected
+        assert decision.usage == usage_sum(calls)
     assert len(executor.contexts) == calls
-    assert decision.usage == usage_sum(calls)
     assert len(lines(caplog)) == (versuche if first_hit is None else first_hit)
+
+
+@settings(max_examples=50)
+@given(
+    seconds=st.floats(min_value=0.01, max_value=600, allow_nan=False), versuche=st.integers(1, 6)
+)
+def test_wait_never_asks_executor_for_any_seconds(seconds: float, versuche: int) -> None:
+    step = Wait(seconds=seconds)
+    executor = SequenceExecutor([])
+
+    decision = PlanDecider(
+        ResolvedPlan(name="probe", steps=(step,)), executor, versuche=versuche
+    ).decide(context(0))
+
+    assert executor.contexts == []
+    assert decision.action == step
+    assert decision.usage == Usage()
+    assert decision.rationale == "Plan probe, Schritt 1/1"
