@@ -38,6 +38,7 @@ from gui_owl_fakes import (
     messages_of,
     screen_1280,
     text_of,
+    user_text,
 )
 from openai.types.chat import ChatCompletion
 from png_tools import solid_png
@@ -217,7 +218,8 @@ def test_wait_step_does_not_ask_gui_owl_and_keeps_planned_seconds(
 
     assert actions[2] == Wait(seconds=1.5)
     assert len(recorder.requests) == 4
-    assert not any("action=wait" in all_text(recorder.body(i)) for i in range(4))
+    # Nur Nutzernachrichten: der offizielle Tool-Prompt (System) nennt `action=wait` immer.
+    assert not any("already decided: action=wait" in user_text(recorder.body(i)) for i in range(4))
     assert lines[2]["rationale"] == "Plan probe, Schritt 3/4"
 
 
