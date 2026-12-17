@@ -14,6 +14,11 @@ als `Hint for this step: …` in die letzte user-Nachricht; die Instruction beh�
 der Trace ebenso.
 Entscheidung 2026-12-17 nach Probeläufen: Für Klick-Schritte gilt das nicht mehr; dort ist der
 Klick-Satz wieder die Instruction (`Instruction: Click on … `), ohne `Hint for this step`.
+Änderung 2026-12-17 (Diagnose: die Instruction steht nur im ältesten Abschnitt des Bildfensters):
+Klick-Schritte bekommen zusätzlich `Hint for this step: Click on …` vor dem Bild in der letzten
+user-Nachricht; die Instruction bleibt der Klick-Satz. Ein nicht gefragter Warte-Schritt steht im
+Verlauf als mechanischer Text `Action: Wait {s} seconds.` + `<tool_call>`, nicht als
+`Action: (no valid reply)`.
 Der Trace behält in allen Zeilen den Aufgabentext als goal.
 Ohne Netz: Die echte Client-Fabrik bekommt einen `httpx2.MockTransport`.
 """
@@ -36,6 +41,7 @@ from gui_owl_fakes import (
     answer,
     completion_json,
     messages_of,
+    parts_of,
     screen_1280,
     text_of,
     user_text,
@@ -245,7 +251,8 @@ EXPECTED_HINTS = {
     1: KEY_HINT,
     3: "The task is complete. Finish.",
 }
-# Klick-Schritt (Entscheidung 2026-12-17 nach Probeläufen): Klick-Satz ist die Instruction.
+# Klick-Schritt (Entscheidung 2026-12-17 nach Probeläufen): Klick-Satz ist die Instruction,
+# seit der Änderung 2026-12-17 zusätzlich der Hinweis.
 CLICK_INDEX = 2
 CLICK_SENTENCE = "Click on ziel-a."
 
@@ -274,15 +281,89 @@ def test_gui_owl_instruction_keeps_user_task_goal_on_direct_steps(
         assert f"Instruction: {hint}" not in text
 
 
-def test_gui_owl_click_step_gets_click_sentence_as_instruction_and_no_hint(
+def test_gui_owl_click_step_gets_click_sentence_as_instruction_and_as_hint(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     recorder, _, _ = _run_plan(monkeypatch, tmp_path, REPLIES)
 
+    messages = messages_of(recorder.body(CLICK_INDEX))
     text = all_text(recorder.body(CLICK_INDEX))
     assert f"Instruction: {CLICK_SENTENCE} {DATA_SENTENCE}" in text
     assert f"Instruction: {USER_GOAL}" not in text
-    assert "Hint for this step" not in text
+    assert messages[-1]["role"] == "user"
+    assert f"Hint for this step: {CLICK_SENTENCE}" in text_of(messages[-1])
+    assert sum(f"Hint for this step: {CLICK_SENTENCE}" in text_of(m) for m in messages) == 1
+
+
+# --- Klick nach Warten mit echtem Verlauf (Änderung 2026-12-17) ----------------------------------
+
+PLANNED_HISTORY = (TypeText(text="abc"), Key(keys=("enter",)), Wait(seconds=1.5))
+WAIT_TEXT = (
+    "Action: Wait 1.5 seconds.\n<tool_call>\n"
+    '{"name": "computer_use", "arguments": {"action": "wait", "time": 1.5}}\n'
+    "</tool_call>"
+)
+
+
+def _ctx_with_actions(done: int) -> DecisionContext:
+    """Wie `_ctx`, aber der Verlauf enthält die tatsächlich ausgeführten Plan-Aktionen."""
+    screen = screen_1280()
+    history = tuple(
+        StepRecord(step=n + 1, action=PLANNED_HISTORY[n], outcome=StepOutcome.EXECUTED, detail="")
+        for n in range(done)
+    )
+    return context(
+        history,
+        task=make_task(screen),
+        obs=observation(screen, image=solid_png(screen.width, screen.height)),
+    )
+
+
+def _click_request_after_wait(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> list[dict[str, object]]:
+    recorder = _install(monkeypatch, Wire([TYPE_OK, KEY_OK, CLICK_OK]))
+    path = _write_task(tmp_path / "sandbox")
+    decider = cli.decider_for_task(
+        "gui-owl", load_task_file(path), path, None, _gui_owl(), waechter=True
+    )
+    actions = [decider.decide(_ctx_with_actions(done)).action for done in range(4)]
+    assert actions[2] == Wait(seconds=1.5)
+    assert len(recorder.requests) == 3  # Warten fragt GUI-Owl nicht
+    return messages_of(recorder.body(2))
+
+
+def test_click_after_wait_has_hint_before_image_in_last_user_message(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    messages = _click_request_after_wait(monkeypatch, tmp_path)
+
+    last = messages[-1]
+    assert last["role"] == "user"
+    parts = parts_of(last)
+    assert parts[-1]["type"] == "image_url"
+    assert parts[-2:-1] == [{"type": "text", "text": f"Hint for this step: {CLICK_SENTENCE}"}]
+
+
+def test_click_after_wait_keeps_click_sentence_as_instruction(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    messages = _click_request_after_wait(monkeypatch, tmp_path)
+
+    text = "\n".join(text_of(m) for m in messages)
+    assert f"Instruction: {CLICK_SENTENCE} {DATA_SENTENCE}" in text
+    assert f"Instruction: {USER_GOAL}" not in text
+
+
+def test_click_after_wait_shows_wait_as_mechanical_reply_not_no_valid_reply(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    messages = _click_request_after_wait(monkeypatch, tmp_path)
+
+    replies = [m["content"] for m in messages if m["role"] == "assistant"]
+    assert replies[-1] == WAIT_TEXT
+    assert "Action: (no valid reply)" not in replies
+    assert "(no valid action)" not in "\n".join(text_of(m) for m in messages)
 
 
 def test_trace_records_user_goal_and_no_hint(

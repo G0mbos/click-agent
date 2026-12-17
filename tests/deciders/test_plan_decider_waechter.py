@@ -5,7 +5,8 @@ Festgelegt:
 - Ohne `versuche` oder bei Schritten ohne `bereich`: genau ein Aufruf des Ausführers, wie bisher.
 - Klick-Satz als Aufgabe (Entscheidung 2026-12-17 nach Probeläufen, nimmt „Hinweis an der
   richtigen Stelle“ für Klicks zurück): Auch mit `versuche` ersetzt der Klick-Satz
-  (`Click on …` bzw. `Double-click on …`) `task.goal`; `ctx.hint` bleibt unverändert.
+  (`Click on …` bzw. `Double-click on …`) `task.goal`; Änderung 2026-12-17: mit `versuche`
+  zusätzlich `ctx.hint` = derselbe Satz (eingehender Hinweis hat Vorrang).
 - Mit `versuche=n` und `bereich`: bis zu n Aufrufe mit demselben Kontext.
   - `RequestInput` → sofort zurück (usage = Summe).
   - Änderung 2026-12-17: Falsche Aktionsart (z. B. finish, type_text) oder `DecisionError` des
@@ -245,8 +246,9 @@ def test_every_attempt_gets_the_same_context() -> None:
 
     PlanDecider(plan(), executor, versuche=5).decide(ctx)
 
-    expected_task = ctx.task.model_copy(update={"goal": f"Click on {TARGET}."})
-    expected = ctx.model_copy(update={"task": expected_task})
+    sentence = f"Click on {TARGET}."
+    expected_task = ctx.task.model_copy(update={"goal": sentence})
+    expected = ctx.model_copy(update={"task": expected_task, "hint": sentence})
     assert executor.contexts == [expected, expected, expected]
 
 
@@ -266,7 +268,7 @@ def test_double_click_step_with_bereich_keeps_count_two() -> None:
 
     assert decision.action == Click(point=INSIDE, count=2, button="left")
     assert executor.contexts[0].task.goal == f"Double-click on {TARGET}."
-    assert executor.contexts[0].hint is None
+    assert executor.contexts[0].hint == f"Double-click on {TARGET}."
     assert len(executor.contexts) == 2
 
 

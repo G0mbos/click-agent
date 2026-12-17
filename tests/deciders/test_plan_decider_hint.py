@@ -9,8 +9,9 @@ Festgelegt:
   `test_plan_decider_action_texte.py`).
 - Mit `versuche`, Klick-Schritte (mit und ohne `bereich`): Entscheidung 2026-12-17 nach
   Probeläufen (mit Aufgabentext als Instruction und Hinweis klickt GUI-Owl falsch): wie ohne
-  Wächter ersetzt `"{verb} on {target}."` das task.goal; `ctx.hint` bleibt unverändert (None bzw.
-  ein eingehender Hinweis wird durchgereicht).
+  Wächter ersetzt `"{verb} on {target}."` das task.goal. Änderung 2026-12-17 (Diagnose: die
+  Instruction steht nur im ältesten Abschnitt des Bildfensters): zusätzlich `ctx.hint` = genau
+  derselbe Satz; ein eingehender Hinweis hat Vorrang und wird unverändert durchgereicht.
 - Ohne `versuche`: unverändert, task.goal wird ersetzt, `hint` bleibt None.
 """
 
@@ -101,26 +102,30 @@ def _with_click_goal(ctx: DecisionContext, sentence: str) -> DecisionContext:
 
 
 @pytest.mark.parametrize("bereich", [None, BOX])
-def test_with_versuche_click_gets_click_sentence_as_goal_and_no_hint(
+def test_with_versuche_click_gets_click_sentence_as_goal_and_as_hint(
     bereich: tuple[int, int, int, int] | None,
 ) -> None:
     executor = Recorder(Click(point=INSIDE))
     ctx = context()
+    sentence = f"Click on {TARGET}."
 
     PlanDecider(click_plan(bereich), executor, versuche=5).decide(ctx)
 
-    assert executor.contexts == [_with_click_goal(ctx, f"Click on {TARGET}.")]
-    assert executor.contexts[0].hint is None
+    expected = _with_click_goal(ctx, sentence).model_copy(update={"hint": sentence})
+    assert executor.contexts == [expected]
 
 
-def test_with_versuche_double_click_gets_double_click_sentence_as_goal() -> None:
+def test_with_versuche_double_click_gets_double_click_sentence_as_goal_and_hint() -> None:
     executor = Recorder(Click(point=INSIDE))
     ctx = context()
+    sentence = f"Double-click on {TARGET}."
     plan = ResolvedPlan(name="probe", steps=(GroundStep(target=TARGET, count=2, bereich=BOX),))
 
     PlanDecider(plan, executor, versuche=3).decide(ctx)
 
-    assert executor.contexts == [_with_click_goal(ctx, f"Double-click on {TARGET}.")]
+    assert executor.contexts == [
+        _with_click_goal(ctx, sentence).model_copy(update={"hint": sentence})
+    ]
 
 
 @pytest.mark.parametrize("bereich", [None, BOX])
@@ -136,14 +141,31 @@ def test_with_versuche_click_passes_incoming_hint_through_unchanged(
     assert executor.contexts[0].hint == "vorheriger Hinweis"
 
 
-def test_with_versuche_click_retries_all_get_click_sentence_as_goal() -> None:
+def test_with_versuche_click_retries_all_get_click_sentence_as_goal_and_hint() -> None:
     executor = Recorder(Click(point=Point(x=900, y=700)))  # immer außerhalb des Bereichs
     ctx = context()
+    sentence = f"Click on {TARGET}."
 
     with pytest.raises(DecisionError):
         PlanDecider(click_plan(BOX), executor, versuche=3).decide(ctx)
 
-    assert executor.contexts == [_with_click_goal(ctx, f"Click on {TARGET}.")] * 3
+    expected = _with_click_goal(ctx, sentence).model_copy(update={"hint": sentence})
+    assert executor.contexts == [expected] * 3
+
+
+def test_with_versuche_click_hint_has_placeholders_replaced_like_goal() -> None:
+    """Der Hinweis ist exakt der Satz im task.goal (Ziel aus dem aufgelösten Plan)."""
+    executor = Recorder(Click(point=INSIDE))
+    target = "die Zeile mit Konto 4910 und Betrag 12,50"
+
+    PlanDecider(
+        ResolvedPlan(name="probe", steps=(GroundStep(target=target, count=1, bereich=BOX),)),
+        executor,
+        versuche=2,
+    ).decide(context())
+
+    assert executor.contexts[0].task.goal == f"Click on {target}."
+    assert executor.contexts[0].hint == executor.contexts[0].task.goal
 
 
 def test_with_versuche_end_hint_and_original_task() -> None:
@@ -172,7 +194,7 @@ def test_with_versuche_decision_is_unchanged_by_hint() -> None:
     kind=st.sampled_from(["type", "key", "click"]),
 )
 def test_with_versuche_goal_and_hint_depend_on_step_kind(goal: str, text: str, kind: str) -> None:
-    """Type/Key: Aufgabe bleibt, Satz als Hinweis. Klick: Klick-Satz als Aufgabe, kein Hinweis."""
+    """Type/Key: Aufgabe bleibt, Satz als Hinweis. Klick: Klick-Satz als Aufgabe und Hinweis."""
     step: TypeText | Key | GroundStep
     answer: Action
     if kind == "type":
@@ -189,7 +211,7 @@ def test_with_versuche_goal_and_hint_depend_on_step_kind(goal: str, text: str, k
     if kind == "click":
         expected_task = ctx.task.model_copy(update={"goal": f"Click on {text}."})
         assert executor.contexts[0].task == expected_task
-        assert executor.contexts[0].hint is None
+        assert executor.contexts[0].hint == f"Click on {text}."
     else:
         assert executor.contexts[0].task == ctx.task
         assert executor.contexts[0].hint is not None
