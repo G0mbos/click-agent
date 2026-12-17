@@ -25,7 +25,7 @@ _LOG = logging.getLogger(__name__)
 
 _ADVANCING = frozenset({StepOutcome.EXECUTED, StepOutcome.NO_PROGRESS})
 
-WAECHTER_VERSUCHE = 5
+WAECHTER_VERSUCHE = 10
 WAECHTER_TEMPERATURE = 0.5
 
 
