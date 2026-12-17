@@ -61,12 +61,13 @@ class PlanDecider:
                 planned=finish,
                 planned_kind="finish",
                 is_hit=lambda a: isinstance(a, Finish) and a.claimed == "success",
+                strict=False,
             )
         prefix = f"Plan {self.plan.name}, Schritt {index + 1}/{total}"
         step = self.plan.steps[index]
         if not isinstance(step, GroundStep):
             planned = Decision(action=step, usage=Usage(), rationale=prefix)
-            if self.versuche is None:
+            if self.versuche is None or isinstance(step, Wait):
                 return planned
             return self._ask_direct(
                 ctx,
@@ -75,6 +76,7 @@ class PlanDecider:
                 planned=planned,
                 planned_kind=step.kind.value,
                 is_hit=lambda a: _matches(step, a),
+                strict=True,
             )
         verb = "Click" if step.count == 1 else "Double-click"
         task = ctx.task.model_copy(update={"goal": f"{verb} on {step.target}."})
@@ -126,8 +128,12 @@ class PlanDecider:
         planned: Decision,
         planned_kind: str,
         is_hit: Callable[[Action], bool],
+        strict: bool,
     ) -> Decision:
-        """Fragt den Ausführer bis zu `versuche`-mal; Ergebnis ist immer die geplante Decision."""
+        """Fragt den Ausführer bis zu `versuche`-mal; Ergebnis ist die geplante Decision.
+
+        Mit `strict` (Tippen, Tasten) bricht es ohne passende Antwort mit DecisionError ab.
+        """
         attempts = self.versuche or 1
         context = ctx.model_copy(update={"task": ctx.task.model_copy(update={"goal": goal})})
         usage = Usage()
@@ -151,6 +157,9 @@ class PlanDecider:
                 attempt,
                 attempts,
             )
+        if strict:
+            msg = f"{label}: keine passende Antwort für {planned_kind} nach {attempts} Versuchen"
+            raise DecisionError(msg, usage=usage)
         return planned.model_copy(update={"usage": usage, "rationale": label})
 
 
@@ -165,17 +174,13 @@ def _action_text(step: Action) -> str:
         return f"Type '{step.text}'."
     if isinstance(step, Key):
         return f"Press {'+'.join(step.keys)}."
-    if isinstance(step, Wait):
-        return f"Wait {step.seconds} seconds."
     raise ValueError(f"kein Action-Text für {step.kind.value}")
 
 
 def _matches(step: Action, answer: Action) -> bool:
     if isinstance(step, TypeText):
         return isinstance(answer, TypeText) and answer.text == step.text
-    if isinstance(step, Key):
-        return isinstance(answer, Key) and answer.keys == step.keys
-    return isinstance(step, Wait) and isinstance(answer, Wait)
+    return isinstance(step, Key) and isinstance(answer, Key) and answer.keys == step.keys
 
 
 def _add(left: Usage, right: Usage | None) -> Usage:
