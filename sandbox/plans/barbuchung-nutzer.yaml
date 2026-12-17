@@ -48,8 +48,7 @@ plans:
     - kind: wait
       seconds: 1.5
     - kind: click
-      target: the entry with the contra account {gegenkonto} in the suggestion list
-        that appears below the field
+      target: 'the blue highlighted account row directly below the yellow booking row, containing the account number {gegenkonto} and its full account path in white text'
       bereich: [429, 201, 1265, 222]
     - kind: key
       keys:
