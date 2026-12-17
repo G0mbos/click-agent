@@ -7,6 +7,9 @@ Action-Text als Ziel. In `trace.jsonl` steht deshalb für diese Zeilen hinter de
 Änderung 2026-12-17 (Hinweis mit vorgegebener Aktion): `key` und `wait` bekommen als Ziel
 `The next action is already decided: action=… Perform exactly this action and describe it in the
 Action line.`; `wait` wird wieder gefragt, ausgeführt wird die geplante Dauer.
+Änderung 2026-12-17 (Hinweis an der richtigen Stelle): Die Sätze gehen nicht mehr als Ziel, sondern
+als `Hint for this step: …` in die letzte user-Nachricht; die Instruction behält den Aufgabentext,
+der Trace ebenso.
 Ohne Netz: Die echte Client-Fabrik bekommt einen `httpx2.MockTransport`.
 """
 
@@ -22,7 +25,15 @@ import httpx2
 import openai
 import pytest
 from claude_fakes import context, make_task, observation
-from gui_owl_fakes import all_text, answer, completion_json, screen_1280
+from gui_owl_fakes import (
+    DATA_SENTENCE,
+    all_text,
+    answer,
+    completion_json,
+    messages_of,
+    screen_1280,
+    text_of,
+)
 from openai.types.chat import ChatCompletion
 from png_tools import solid_png
 from pydantic import SecretStr
@@ -37,6 +48,7 @@ from click_agent.deciders.gui_owl_client import GuiOwlSettings
 from click_agent.domain.actions import Click, Finish, Key, Point, TypeText, Wait
 from click_agent.taskfile import load_task_file
 
+USER_GOAL = "Öffne die Datei bericht.txt"  # Default von claude_fakes.make_task
 GUI_OWL_KEY = "sk-test-GUIOWL-GEHEIM-1234567890"  # gitleaks:allow (Test-Dummy)
 GUI_OWL_URL = "http://127.0.0.1:8123/v1"
 ENV_NAMES = (
@@ -223,19 +235,50 @@ def test_planned_actions_are_executed_not_model_values(
     assert [line["action"] for line in lines][2] == Wait(seconds=1.5).model_dump(mode="json")
 
 
-def test_gui_owl_gets_action_texts_as_goal(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+EXPECTED_HINTS = [
+    "Type 'abc'.",
+    KEY_HINT,
+    WAIT_HINT,
+    "Click on ziel-a.",
+    "The task is complete. Finish.",
+]
+
+
+def test_gui_owl_gets_action_texts_as_hint_in_last_user_message(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     recorder, _, _ = _run_plan(monkeypatch, tmp_path, REPLIES)
 
     assert len(recorder.requests) == 5
-    expected = [
-        "Type 'abc'.",
-        KEY_HINT,
-        WAIT_HINT,
-        "Click on ziel-a.",
-        "The task is complete. Finish.",
-    ]
-    for index, goal in enumerate(expected):
-        assert goal in all_text(recorder.body(index))
+    for index, hint in enumerate(EXPECTED_HINTS):
+        messages = messages_of(recorder.body(index))
+        assert messages[-1]["role"] == "user"
+        assert f"Hint for this step: {hint}" in text_of(messages[-1])
+        assert sum(f"Hint for this step: {hint}" in text_of(m) for m in messages) == 1
+
+
+def test_gui_owl_instruction_keeps_user_task_goal(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    recorder, _, _ = _run_plan(monkeypatch, tmp_path, REPLIES)
+
+    for index, hint in enumerate(EXPECTED_HINTS):
+        text = all_text(recorder.body(index))
+        assert f"Instruction: {USER_GOAL} {DATA_SENTENCE}" in text
+        assert f"Instruction: {hint}" not in text
+
+
+def test_trace_records_user_goal_and_no_hint(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    _, lines, _ = _run_plan(monkeypatch, tmp_path, REPLIES)
+
+    assert [line["goal"] for line in lines] == [USER_GOAL] * 5
+    raw = json.dumps(lines)
+    assert "Hint for this step" not in raw
+    assert "already decided" not in raw
+    assert "Type 'abc'." not in raw
+    assert "Click on ziel-a." not in raw
 
 
 def test_wrong_text_is_retried_and_only_accepted_attempt_is_traced(

@@ -77,6 +77,7 @@ class DecisionContext(_Model):
     task: Task
     observation: Observation
     history: tuple[StepRecord, ...]
+    hint: str | None = None  # Hinweis für genau diesen Schritt (Planer mit Wächter), sonst None
 
 
 class Decision(_Model):

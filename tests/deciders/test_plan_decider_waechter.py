@@ -3,6 +3,8 @@
 Festgelegt:
 - `PlanDecider(plan, executor, *, versuche=None)`; `versuche < 1` → `ValueError` beim Erzeugen.
 - Ohne `versuche` oder bei Schritten ohne `bereich`: genau ein Aufruf des Ausführers, wie bisher.
+- Änderung 2026-12-17 (Hinweis an der richtigen Stelle): Mit `versuche` bleibt `task.goal` der
+  Aufgabentext; der Klick-Satz (`Click on …` bzw. `Double-click on …`) steht in `ctx.hint`.
 - Mit `versuche=n` und `bereich`: bis zu n Aufrufe mit demselben Kontext.
   - `RequestInput` → sofort zurück (usage = Summe).
   - Änderung 2026-12-17: Falsche Aktionsart (z. B. finish, type_text) oder `DecisionError` des
@@ -242,8 +244,7 @@ def test_every_attempt_gets_the_same_context() -> None:
 
     PlanDecider(plan(), executor, versuche=5).decide(ctx)
 
-    expected_task = ctx.task.model_copy(update={"goal": f"Click on {TARGET}."})
-    expected = ctx.model_copy(update={"task": expected_task})
+    expected = ctx.model_copy(update={"hint": f"Click on {TARGET}."})
     assert executor.contexts == [expected, expected, expected]
 
 
@@ -262,7 +263,8 @@ def test_double_click_step_with_bereich_keeps_count_two() -> None:
     decision = PlanDecider(plan(count=2), executor, versuche=5).decide(context(1))
 
     assert decision.action == Click(point=INSIDE, count=2, button="left")
-    assert executor.contexts[0].task.goal == f"Double-click on {TARGET}."
+    assert executor.contexts[0].hint == f"Double-click on {TARGET}."
+    assert executor.contexts[0].task.goal == "Gesamtziel"
     assert len(executor.contexts) == 2
 
 

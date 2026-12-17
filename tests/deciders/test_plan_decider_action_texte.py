@@ -3,8 +3,10 @@
 Festgelegt im Auftrag „Action-Texte für direkte Schritte“ (2026-12-16):
 - Ohne `versuche`: unverändert (direkte Schritte und Ende ohne Modell).
 - Mit `versuche=n`: Bei `TypeText`, `Key` und `Wait` wird der Ausführer bis zu n-mal gefragt, mit
-  demselben Kontext, nur `task.goal` ersetzt durch `Type '{text}'.` bzw. (Änderung 2026-12-17,
-  Hinweis mit vorgegebener Aktion nach GUI-Owls „hint-guided rejection sampling“)
+  demselben Kontext; Änderung 2026-12-17 (Hinweis an der richtigen Stelle): `task.goal` bleibt der
+  Aufgabentext, der Satz steht stattdessen in `ctx.hint`. Der Satz lautet `Type '{text}'.` bzw.
+  (Änderung 2026-12-17, Hinweis mit vorgegebener Aktion nach GUI-Owls
+  „hint-guided rejection sampling“)
   `The next action is already decided: action=key with keys {k}. Perform exactly this action and
   describe it in the Action line.` mit k = `'+'.join` der normalisierten, sortierten Keys, und
   `The next action is already decided: action=wait. Perform exactly this action and describe it
@@ -22,7 +24,7 @@ Festgelegt im Auftrag „Action-Texte für direkte Schritte“ (2026-12-16):
     Versuche; keine Texte oder Werte in der Meldung.
 - `Wait` wird mit `versuche` wieder gefragt (Änderung 2026-12-17, nimmt „Wait ohne Anfrage“ zurück)
   und folgt derselben strikten Regel wie `Key` (Fehlversuch-Zeile, DecisionError nach n).
-- Ende: goal `The task is complete. Finish.`; passend ist `Finish(claimed="success")`. Dann die
+- Ende: Hinweis `The task is complete. Finish.`; passend ist `Finish(claimed="success")`. Dann die
   bisherige Finish-Aktion des Plans, rationale `"Plan {name}, Ende: {answer.rationale}"`.
   Fehlversuch-Zeile `Plan {name}, Ende: Aktion {kind} statt finish verworfen, Versuch {k}/{n}`;
   ein `Finish` mit `claimed="failure"` heißt dort `finish_failure` (Entscheidung 2026-12-16).
@@ -202,7 +204,7 @@ def test_without_versuche_direct_steps_and_end_do_not_call_executor(done: int) -
         (4, END_GOAL),
     ],
 )
-def test_executor_gets_action_text_as_goal(done: int, goal: str) -> None:
+def test_executor_gets_action_text_as_hint_and_keeps_task_goal(done: int, goal: str) -> None:
     answers: list[Action] = [
         TYPE_STEP,
         KEY_STEP,
@@ -214,28 +216,27 @@ def test_executor_gets_action_text_as_goal(done: int, goal: str) -> None:
 
     PlanDecider(make_plan(), executor, versuche=3).decide(context(done))
 
-    assert [c.task.goal for c in executor.contexts] == [goal]
+    assert [c.hint for c in executor.contexts] == [goal]
+    assert [c.task.goal for c in executor.contexts] == ["Gesamtziel"]
 
 
-def test_only_the_goal_of_the_context_is_replaced() -> None:
+def test_only_the_hint_is_added_to_the_context() -> None:
     ctx = context(0)
     executor = SequenceExecutor([TYPE_STEP])
 
     PlanDecider(make_plan(), executor, versuche=3).decide(ctx)
 
-    seen = executor.contexts[0]
-    assert seen.task == ctx.task.model_copy(update={"goal": "Type 'abc'."})
-    assert seen.observation == ctx.observation
-    assert seen.history == ctx.history
+    assert executor.contexts == [ctx.model_copy(update={"hint": "Type 'abc'."})]
 
 
-def test_overall_goal_never_reaches_executor_on_direct_steps() -> None:
+def test_overall_goal_stays_task_goal_on_every_attempt() -> None:
     executor = SequenceExecutor([OTHER_CLICK, OTHER_CLICK, TYPE_STEP])
 
     PlanDecider(make_plan(), executor, versuche=3).decide(context(0))
 
     assert len(executor.contexts) == 3
-    assert all("Gesamtziel" not in c.task.goal for c in executor.contexts)
+    assert all(c.task.goal == "Gesamtziel" for c in executor.contexts)
+    assert all(c.hint == "Type 'abc'." for c in executor.contexts)
 
 
 def test_every_attempt_gets_the_same_context() -> None:
@@ -253,7 +254,7 @@ def test_type_text_goal_keeps_text_unchanged() -> None:
 
     PlanDecider(plan, executor, versuche=1).decide(context(0))
 
-    assert executor.contexts[0].task.goal == "Type 'a b'c'."
+    assert executor.contexts[0].hint == "Type 'a b'c'."
 
 
 @pytest.mark.parametrize(
@@ -272,7 +273,7 @@ def test_key_goal_is_hint_with_normalised_sorted_keys(keys: tuple[str, ...], goa
 
     PlanDecider(plan, executor, versuche=1).decide(context(0))
 
-    assert executor.contexts[0].task.goal == goal
+    assert executor.contexts[0].hint == goal
 
 
 # --- Warten mit Hinweis (wieder gefragt, Änderung 2026-12-17) ------------------------------------
@@ -284,7 +285,7 @@ def test_wait_with_versuche_asks_executor_once_with_hint_goal(versuche: int) -> 
 
     decision = PlanDecider(make_plan(), executor, versuche=versuche).decide(context(2))
 
-    assert [c.task.goal for c in executor.contexts] == [WAIT_GOAL]
+    assert [c.hint for c in executor.contexts] == [WAIT_GOAL]
     assert decision.action == WAIT_STEP
     assert decision.usage == usage_of(0)
     assert decision.rationale == "Plan probe, Schritt 3/4: r1"
@@ -637,7 +638,7 @@ def test_more_history_than_steps_still_asks_with_end_text() -> None:
     decision = PlanDecider(make_plan(), executor, versuche=2).decide(context(7))
 
     assert isinstance(decision.action, Finish)
-    assert executor.contexts[0].task.goal == END_GOAL
+    assert executor.contexts[0].hint == END_GOAL
 
 
 # --- Klick-Schritte unverändert ------------------------------------------------------------------
@@ -649,7 +650,8 @@ def test_click_step_with_bereich_still_uses_click_text_and_guard() -> None:
     decision = PlanDecider(make_plan(), executor, versuche=5).decide(context(3))
 
     assert decision.action == Click(point=INSIDE, count=1, button="left")
-    assert executor.contexts[0].task.goal == "Click on ziel-a."
+    assert executor.contexts[0].hint == "Click on ziel-a."
+    assert executor.contexts[0].task.goal == "Gesamtziel"
 
 
 # --- Logzeilen -----------------------------------------------------------------------------------
@@ -838,7 +840,7 @@ def test_wait_hit_always_executes_planned_seconds(
         ResolvedPlan(name="probe", steps=(step,)), executor, versuche=versuche
     ).decide(context(0))
 
-    assert [c.task.goal for c in executor.contexts] == [WAIT_GOAL]
+    assert [c.hint for c in executor.contexts] == [WAIT_GOAL]
     assert decision.action == step
     assert decision.usage == usage_of(0)
     assert decision.rationale == "Plan probe, Schritt 1/1: r1"
