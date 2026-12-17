@@ -4,12 +4,16 @@ Festgelegt:
 - `PlanDecider(plan, executor, *, versuche=None)`; `versuche < 1` → `ValueError` beim Erzeugen.
 - Ohne `versuche` oder bei Schritten ohne `bereich`: genau ein Aufruf des Ausführers, wie bisher.
 - Mit `versuche=n` und `bereich`: bis zu n Aufrufe mit demselben Kontext.
-  - `RequestInput` → sofort zurück. Keine Click-Aktion → sofort `DecisionError` (Meldung wie
-    bisher), usage = Summe aller bisherigen Versuche.
+  - `RequestInput` → sofort zurück (usage = Summe).
+  - Änderung 2026-12-17: Falsche Aktionsart (z. B. finish, type_text) oder `DecisionError` des
+    Ausführers zählt als Fehlversuch innerhalb der n Versuche (statt sofortigem Abbruch).
   - Click im Bereich (Ränder eingeschlossen) → Click(point, count des Schritts, left), rationale
     wie bisher, usage = Summe aller Versuche dieses Schritts.
-  - Nach n Fehlversuchen: `DecisionError("{prefix}: Klick außerhalb des Trefferbereichs nach
-    {n} Versuchen")` mit usage = Summe; ohne Ziel-Text, Koordinaten oder Werte.
+  - Nach n Fehlversuchen: Waren alle „außerhalb des Bereichs“: `DecisionError("{prefix}: Klick
+    außerhalb des Trefferbereichs nach {n} Versuchen")`, sonst `DecisionError("{prefix}: keine
+    passende Antwort für {geplant} nach {n} Versuchen")` mit geplant = click bzw. double_click;
+    usage = Summe; ohne Ziel-Text, Koordinaten oder Werte.
+  - Ohne Wächter: falsche Art → sofort `erwartet wurde click, geliefert wurde …` (unverändert).
 - Konstanten `WAECHTER_VERSUCHE = 5`, `WAECHTER_TEMPERATURE = 0.5`.
 """
 
@@ -414,63 +418,164 @@ def _wrong() -> list[Action]:
     ]
 
 
-@pytest.mark.parametrize("wrong", _wrong(), ids=lambda a: f"{a.kind}")
+def _wrong_answers() -> list[Action]:
+    return [*_wrong(), Finish(claimed="failure", reason="geht nicht")]
+
+
+@pytest.mark.parametrize("wrong", _wrong_answers(), ids=["text", "taste", "ende", "ende_failure"])
 @pytest.mark.parametrize("k", [0, 2])
-def test_wrong_kind_after_misses_raises_with_summed_usage(wrong: Action, k: int) -> None:
+def test_wrong_kind_counts_as_miss_and_next_inside_click_is_accepted(wrong: Action, k: int) -> None:
+    """Änderung 2026-12-17: falsche Art ist ein Fehlversuch, kein sofortiger Abbruch."""
     answers: list[Decision | DecisionError] = [click_at(OUTSIDE, j) for j in range(k)]
     bad = Decision(action=wrong, usage=usage_of(k), rationale="r")
     executor = SequenceExecutor([*answers, bad, click_at(INSIDE, k + 1)])
 
-    with pytest.raises(DecisionError) as caught:
-        PlanDecider(plan(), executor, versuche=5).decide(context(1))
+    decision = PlanDecider(plan(), executor, versuche=5).decide(context(1))
 
-    assert str(caught.value) == (
-        f"{PREFIX}: erwartet wurde click, geliefert wurde {wrong.kind.value}"
-    )
-    assert caught.value.usage == usage_sum(k + 1)
-    assert len(executor.contexts) == k + 1
-
-
-def test_executor_decision_error_stops_the_attempts() -> None:
-    executor = SequenceExecutor(
-        [
-            click_at(OUTSIDE, 0),
-            DecisionError("nicht lesbar", usage=usage_of(1)),
-            click_at(INSIDE, 2),
-        ]
-    )
-
-    with pytest.raises(DecisionError):
-        PlanDecider(plan(), executor, versuche=5).decide(context(1))
-
-    assert len(executor.contexts) == 2
+    assert decision.action == Click(point=INSIDE, count=1, button="left")
+    assert decision.usage == usage_sum(k + 2)
+    assert decision.rationale == f"{PREFIX}: Versuch {k + 2}"
+    assert len(executor.contexts) == k + 2
 
 
 @pytest.mark.parametrize("k", [0, 1, 3])
-def test_executor_decision_error_after_misses_keeps_message_and_sums_usage(k: int) -> None:
-    """Entscheidung 2026-12-16: gleiche Meldung, usage = bisherige Versuche + usage des Fehlers."""
+def test_executor_decision_error_counts_as_miss_and_next_inside_click_is_accepted(
+    k: int,
+) -> None:
     answers: list[Decision | DecisionError] = [click_at(OUTSIDE, j) for j in range(k)]
     error = DecisionError("Antwort nicht lesbar", usage=usage_of(k))
     executor = SequenceExecutor([*answers, error, click_at(INSIDE, k + 1)])
 
-    with pytest.raises(DecisionError) as caught:
-        PlanDecider(plan(), executor, versuche=5).decide(context(1))
+    decision = PlanDecider(plan(), executor, versuche=5).decide(context(1))
 
-    assert str(caught.value) == "Antwort nicht lesbar"
-    assert caught.value.usage == usage_sum(k + 1)
-    assert len(executor.contexts) == k + 1
+    assert decision.action == Click(point=INSIDE, count=1, button="left")
+    assert decision.usage == usage_sum(k + 2)
+    assert len(executor.contexts) == k + 2
 
 
 def test_executor_decision_error_without_usage_counts_as_zero() -> None:
     """Annahme: Ein Fehler ohne usage zählt als `Usage()`; die Fehlversuche gehen nicht verloren."""
     error = DecisionError("Antwort nicht lesbar")
-    executor = SequenceExecutor([click_at(OUTSIDE, 0), click_at(OUTSIDE, 1), error])
+    executor = SequenceExecutor([click_at(OUTSIDE, 0), error, click_at(INSIDE, 1)])
+
+    decision = PlanDecider(plan(), executor, versuche=5).decide(context(1))
+
+    assert decision.usage == usage_sum(2)
+    assert len(executor.contexts) == 3
+
+
+@pytest.mark.parametrize("versuche", [1, 2, 5])
+def test_only_wrong_kinds_raise_no_matching_answer_with_summed_usage(versuche: int) -> None:
+    bad = [
+        Decision(action=Finish(claimed="success", reason="f"), usage=usage_of(j), rationale="r")
+        for j in range(versuche)
+    ]
+    executor = SequenceExecutor(bad)
 
     with pytest.raises(DecisionError) as caught:
-        PlanDecider(plan(), executor, versuche=5).decide(context(1))
+        PlanDecider(plan(), executor, versuche=versuche).decide(context(1))
+
+    assert (
+        str(caught.value) == f"{PREFIX}: keine passende Antwort für click nach {versuche} Versuchen"
+    )
+    assert caught.value.usage == usage_sum(versuche)
+    assert len(executor.contexts) == versuche
+
+
+def test_only_decision_errors_raise_no_matching_answer_with_summed_usage() -> None:
+    errors: list[Decision | DecisionError] = [
+        DecisionError("nicht lesbar", usage=usage_of(j)) for j in range(3)
+    ]
+    executor = SequenceExecutor(errors)
+
+    with pytest.raises(DecisionError) as caught:
+        PlanDecider(plan(), executor, versuche=3).decide(context(1))
+
+    assert str(caught.value) == f"{PREFIX}: keine passende Antwort für click nach 3 Versuchen"
+    assert caught.value.usage == usage_sum(3)
+
+
+def test_mixed_outside_and_wrong_kind_raise_no_matching_answer() -> None:
+    executor = SequenceExecutor(
+        [
+            click_at(OUTSIDE, 0),
+            Decision(action=TypeText(text="x"), usage=usage_of(1), rationale="r"),
+            click_at(OUTSIDE, 2),
+        ]
+    )
+
+    with pytest.raises(DecisionError) as caught:
+        PlanDecider(plan(), executor, versuche=3).decide(context(1))
+
+    assert str(caught.value) == f"{PREFIX}: keine passende Antwort für click nach 3 Versuchen"
+    assert caught.value.usage == usage_sum(3)
+
+
+def test_double_click_step_names_double_click_in_no_matching_answer() -> None:
+    """Annahme: geplant = `double_click` bei Schritten mit count 2."""
+    executor = SequenceExecutor(
+        [DecisionError("nicht lesbar", usage=usage_of(0)), click_at(OUTSIDE, 1)]
+    )
+
+    with pytest.raises(DecisionError) as caught:
+        PlanDecider(plan(count=2), executor, versuche=2).decide(context(1))
+
+    assert str(caught.value) == (
+        f"{PREFIX}: keine passende Antwort für double_click nach 2 Versuchen"
+    )
+
+
+def test_no_matching_answer_message_contains_no_executor_error_text() -> None:
+    executor = SequenceExecutor([DecisionError("fehler-geheim-3", usage=usage_of(0))])
+
+    with pytest.raises(DecisionError) as caught:
+        PlanDecider(plan(), executor, versuche=1).decide(context(1))
+
+    assert "fehler-geheim-3" not in str(caught.value)
+
+
+def test_request_input_after_wrong_kind_and_error_is_returned_with_summed_usage() -> None:
+    question = Decision(action=RequestInput(question="Welches?"), usage=usage_of(2), rationale="q")
+    executor = SequenceExecutor(
+        [
+            Decision(action=Key(keys=("enter",)), usage=usage_of(0), rationale="r"),
+            DecisionError("nicht lesbar", usage=usage_of(1)),
+            question,
+        ]
+    )
+
+    decision = PlanDecider(plan(), executor, versuche=5).decide(context(1))
+
+    assert decision == Decision(
+        action=RequestInput(question="Welches?"), usage=usage_sum(3), rationale="q"
+    )
+
+
+# --- Ohne Wächter: falsche Art bricht sofort ab (unverändert) ------------------------------------
+
+
+@pytest.mark.parametrize("wrong", _wrong_answers(), ids=["text", "taste", "ende", "ende_failure"])
+def test_without_versuche_wrong_kind_raises_immediately(wrong: Action) -> None:
+    bad = Decision(action=wrong, usage=usage_of(0), rationale="r")
+    executor = SequenceExecutor([bad, click_at(INSIDE, 1)])
+
+    with pytest.raises(DecisionError) as caught:
+        PlanDecider(plan(), executor).decide(context(1))
+
+    assert str(caught.value) == (
+        f"{PREFIX}: erwartet wurde click, geliefert wurde {wrong.kind.value}"
+    )
+    assert len(executor.contexts) == 1
+
+
+def test_without_versuche_executor_error_is_passed_through() -> None:
+    executor = SequenceExecutor([DecisionError("Antwort nicht lesbar"), click_at(INSIDE, 1)])
+
+    with pytest.raises(DecisionError) as caught:
+        PlanDecider(plan(), executor).decide(context(1))
 
     assert str(caught.value) == "Antwort nicht lesbar"
-    assert caught.value.usage == usage_sum(2)
+    assert len(executor.contexts) == 1
 
 
 # --- Kein eigener Zustand ------------------------------------------------------------------------
@@ -556,3 +661,43 @@ def test_accepted_point_is_never_outside_bereich(
         return
     assert isinstance(decision.action, Click)
     assert inside(decision.action.point, box)
+
+
+MIXED_MISSES: list[Decision | DecisionError] = [
+    click_at(OUTSIDE, 0),
+    Decision(action=TypeText(text="x"), usage=usage_of(0), rationale="r"),
+    Decision(action=Finish(claimed="failure", reason="n"), usage=usage_of(0), rationale="r"),
+    DecisionError("nicht lesbar", usage=usage_of(0)),
+]
+
+
+@settings(max_examples=200)
+@given(
+    versuche=st.integers(min_value=1, max_value=6),
+    picks=st.lists(st.integers(min_value=0, max_value=4), min_size=6, max_size=6),
+)
+def test_mixed_answers_follow_first_inside_click_or_end_with_fitting_message(
+    versuche: int, picks: list[int]
+) -> None:
+    """0 bis 3: Fehlversuche (außerhalb, Text, Ende failure, Fehler); 4: Klick im Bereich."""
+    answers: list[Decision | DecisionError] = [
+        click_at(INSIDE, 0) if p == 4 else MIXED_MISSES[p] for p in picks
+    ]
+    executor = SequenceExecutor(answers)
+    used = picks[:versuche]
+    first_hit = next((k for k, p in enumerate(used) if p == 4), None)
+
+    if first_hit is not None:
+        decision = PlanDecider(plan(), executor, versuche=versuche).decide(context(1))
+        assert decision.action == Click(point=INSIDE, count=1, button="left")
+        assert len(executor.contexts) == first_hit + 1
+        return
+
+    with pytest.raises(DecisionError) as caught:
+        PlanDecider(plan(), executor, versuche=versuche).decide(context(1))
+    assert len(executor.contexts) == versuche
+    if all(p == 0 for p in used):
+        expected = f"{PREFIX}: Klick außerhalb des Trefferbereichs nach {versuche} Versuchen"
+    else:
+        expected = f"{PREFIX}: keine passende Antwort für click nach {versuche} Versuchen"
+    assert str(caught.value) == expected

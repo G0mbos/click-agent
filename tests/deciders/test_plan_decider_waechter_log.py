@@ -28,7 +28,15 @@ from click_agent.core.protocols import (
     Usage,
 )
 from click_agent.deciders.plan import PlanDecider
-from click_agent.domain.actions import ActionKind, Click, Key, Point, RequestInput, TypeText
+from click_agent.domain.actions import (
+    ActionKind,
+    Click,
+    Finish,
+    Key,
+    Point,
+    RequestInput,
+    TypeText,
+)
 from click_agent.domain.task import ScreenSize, Task
 from click_agent.planfile import GroundStep, ResolvedPlan
 
@@ -259,3 +267,104 @@ def test_number_of_lines_equals_number_of_misses_before_first_hit(
     assert [r.getMessage() for r in rejected(caplog)] == [
         expected_line(p.x, p.y, k, versuche) for k, p in enumerate(misses, start=1)
     ]
+
+
+# --- Falsche Art und Fehler als Fehlversuch (Änderung 2026-12-17) --------------------------------
+
+
+class MixedExecutor:
+    """Liefert Antworten oder wirft `DecisionError` (für Strings), der Reihe nach."""
+
+    def __init__(self, answers: Sequence[Decision | str]) -> None:
+        self.answers = list(answers)
+        self.calls = 0
+
+    def decide(self, ctx: DecisionContext) -> Decision:
+        del ctx
+        if self.calls >= len(self.answers):
+            raise AssertionError("Ausführer öfter gefragt als erwartet")
+        answer = self.answers[self.calls]
+        self.calls += 1
+        if isinstance(answer, str):
+            raise DecisionError(answer, usage=Usage())
+        return answer
+
+
+def _decision(action: Click | TypeText | Key | Finish) -> Decision:
+    return Decision(action=action, usage=Usage(), rationale="r")
+
+
+def all_rejections(caplog: pytest.LogCaptureFixture) -> list[logging.LogRecord]:
+    return [r for r in caplog.records if "verworfen, Versuch" in r.getMessage()]
+
+
+def test_wrong_kinds_and_errors_on_click_step_log_one_line_each(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    answers: list[Decision | str] = [
+        _decision(TypeText(text="x")),
+        "nicht lesbar",
+        _decision(Finish(claimed="failure", reason="n")),
+        _decision(Finish(claimed="success", reason="f")),
+        _decision(Click(point=OUTSIDE)),
+        _decision(Click(point=INSIDE)),
+    ]
+
+    PlanDecider(plan(), MixedExecutor(answers), versuche=6).decide(context(1))
+
+    assert [r.getMessage() for r in all_rejections(caplog)] == [
+        "Plan probe, Schritt 2/3: Aktion type_text statt click verworfen, Versuch 1/6",
+        "Plan probe, Schritt 2/3: Aktion fehler statt click verworfen, Versuch 2/6",
+        "Plan probe, Schritt 2/3: Aktion finish_failure statt click verworfen, Versuch 3/6",
+        "Plan probe, Schritt 2/3: Aktion finish statt click verworfen, Versuch 4/6",
+        expected_line(1234, 777, 5, 6),
+    ]
+    assert all(r.levelno == logging.INFO and r.name == LOGGER for r in all_rejections(caplog))
+
+
+def test_wrong_kind_on_double_click_step_names_double_click(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Annahme: geplant = `double_click` bei Schritten mit count 2."""
+    the_plan = ResolvedPlan(
+        name="probe",
+        steps=(
+            TypeText(text="t"),
+            GroundStep(target="ziel-a", count=2, bereich=BOX),
+            Key(keys=("tab",)),
+        ),
+    )
+    answers: list[Decision | str] = [
+        _decision(Key(keys=("enter",))),
+        _decision(Click(point=INSIDE)),
+    ]
+
+    PlanDecider(the_plan, MixedExecutor(answers), versuche=3).decide(context(1))
+
+    assert [r.getMessage() for r in all_rejections(caplog)] == [
+        "Plan probe, Schritt 2/3: Aktion key statt double_click verworfen, Versuch 1/3"
+    ]
+
+
+def test_click_step_error_line_contains_no_error_text_or_values(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    the_plan = plan(target="ziel-geheim-b", text="wert-geheim-42")
+    answers: list[Decision | str] = [
+        "fehler-geheim-3",
+        _decision(TypeText(text="antwort-geheim-7")),
+    ]
+
+    with pytest.raises(DecisionError):
+        PlanDecider(the_plan, MixedExecutor(answers), versuche=2).decide(context(1))
+
+    assert len(all_rejections(caplog)) == 2
+    for secret in ("ziel-geheim-b", "wert-geheim-42", "fehler-geheim-3", "antwort-geheim-7"):
+        assert secret not in caplog.text
+
+
+def test_without_versuche_wrong_kind_logs_no_rejection(caplog: pytest.LogCaptureFixture) -> None:
+    with pytest.raises(DecisionError):
+        PlanDecider(plan(), MixedExecutor([_decision(TypeText(text="x"))])).decide(context(1))
+
+    assert all_rejections(caplog) == []
