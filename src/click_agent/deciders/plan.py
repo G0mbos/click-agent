@@ -67,7 +67,7 @@ class PlanDecider:
         step = self.plan.steps[index]
         if not isinstance(step, GroundStep):
             planned = Decision(action=step, usage=Usage(), rationale=prefix)
-            if self.versuche is None:
+            if self.versuche is None or isinstance(step, Wait):
                 return planned
             return self._ask_direct(
                 ctx,
@@ -197,19 +197,12 @@ def _action_text(step: Action) -> str:
             f"The next action is already decided: action=key with keys {'+'.join(step.keys)}. "
             "Perform exactly this action and describe it in the Action line."
         )
-    if isinstance(step, Wait):
-        return (
-            "The next action is already decided: action=wait. "
-            "Perform exactly this action and describe it in the Action line."
-        )
     raise ValueError(f"kein Action-Text für {step.kind.value}")
 
 
 def _matches(step: Action, answer: Action) -> bool:
     if isinstance(step, TypeText):
         return isinstance(answer, TypeText) and answer.text == step.text
-    if isinstance(step, Wait):
-        return isinstance(answer, Wait)
     return isinstance(step, Key) and isinstance(answer, Key) and answer.keys == step.keys
 
 
