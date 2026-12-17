@@ -650,8 +650,8 @@ def test_click_step_with_bereich_still_uses_click_text_and_guard() -> None:
     decision = PlanDecider(make_plan(), executor, versuche=5).decide(context(3))
 
     assert decision.action == Click(point=INSIDE, count=1, button="left")
-    assert executor.contexts[0].hint == "Click on ziel-a."
-    assert executor.contexts[0].task.goal == "Gesamtziel"
+    assert executor.contexts[0].task.goal == "Click on ziel-a."
+    assert executor.contexts[0].hint is None
 
 
 # --- Logzeilen -----------------------------------------------------------------------------------

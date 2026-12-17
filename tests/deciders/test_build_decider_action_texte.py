@@ -10,6 +10,9 @@ Action line.`; `wait` wird wieder gefragt, ausgeführt wird die geplante Dauer.
 Änderung 2026-12-17 (Hinweis an der richtigen Stelle): Die Sätze gehen nicht mehr als Ziel, sondern
 als `Hint for this step: …` in die letzte user-Nachricht; die Instruction behält den Aufgabentext,
 der Trace ebenso.
+Entscheidung 2026-12-17 nach Probeläufen: Für Klick-Schritte gilt das nicht mehr; dort ist der
+Klick-Satz wieder die Instruction (`Instruction: Click on … `), ohne `Hint for this step`.
+Der Trace behält in allen Zeilen den Aufgabentext als goal.
 Ohne Netz: Die echte Client-Fabrik bekommt einen `httpx2.MockTransport`.
 """
 
@@ -235,37 +238,51 @@ def test_planned_actions_are_executed_not_model_values(
     assert [line["action"] for line in lines][2] == Wait(seconds=1.5).model_dump(mode="json")
 
 
-EXPECTED_HINTS = [
-    "Type 'abc'.",
-    KEY_HINT,
-    WAIT_HINT,
-    "Click on ziel-a.",
-    "The task is complete. Finish.",
-]
+# Anfrage-Index → Satz. Direkte Schritte und Ende: Satz als Hinweis, Aufgabentext als Instruction.
+EXPECTED_HINTS = {
+    0: "Type 'abc'.",
+    1: KEY_HINT,
+    2: WAIT_HINT,
+    4: "The task is complete. Finish.",
+}
+# Klick-Schritt (Entscheidung 2026-12-17 nach Probeläufen): Klick-Satz ist die Instruction.
+CLICK_INDEX = 3
+CLICK_SENTENCE = "Click on ziel-a."
 
 
-def test_gui_owl_gets_action_texts_as_hint_in_last_user_message(
+def test_gui_owl_gets_direct_step_texts_as_hint_in_last_user_message(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     recorder, _, _ = _run_plan(monkeypatch, tmp_path, REPLIES)
 
     assert len(recorder.requests) == 5
-    for index, hint in enumerate(EXPECTED_HINTS):
+    for index, hint in EXPECTED_HINTS.items():
         messages = messages_of(recorder.body(index))
         assert messages[-1]["role"] == "user"
         assert f"Hint for this step: {hint}" in text_of(messages[-1])
         assert sum(f"Hint for this step: {hint}" in text_of(m) for m in messages) == 1
 
 
-def test_gui_owl_instruction_keeps_user_task_goal(
+def test_gui_owl_instruction_keeps_user_task_goal_on_direct_steps(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     recorder, _, _ = _run_plan(monkeypatch, tmp_path, REPLIES)
 
-    for index, hint in enumerate(EXPECTED_HINTS):
+    for index, hint in EXPECTED_HINTS.items():
         text = all_text(recorder.body(index))
         assert f"Instruction: {USER_GOAL} {DATA_SENTENCE}" in text
         assert f"Instruction: {hint}" not in text
+
+
+def test_gui_owl_click_step_gets_click_sentence_as_instruction_and_no_hint(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    recorder, _, _ = _run_plan(monkeypatch, tmp_path, REPLIES)
+
+    text = all_text(recorder.body(CLICK_INDEX))
+    assert f"Instruction: {CLICK_SENTENCE} {DATA_SENTENCE}" in text
+    assert f"Instruction: {USER_GOAL}" not in text
+    assert "Hint for this step" not in text
 
 
 def test_trace_records_user_goal_and_no_hint(
