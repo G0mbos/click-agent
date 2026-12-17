@@ -424,8 +424,25 @@ def _note(record: StepRecord | None) -> str:
     return ""
 
 
+def _unasked_wait(step: _Step, record: StepRecord | None) -> Wait | None:
+    """Die Wait-Aktion eines Platzhalter-Schritts (Adapter nicht gefragt), sonst None."""
+    if step.raw or step.action_text or record is None:
+        return None
+    return record.action if isinstance(record.action, Wait) else None
+
+
+def _wait_text(wait: Wait) -> str:
+    return f"Wait {wait.seconds!r} seconds."
+
+
+def _wait_reply(wait: Wait) -> str:
+    call = {"name": "computer_use", "arguments": {"action": "wait", "time": wait.seconds}}
+    return f"Action: {_wait_text(wait)}\n<tool_call>\n{json.dumps(call)}\n</tool_call>"
+
+
 def _step_line(number: int, step: _Step, record: StepRecord | None) -> str:
-    line = f"Step {number}: {step.action_text or _NO_ACTION}"
+    wait = _unasked_wait(step, record)
+    line = f"Step {number}: {_wait_text(wait) if wait else step.action_text or _NO_ACTION}"
     note = _note(record)
     return f"{line} {note}" if note else line
 
@@ -486,7 +503,9 @@ class GuiOwlDecider:
             step = self._steps[index]
             content.append(_image_part(step.image))
             messages.append({"role": "user", "content": content})
-            messages.append({"role": "assistant", "content": step.raw or _NO_REPLY})
+            wait = _unasked_wait(step, history[index])
+            reply = _wait_reply(wait) if wait else step.raw or _NO_REPLY
+            messages.append({"role": "assistant", "content": reply})
         final: list[dict[str, object]] = []
         if start == len(history):
             final.append(_text_part(instruction))

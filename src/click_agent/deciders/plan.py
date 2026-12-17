@@ -81,7 +81,10 @@ class PlanDecider:
         verb = "Click" if step.count == 1 else "Double-click"
         sentence = f"{verb} on {step.target}."
         task = ctx.task.model_copy(update={"goal": sentence})
-        context = ctx.model_copy(update={"task": task})
+        update: dict[str, object] = {"task": task}
+        if self.versuche is not None:
+            update["hint"] = ctx.hint or sentence
+        context = ctx.model_copy(update=update)
         bereich = step.bereich if self.versuche is not None else None
         attempts = 1 if bereich is None or self.versuche is None else self.versuche
         usage = Usage()
