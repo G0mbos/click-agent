@@ -18,6 +18,15 @@
 
 ---
 
+## 2026-12-17 – Action-Texte für Tasten und Warten: Hinweis statt Verwerfen
+**Problem:** Probeläufe mit Wächter und Variante A scheiterten 6 von 6. GUI-Owl liefert bei Warten (Antwort `terminate`) und bei Tab (Antwort `click`, `type` oder `terminate`) keine passende Aktion; die falsche Antwort blieb im Verlauf.
+**Ansätze:**
+- **(a)** Warten nicht fragen und strikter Abbruch bei Tasten (6273d64): reicht nicht, Tab scheitert weiter.
+- **(b)** Action-Zeilen vom Nutzer schreiben lassen: zugunsten von (c) verworfen.
+- **(c)** Recherche (`docs/RECHERCHE-TRAINING.md`): Das eigene Verfahren entspricht GUI-Owls „Offline Hint-Guided Rejection Sampling“. Bei Fehlschlag wird die Aktion als Hinweis vorgegeben und das Modell schreibt nur den Text.
+**Gewählt:** Tasten und Warten bekommen die geplante Aktion als Hinweis im Ziel, strikter Abbruch nach 5 Versuchen. Eine falsche Aktionsart bei Klicks zählt als Fehlversuch. Logs des Agenten liegen in `out/<id>-agent.log`. Notlösung, falls der Hinweis nicht reicht: feste Action-Sätze je Tastenart vom Nutzer. Grund: Schritte zu verwerfen hieße, dass das Modell die Tasten nie lernt; die Herkunftsregel bleibt erfüllt, weil der Text von GUI-Owl stammt.
+**Verworfen:** Schritte mit Tasten und Warten aus den Trainingsdaten streichen, weil das Modell diese Schritte dann nicht lernt.
+
 ## 2026-12-16 – Plan aus der Vorführung: Probeläufe mit GUI-Owl, Zielnamen, Filter für Trainingsdaten
 **Problem:** Der aus der Vorführung erzeugte Plan `barbuchung_nutzer` gelang mit GUI-Owl zunächst in 0 von 6 Probeläufen. Ursachen: Klicks auf Spaltenüberschriften statt auf die Eingabezellen, Klick auf den Knopf „Buchen“ der Werkzeugleiste statt auf die Zelle der Spalte „Buchen“ (Überschrift abgeschnitten), Vorschlagsliste beim Klick noch nicht sichtbar, mit 3× Tab Betrag in einer neuen leeren Buchung. GUI-Owl klickt trotz temperature 0 nicht in jedem Lauf gleich.
 **Ansätze:** Buchungszeile per Tab statt Klick; genauere Zielnamen; Wartezeit; Anzahl Tabs.

@@ -39,6 +39,7 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Spezifikation Zuordnen: Freitext lokal mit GUI-Owl einem Plan zuordnen, Werte prüfen und bestätigen (M3d, Baustein 19) | [docs/SPEC-ZUORDNEN.md](docs/SPEC-ZUORDNEN.md) |
 | Spezifikation Plan erstellen: Claude erstellt Pläne aus lokal anonymisierten Aufgaben, Probelauf mit Beispielwerten, ohne Knowledge Base (M3d, Baustein 18) | [docs/SPEC-PLAN-ERSTELLEN.md](docs/SPEC-PLAN-ERSTELLEN.md) |
 | Spezifikation Trainingsdaten: Vorführung aufzeichnen, Herkunftsregel, Trainingsformat, Rezept Nachtraining (M3, Baustein 20/21) | [docs/SPEC-TRAININGSDATEN.md](docs/SPEC-TRAININGSDATEN.md) |
+| Wie GUI-Agent-Modelle trainiert werden (Hint-Guided Rejection Sampling, Action-Text, Datenmenge, Verlernen) | [docs/RECHERCHE-TRAINING.md](docs/RECHERCHE-TRAINING.md) |
 | Kontextgröße, Subagent-Limits, Übergaben (`.claude/handoffs/`) | [docs/RECHERCHE-KONTEXT.md](docs/RECHERCHE-KONTEXT.md) |
 | Teststrategie (Test-first, Testarten, keine Typfehler) | [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md) |
 | Code-Regeln (laden automatisch bei Code-Dateien) | [.claude/rules/code.md](.claude/rules/code.md) |
