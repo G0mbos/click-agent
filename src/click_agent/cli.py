@@ -47,6 +47,7 @@ from click_agent.eval.series import (
     probe_endpoint,
     run_series,
 )
+from click_agent.export import ExportError, export_runs
 from click_agent.fromrecording import (
     PlanSpeicherError,
     SchritteError,
@@ -225,11 +226,35 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     generate_parser.add_argument("--anzahl", type=int, required=True)
     generate_parser.add_argument("--seed", type=int, required=True)
     generate_parser.add_argument("--out", type=Path, required=True)
+    export_parser = data_sub.add_parser(
+        "exportieren", help="Lauf-Aufzeichnungen ins Trainingsformat (ms-swift) exportieren"
+    )
+    export_parser.add_argument("--laeufe", type=Path, required=True)
+    export_parser.add_argument("--aufgaben", type=Path, required=True)
+    export_parser.add_argument("--plaene", type=Path, required=True)
+    export_parser.add_argument("--out", type=Path, required=True)
     return parser.parse_args(argv)
 
 
+def _export_main(args: argparse.Namespace) -> int:
+    try:
+        report = export_runs(args.laeufe, args.aufgaben, args.plaene, args.out)
+    except ExportError as error:
+        print(f"Fehler: {error}", file=sys.stderr)
+        return 2
+    print(
+        f"{len(report.verwendet)} Läufe verwendet, {len(report.verworfen)} verworfen, "
+        f"{report.beispiele} Beispiele in {args.out}"
+    )
+    for run_id, reason in report.verworfen.items():
+        print(f"  verworfen: {run_id}: {reason}")
+    return 0
+
+
 def _trainingsdaten_main(args: argparse.Namespace) -> int:
-    """`trainingsdaten erzeugen` (docs/SPEC-TRAININGSDATEN.md, Abschnitt 6)."""
+    """`trainingsdaten erzeugen` und `exportieren` (docs/SPEC-TRAININGSDATEN.md, Abschnitt 6)."""
+    if args.data_command == "exportieren":
+        return _export_main(args)
     try:
         ids = erzeuge(
             aufgabe=args.aufgabe,
