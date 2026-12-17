@@ -4,9 +4,11 @@ Festgelegt im Auftrag „Action-Texte für direkte Schritte“ (2026-12-16): Mit
 der `PlanDecider` GUI-Owl auch bei `type_text`, `key` und am Planende, jeweils mit einem
 Action-Text als Ziel. In `trace.jsonl` steht deshalb für diese Zeilen hinter dem Präfix
 (`Plan probe, Schritt i/n: ` bzw. `Plan probe, Ende: `) der Action-Text des Modells.
-Änderung 2026-12-17 (Hinweis mit vorgegebener Aktion): `key` und `wait` bekommen als Ziel
+Änderung 2026-12-17 (Hinweis mit vorgegebener Aktion): `key` bekommt als Ziel
 `The next action is already decided: action=… Perform exactly this action and describe it in the
-Action line.`; `wait` wird wieder gefragt, ausgeführt wird die geplante Dauer.
+Action line.`
+Notlösung 2026-12-17 (vom Nutzer freigegeben): `wait` fragt GUI-Owl nie, auch mit Wächter;
+ausgeführt wird die geplante Dauer, die Trace-Zeile hat als rationale nur das Präfix.
 Änderung 2026-12-17 (Hinweis an der richtigen Stelle): Die Sätze gehen nicht mehr als Ziel, sondern
 als `Hint for this step: …` in die letzte user-Nachricht; die Instruction behält den Aufgabentext,
 der Trace ebenso.
@@ -85,7 +87,6 @@ plans:
 TYPE_OK = answer("Type abc.", "type", text="abc")
 TYPE_WRONG = answer("Type abd.", "type", text="abd")
 KEY_OK = answer("Press enter.", "key", keys=["Return"])
-WAIT_OK = answer("Wait for the screen.", "wait", time=4)
 CLICK_OK = answer("Click.", "left_click", coordinate=[500, 500])
 END_OK = answer("All done.", "terminate", status="success")
 END_FAIL = answer("Not done.", "terminate", status="failure")
@@ -185,13 +186,9 @@ def _run_plan(
     return recorder, [json.loads(line) for line in raw], actions
 
 
-REPLIES = [TYPE_OK, KEY_OK, WAIT_OK, CLICK_OK, END_OK]
+REPLIES = [TYPE_OK, KEY_OK, CLICK_OK, END_OK]
 KEY_HINT = (
     "The next action is already decided: action=key with keys enter. "
-    "Perform exactly this action and describe it in the Action line."
-)
-WAIT_HINT = (
-    "The next action is already decided: action=wait. "
     "Perform exactly this action and describe it in the Action line."
 )
 
@@ -206,21 +203,22 @@ def test_trace_has_action_text_after_prefix_for_every_step(
     assert [line["rationale"] for line in lines] == [
         "Plan probe, Schritt 1/4: Type abc.",
         "Plan probe, Schritt 2/4: Press enter.",
-        "Plan probe, Schritt 3/4: Wait for the screen.",
+        "Plan probe, Schritt 3/4",
         "Plan probe, Schritt 4/4: Click.",
         "Plan probe, Ende: All done.",
     ]
-    assert len(recorder.requests) == 5
+    assert len(recorder.requests) == 4
 
 
-def test_wait_step_asks_gui_owl_with_hint_and_keeps_planned_seconds(
+def test_wait_step_does_not_ask_gui_owl_and_keeps_planned_seconds(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    recorder, _, actions = _run_plan(monkeypatch, tmp_path, REPLIES)
+    recorder, lines, actions = _run_plan(monkeypatch, tmp_path, REPLIES)
 
     assert actions[2] == Wait(seconds=1.5)
-    assert len(recorder.requests) == 5
-    assert WAIT_HINT in all_text(recorder.body(2))
+    assert len(recorder.requests) == 4
+    assert not any("action=wait" in all_text(recorder.body(i)) for i in range(4))
+    assert lines[2]["rationale"] == "Plan probe, Schritt 3/4"
 
 
 def test_planned_actions_are_executed_not_model_values(
@@ -239,14 +237,14 @@ def test_planned_actions_are_executed_not_model_values(
 
 
 # Anfrage-Index → Satz. Direkte Schritte und Ende: Satz als Hinweis, Aufgabentext als Instruction.
+# Wait (Schritt 3) erzeugt keine Anfrage, daher ist der Klick Anfrage 2 und das Ende Anfrage 3.
 EXPECTED_HINTS = {
     0: "Type 'abc'.",
     1: KEY_HINT,
-    2: WAIT_HINT,
-    4: "The task is complete. Finish.",
+    3: "The task is complete. Finish.",
 }
 # Klick-Schritt (Entscheidung 2026-12-17 nach Probeläufen): Klick-Satz ist die Instruction.
-CLICK_INDEX = 3
+CLICK_INDEX = 2
 CLICK_SENTENCE = "Click on ziel-a."
 
 
@@ -255,7 +253,7 @@ def test_gui_owl_gets_direct_step_texts_as_hint_in_last_user_message(
 ) -> None:
     recorder, _, _ = _run_plan(monkeypatch, tmp_path, REPLIES)
 
-    assert len(recorder.requests) == 5
+    assert len(recorder.requests) == 4
     for index, hint in EXPECTED_HINTS.items():
         messages = messages_of(recorder.body(index))
         assert messages[-1]["role"] == "user"
@@ -301,24 +299,26 @@ def test_trace_records_user_goal_and_no_hint(
 def test_wrong_text_is_retried_and_only_accepted_attempt_is_traced(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    replies = [TYPE_WRONG, TYPE_OK, KEY_OK, WAIT_OK, CLICK_OK, END_FAIL, END_OK]
+    replies = [TYPE_WRONG, TYPE_OK, KEY_OK, CLICK_OK, END_FAIL, END_OK]
 
     recorder, lines, actions = _run_plan(monkeypatch, tmp_path, replies)
 
-    assert len(recorder.requests) == 7
+    assert len(recorder.requests) == 6
     assert len(lines) == 5
     assert lines[0]["rationale"] == "Plan probe, Schritt 1/4: Type abc."
     assert lines[4]["rationale"] == "Plan probe, Ende: All done."
     assert actions[0] == TypeText(text="abc")
 
 
-def test_wait_answered_with_terminate_is_retried(
+def test_wait_step_is_not_retried_even_if_next_reply_is_terminate(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    replies = [TYPE_OK, KEY_OK, END_FAIL, WAIT_OK, CLICK_OK, END_OK]
+    """Die Antwort nach der Taste geht an den Klick, nicht an den Wait-Schritt."""
+    replies = [TYPE_OK, KEY_OK, CLICK_OK, END_OK]
 
     recorder, lines, actions = _run_plan(monkeypatch, tmp_path, replies)
 
-    assert len(recorder.requests) == 6
+    assert len(recorder.requests) == 4
     assert actions[2] == Wait(seconds=1.5)
-    assert lines[2]["rationale"] == "Plan probe, Schritt 3/4: Wait for the screen."
+    assert actions[3] == Click(point=Point(x=640, y=400), count=1, button="left")
+    assert lines[2]["rationale"] == "Plan probe, Schritt 3/4"

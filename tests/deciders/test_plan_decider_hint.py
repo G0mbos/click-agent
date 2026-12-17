@@ -3,8 +3,10 @@
 Festgelegt:
 - Mit `versuche` (Wächter), direkte Schritte und Ende: `ctx.task` bleibt unverändert
   (task.goal = Aufgabentext des Nutzers); der Zielsatz steht in `ctx.hint` (Type
-  `Type '{text}'.`, Key/Wait `The next action is already decided: …`, Ende
+  `Type '{text}'.`, Key `The next action is already decided: …`, Ende
   `The task is complete. Finish.`). Beobachtung und Verlauf bleiben gleich.
+  Wait-Schritte fragen den Ausführer nicht (Notlösung 2026-12-17, siehe
+  `test_plan_decider_action_texte.py`).
 - Mit `versuche`, Klick-Schritte (mit und ohne `bereich`): Entscheidung 2026-12-17 nach
   Probeläufen (mit Aufgabentext als Instruction und Hinweis klickt GUI-Owl falsch): wie ohne
   Wächter ersetzt `"{verb} on {target}."` das task.goal; `ctx.hint` bleibt unverändert (None bzw.
