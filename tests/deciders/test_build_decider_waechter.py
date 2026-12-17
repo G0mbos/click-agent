@@ -154,8 +154,8 @@ def _owl_bodies(recorder: Wire) -> list[dict[str, object]]:
 # --- build_decider(waechter=...) -----------------------------------------------------------------
 
 
-def test_waechter_constants_are_five_attempts_and_temperature_half() -> None:
-    assert WAECHTER_VERSUCHE == 5
+def test_waechter_constants_are_ten_attempts_and_temperature_half() -> None:
+    assert WAECHTER_VERSUCHE == 10
     assert WAECHTER_TEMPERATURE == 0.5
 
 

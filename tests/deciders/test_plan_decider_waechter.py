@@ -17,7 +17,7 @@ Festgelegt:
     passende Antwort für {geplant} nach {n} Versuchen")` mit geplant = click bzw. double_click;
     usage = Summe; ohne Ziel-Text, Koordinaten oder Werte.
   - Ohne Wächter: falsche Art → sofort `erwartet wurde click, geliefert wurde …` (unverändert).
-- Konstanten `WAECHTER_VERSUCHE = 5`, `WAECHTER_TEMPERATURE = 0.5`.
+- Konstanten `WAECHTER_VERSUCHE = 10` (Änderung 2026-12-17, vorher 5), `WAECHTER_TEMPERATURE = 0.5`.
 """
 
 from __future__ import annotations
@@ -150,7 +150,7 @@ def clicks(points: Sequence[Point]) -> SequenceExecutor:
 
 
 def test_waechter_constants_have_specified_values() -> None:
-    assert plan_module.WAECHTER_VERSUCHE == 5
+    assert plan_module.WAECHTER_VERSUCHE == 10
     assert plan_module.WAECHTER_TEMPERATURE == 0.5
 
 
