@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import io
+import logging
 import subprocess
 import sys
 import time
@@ -606,6 +608,15 @@ def make_environment(
     return x11
 
 
+class _LfFileHandler(logging.FileHandler):
+    """Schreibt Zeilen immer mit LF (auch unter Windows)."""
+
+    def _open(self) -> io.TextIOWrapper:
+        return open(
+            self.baseFilename, "w", encoding=self.encoding, errors=self.errors, newline="\n"
+        )
+
+
 # Nicht testbar: startet ein Programm, nutzt Netzwerk und wartet; läuft nur im Container (e2e).
 def _run_task(  # pragma: no cover
     out: Path,
@@ -618,6 +629,31 @@ def _run_task(  # pragma: no cover
     waechter: bool = False,
 ) -> int:
     out.mkdir(parents=True, exist_ok=True)
+    logger = logging.getLogger("click_agent")
+    previous_level = logger.level
+    handler = _LfFileHandler(out / f"{taskfile.task.id}-agent.log", mode="w", encoding="utf-8")
+    handler.setLevel(logging.INFO)
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    try:
+        return _run_task_logged(out, model, claude, gui_owl, taskfile, task_path, trace, waechter)
+    finally:
+        logger.removeHandler(handler)
+        handler.close()
+        logger.setLevel(previous_level)
+
+
+def _run_task_logged(  # pragma: no cover
+    out: Path,
+    model: ModelChoice,
+    claude: ClaudeSettings | None,
+    gui_owl: GuiOwlSettings | None,
+    taskfile: TaskFile,
+    task_path: Path,
+    trace: Path | None,
+    waechter: bool,
+) -> int:
     cdp_url = taskfile.goal.cdp_url if isinstance(taskfile.goal, DomGoal) else None
     deps = RunnerDeps(
         decider=decider_for_task(
