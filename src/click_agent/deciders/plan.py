@@ -79,8 +79,12 @@ class PlanDecider:
                 strict=True,
             )
         verb = "Click" if step.count == 1 else "Double-click"
-        task = ctx.task.model_copy(update={"goal": f"{verb} on {step.target}."})
-        context = ctx.model_copy(update={"task": task})
+        sentence = f"{verb} on {step.target}."
+        if self.versuche is not None:
+            context = ctx.model_copy(update={"hint": sentence})
+        else:
+            task = ctx.task.model_copy(update={"goal": sentence})
+            context = ctx.model_copy(update={"task": task})
         bereich = step.bereich if self.versuche is not None else None
         attempts = 1 if bereich is None or self.versuche is None else self.versuche
         usage = Usage()
@@ -154,7 +158,7 @@ class PlanDecider:
         Mit `strict` (Tippen, Tasten) bricht es ohne passende Antwort mit DecisionError ab.
         """
         attempts = self.versuche or 1
-        context = ctx.model_copy(update={"task": ctx.task.model_copy(update={"goal": goal})})
+        context = ctx.model_copy(update={"hint": goal})
         usage = Usage()
         for attempt in range(1, attempts + 1):
             try:

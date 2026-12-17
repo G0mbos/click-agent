@@ -492,6 +492,8 @@ class GuiOwlDecider:
             final.append(_text_part(instruction))
         elif note := _note(history[-1]):
             final.append(_text_part(note))
+        if ctx.hint:
+            final.append(_text_part(f"Hint for this step: {ctx.hint}"))
         final.append(_image_part(png))
         messages.append({"role": "user", "content": final})
         return messages
