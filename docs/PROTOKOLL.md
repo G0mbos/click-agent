@@ -18,6 +18,20 @@
 
 ---
 
+## 2026-12-17 – Weitere Entscheidungen: Versuche, Ziel-Zeile Schritt 12, Export
+**Problem:** Der Wächter ließ pro Schritt 5 Versuche zu; die Ziel-Zeile für Schritt 12 beschrieb die Zielzelle nicht eindeutig; Trainingsdaten fehlte der Export.
+**Gewählt:** 10 statt 5 Versuche pro Schritt. Grund: Ein Versuch kostet Sekunden, mehr Versuche heben die Ausbeute. Neue Ziel-Zeile für Schritt 12: sie beschreibt die blau hinterlegte Kontozeile unter der gelben Buchungszeile. Export mit Filter B umgesetzt (`trainingsdaten exportieren`, `docs/SPEC-TRAININGSDATEN.md`, Abschnitt 6).
+
+## 2026-12-17 – Abweichen bei Schritt 12 und 18: Klick-Satz als Hinweis vor dem Bild
+**Problem:** Probeläufe wichen bei Schritt 12 (Vorschlagszeile) und Schritt 18 (X am Reiter) ab. Die Diagnose der Anfragen und Antworten zeigte: GUI-Owl hielt die Buchung für fertig und wollte „Speichern“ anklicken (die Klicks landeten daneben auf „Schließen“) oder meldete fertig. Die Klick-Vorgabe stand nur im ältesten Abschnitt des Bildfensters; direkt vor dem Bild standen die eigenen letzten Antworten. GUI-Owl schreibt keine Überlegung vor der Action-Zeile.
+**Gewählt:** Der Klick-Satz steht zusätzlich als Hinweis direkt vor dem aktuellen Bild. Grund: Dort wirkt er auf die nächste Antwort, im ältesten Abschnitt nicht.
+**Verworfen:** Schritt 18 auf „Schließen“ in der Werkzeugleiste umstellen, weil das auf der falschen Annahme beruhte, GUI-Owl wähle bewusst einen anderen Weg.
+**Ergebnis:** 6 von 6 Probeläufen erreichen das Ziel (vorher 0 von 6).
+
+## 2026-12-17 – Warten wird nicht gefragt
+**Problem:** GUI-Owl beantwortet Warte-Schritte auch mit der vorgegebenen Aktion als Hinweis fast nie mit `wait`, meist mit `click`.
+**Gewählt:** Notlösung: Warten wird nicht gefragt, die geplante Dauer wird ausgeführt. Im Verlauf steht ein mechanischer Eintrag statt „(no valid reply)“. Grund: Kein Rauschen im Kontext der folgenden Schritte.
+
 ## 2026-12-17 – Action-Texte für Tasten und Warten: Hinweis statt Verwerfen
 **Problem:** Probeläufe mit Wächter und Variante A scheiterten 6 von 6. GUI-Owl liefert bei Warten (Antwort `terminate`) und bei Tab (Antwort `click`, `type` oder `terminate`) keine passende Aktion; die falsche Antwort blieb im Verlauf.
 **Ansätze:**
