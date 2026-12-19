@@ -29,7 +29,7 @@ from click_agent.taskfile import (
 )
 from click_agent.trace import one_line
 
-type Split = Literal["training", "messung-a", "messung-b", "messung-d"]
+type Split = Literal["training", "messung-a", "messung-b", "messung-c", "messung-d"]
 
 
 class GeneratorError(ValueError):
@@ -59,6 +59,7 @@ class Konto(BaseModel):
 _PLATZHALTER = frozenset({"datum", "beleg", "text", "gegenkonto", "betrag"})
 _CODE = re.compile(r"[0-9]{4}")
 _KOPF = ["code", "text", "zurueckgehalten"]
+_STARTZUSTAENDE = ("aufgeklappt", "kasse-offen", "fremdes-konto")  # reihum bei messung-c
 _MAX_ANZAHL = 9999  # so viele verschiedene Belegnummern K-0001..K-9999 gibt es
 
 
@@ -170,6 +171,7 @@ def _task_json(
     task_id: str,
     goal_text: str,
     werte: dict[str, str],
+    startzustand: str | None,
 ) -> str:
     task = base.task.model_copy(update={"id": task_id, "goal": goal_text})
     goal = SqliteGoal(
@@ -185,7 +187,11 @@ def _task_json(
             "title": f"Barbuchung {task_id}",
             "task": task,
             "goal": goal,
-            "launch": (base.launch[0], task_id),
+            "launch": (
+                (base.launch[0], task_id)
+                if startzustand is None
+                else (base.launch[0], task_id, startzustand)
+            ),
             "plan": TaskPlan(file=base_plan.file, name=base_plan.name, values=werte),
         }
     )
@@ -224,10 +230,15 @@ def erzeuge(
             werte = erzeuge_werte(rng, kontenliste, split)
         belege.add(werte["beleg"])
         index = rng.randrange(len(pool))
-        tasks[task_id] = _task_json(
-            base, base_plan, goal_path, checks, task_id, fill(pool[index], werte), werte
+        zustand = (
+            _STARTZUSTAENDE[(number - 1) % len(_STARTZUSTAENDE)] if split == "messung-c" else None
         )
-        line = {"id": task_id, "split": split, "auftrag": index, "werte": werte}
+        tasks[task_id] = _task_json(
+            base, base_plan, goal_path, checks, task_id, fill(pool[index], werte), werte, zustand
+        )
+        line: dict[str, object] = {"id": task_id, "split": split, "auftrag": index, "werte": werte}
+        if zustand is not None:
+            line["startzustand"] = zustand
         zeilen.append(one_line(json.dumps(line, ensure_ascii=False)) + "\n")
     try:
         (out / "tasks").mkdir(parents=True, exist_ok=True)

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Startet GnuCash mit frischem Mandanten für eine Aufgabe (docs/SPEC-GNUCASH.md, Abschnitt 4).
-# Aufruf: start.sh <aufgaben-id>   (launch-Befehl der Aufgaben gnucash-*.json)
+# Aufruf: start.sh <aufgaben-id> [startzustand]   (launch-Befehl der Aufgaben gnucash-*.json;
+# Startzustand: aufgeklappt | kasse-offen | fremdes-konto, siehe SPEC-GNUCASH 13)
 set -eu
 
 id="${1:?Aufgaben-ID fehlt}"
@@ -9,10 +10,28 @@ if ! printf '%s' "$id" | grep -Eq '^[a-z0-9-]+$'; then
     exit 2
 fi
 
+zustand="${2:-}"
+case "$zustand" in
+    "" | aufgeklappt | kasse-offen | fremdes-konto) ;;
+    *)
+        echo "Ungueltiger Startzustand: $zustand" >&2
+        exit 2
+        ;;
+esac
+
 mkdir -p /out/gnucash
 file="/out/gnucash/$id.gnucash"
 rm -f "$file" "$file.LCK" "$file.LNK"
 cp /opt/gnucash/mandant.gnucash "$file"
+
+# GnuCash liest den UI-Zustand aus $GNC_DATA_HOME/books/<datei>.gcm (SPEC-GNUCASH 13).
+GNC_DATA_HOME=/tmp/gnc-data
+export GNC_DATA_HOME
+mkdir -p "$GNC_DATA_HOME/books"
+rm -f "$GNC_DATA_HOME/books/$id.gnucash"*.gcm
+if [ -n "$zustand" ]; then
+    /usr/bin/python3 /opt/gnucash/make_gcm.py "$file" "$zustand" "$GNC_DATA_HOME/books/$id.gnucash.gcm"
+fi
 
 # Nur fuer GnuCash deutsch; galculator und Chromium bleiben unveraendert.
 export LANG=de_DE.UTF-8 LC_ALL=de_DE.UTF-8

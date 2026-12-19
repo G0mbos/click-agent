@@ -20,12 +20,14 @@ RUN apt-get update \
 # GnuCash (SPEC-GNUCASH 5): Locale de_DE, kein "Tipp des Tages", Mandant einmalig erzeugen.
 # make_mandant.py laeuft mit dem System-Python (Bindings), nicht mit dem python:3.12 des Images.
 COPY sandbox/gnucash/make_mandant.py /tmp/make_mandant.py
+COPY sandbox/gnucash/make_gcm.py /opt/gnucash/make_gcm.py
 RUN sed -i 's/^# de_DE.UTF-8/de_DE.UTF-8/' /etc/locale.gen \
     && locale-gen \
-    && printf '[org.gnucash.GnuCash.dialogs.totd]\nshow-at-startup=false\n' \
+    && printf '[org.gnucash.GnuCash.dialogs.totd]\nshow-at-startup=false\n[org.gnucash.GnuCash.dialogs.sxs.since-last-run]\nshow-at-file-open=false\nshow-notify-window-at-file-open=false\n' \
         > /usr/share/glib-2.0/schemas/90_click-agent.gschema.override \
     && glib-compile-schemas /usr/share/glib-2.0/schemas \
     && mkdir -p /opt/gnucash \
+    && chmod 644 /opt/gnucash/make_gcm.py \
     && /usr/bin/python3 /tmp/make_mandant.py /opt/gnucash/mandant.gnucash \
     && chmod 644 /opt/gnucash/mandant.gnucash \
     && rm /tmp/make_mandant.py
