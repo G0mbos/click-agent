@@ -1,6 +1,6 @@
 # Projektdetails – Click Agent
 
-**Stand:** 2026-12-10
+**Stand:** 2026-12-19
 
 > Ausgelagert aus `CLAUDE.md`, damit die CLAUDE.md kurz bleibt (Inhaltsverzeichnis statt Enzyklopädie).
 > Ziel, Scope, Architektur, Technik, Sicherheit, Risiken, Meilensteine, Entscheidungen und offene Fragen. Das Protokoll aller Probleme und Entscheidungen steht in [PROTOKOLL.md](PROTOKOLL.md).
@@ -162,7 +162,7 @@ Keine Deadline. Die Reihenfolge ist empfohlen:
 | 3d1 | Baustein 19: Freitext lokal einem vorhandenen Plan zuordnen (GUI-Owl als Textmodell), Platzhalterwerte vom Nutzer bestätigen lassen | in Arbeit (Spezifikation `docs/SPEC-ZUORDNEN.md`, 2026-12-13) |
 | 3d2 | Baustein 18: Pläne erstellen: lokal anonymisierte Aufgabe an Claude, Entwurf, Probelauf mit Beispielwerten, bis 3 Korrekturen; ohne Knowledge Base und Web-Recherche, siehe `docs/SPEC-PLAN-ERSTELLEN.md` | Spezifikation (2026-12-14) |
 | 3f | Baustein 20: Trainingsdaten für das Nachtraining von GUI-Owl auf den Workflow `barbuchung` (Vorführung aufzeichnen, `schritte.txt` korrigieren, Plan mit `quelle: nutzer`, Läufe mit Bild und Rohantwort, Export), siehe `docs/SPEC-TRAININGSDATEN.md` | Recorder fertig (2026-12-15), Rest offen |
-| 3g | Baustein 21: Nachtraining (QLoRA mit ms-swift), Bereitstellung in vLLM, Messung A–E mit Wilson-Intervall, siehe `docs/SPEC-TRAININGSDATEN.md` | offen |
+| 3g | Baustein 21: Nachtraining (QLoRA mit ms-swift), Bereitstellung in vLLM, Messung A–E mit Wilson-Intervall, siehe `docs/SPEC-TRAININGSDATEN.md` | teilweise (2026-12-19): Nachtraining Lauf 1 und Messung 1 erledigt (A 23/30, B 12/20, D 16/20 ohne Anleitung, Basismodell 0/10, siehe `docs/SPEC-MESSREIHE.md`, Abschnitt 7); Schutz durch verbotene Fenster und Zählprüfungen umgesetzt (`docs/SPEC-LAUFKERN.md`, Abschnitt 12). Nächste Schritte: Messung C und E, Abnahmeschwelle festlegen, zweite Trainingsrunde gegen die Fehlerklassen (u. a. lange/abgekürzte Buchungstexte, aufgeklappter Kontenbaum, Kontodialoge vermeiden) |
 | 3e | Große Messreihe (GUI-Owl gegen Haiku) | zurückgestellt, bis GUI-Owl Aufgaben löst |
 | 4 | Deterministische Teile herausziehen, Verifikation und Caching ergänzen | offen |
 | 5 | Auf alle Abläufe ausweiten, messen (10–20 Läufe), Demo-Video, Bericht | offen |

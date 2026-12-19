@@ -1,5 +1,5 @@
 # Spezifikation: Zielprogramm GnuCash mit SQLite-Zielprüfung (M3a/3b, Baustein 14)
-Version 1.0 · Stand 2026-12-10
+Version 1.1 · Stand 2026-12-19
 
 **Grundlagen:**
 - Entscheidung und Praxistest 2026-12-10 (`docs/PROTOKOLL.md`): GnuCash 4.13 als Zielprogramm, SQLite-Backend als Prüfgrundlage, Basis-Image bleibt bookworm.
@@ -99,3 +99,8 @@ Klasse `SqliteGoalCheck(path: Path, checks: tuple[...], *, timeout: float = 2.0)
   1. Image bauen, Smoke-Test.
   2. Gegenprobe: Ein Mensch bucht Aufgabe 1 über noVNC von Hand → ERFOLG; ohne Buchung kein ERFOLG.
   3. Je Aufgabe ein Lauf mit `gui-owl` und `claude-sonnet-5-5`.
+
+## 12. Schutz vor Nebenwirkungen (2026-12-19)
+- **Verbotene Fenster:** Die Vorlage und die Generator-Aufgaben setzen `forbidden_windows` auf „Neues Konto“, „Neue Konten“ und „Konto bearbeiten“. Mechanik: `docs/SPEC-LAUFKERN.md`, Abschnitt 12.
+- **Lücke bei der Kontoanlage:** Die Rückfrage „Konto … existiert nicht. Möchten Sie es erstellen?“ hat keinen Fenstertitel. Das Konto entsteht erst mit OK im folgenden Dialog. GnuCash (SQLite-Backend) schreibt beim Öffnen dieses Dialogs bereits einen Kontoentwurf ohne Elternkonto und Typ in die Datei. Bei einem Abbruch bleibt der Entwurf stehen, und die Zählprüfung schlägt an.
+- **Zielprüfung Barbuchung** (Plan `barbuchung-nutzer.yaml`): zusätzlich `SELECT count(*) FROM transactions` = `1` und `SELECT count(*) FROM accounts` = `102`. Sie erkennen Nebenwirkungen wie zusätzliche Buchungen oder Konten (101 Konten aus der Vorlage plus „1000 Kasse“, Abschnitt 4).

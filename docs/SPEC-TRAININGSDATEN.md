@@ -1,5 +1,5 @@
 # Spezifikation: Trainingsdaten für das Nachtraining (M3, Baustein 20)
-Version 1.2 · Stand 2026-12-18
+Version 1.3 · Stand 2026-12-19
 
 **Grundlagen:**
 - Planer, Planformat, Platzhalter: `docs/SPEC-PLANER.md`.
@@ -119,6 +119,21 @@ Version 1.2 · Stand 2026-12-18
   - C: unbekannter Startzustand, n=20.
   - D: neue Formulierung, n=20.
   - E: Regression.
+
+**Umsetzung Lauf 1 (2026-12-19):**
+- **Umgebung:** Image `modelscope-registry.us-west-1.cr.aliyuncs.com/modelscope-repo/modelscope:ubuntu22.04-cuda13.0.3-py312-torch2.14.0-vllm0.33.0-modelscope1.40.3-swift4.6.0`; darin per pip `ms-swift==4.6.2` und `bitsandbytes>=0.48.1`. Das Modell kommt aus dem lokalen HF-Snapshot (GUI-Owl-1.5-8B-Instruct) mit `HF_HUB_OFFLINE=1`; die Bildpfade lösen sich über `ROOT_IMAGE_DIR` auf.
+- **Einstellungen:**
+  - QLoRA nf4, LoRA r 8, alpha 32, target all-linear, `freeze_vit` und `freeze_aligner`.
+  - `loss_scale last_round`, `max_length` 8192, Attention sdpa.
+  - Batch 1 × Gradient Accumulation 16, lr 1e-4, 2 Epochen, warmup 0,05.
+  - Speichern und Auswerten alle 20 Schritte.
+- **Datenaufteilung nach Läufen:** Nie werden Schritte eines Laufs auf train und val verteilt. 931 Beispiele aus 49 Läufen → 874 train, 57 val aus 3 zurückgehaltenen Läufen.
+- **Vorab-Prüfung Token-Gleichheit (bestanden):**
+  - Prompt und Folge sind identisch zum HF-Chat-Template.
+  - Der Loss liegt nur auf der Zielantwort. ms-swift trainiert nach `<|im_end|>` noch den Zeilenumbruch mit, das ist unschädlich.
+  - Jedes Bild ergibt 1000 Bild-Token; `loss: false` wird beachtet.
+  - Eine lokale CPU-Prüfung mit ms-swift braucht torch < 2.13, weil neuere torch-Versionen den Import brechen.
+- **Ergebnis:** 110 Schritte, rund 5 h auf RTX 4000 SFF Ada (20 GB), 14,1 GB VRAM. eval_loss 0,347 → 0,066, Token-Genauigkeit 91,5 % → 97,5 %. Checkpoint 110 wird als Adapter `owl-ft` verwendet (Bereitstellung: `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 12). Messung: `docs/SPEC-MESSREIHE.md`, Abschnitt 7.
 
 ## 8. Entscheidungen
 - Keine Messreihe mit Sonnet.

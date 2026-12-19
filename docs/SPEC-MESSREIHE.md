@@ -1,5 +1,5 @@
 # Spezifikation: Messreihe und Metriken (M3b, Baustein 15)
-Version 1.0 · Stand 2026-12-10
+Version 1.1 · Stand 2026-12-19
 
 **Grundlagen:**
 - Zielprogramm und Zielprüfung: `docs/SPEC-GNUCASH.md` (Baustein 14).
@@ -103,3 +103,33 @@ Die Aufgabentexte (`task.goal`) formulieren die Werte wie bei `gnucash-porto`, a
 - Ungültige Läufe werden gezählt.
 - Der Bericht enthält keine externen URLs.
 - Die richtige Lösung jeder neuen Aufgabe besteht, typische Fehler scheitern.
+
+## 7. Ergebnis Messung 1 (2026-12-19)
+Messung des nachtrainierten Adapters `owl-ft` (Training: `docs/SPEC-TRAININGSDATEN.md`, Abschnitt 7) auf dem Workflow `barbuchung`.
+
+**Validierung Einzelschritte** (val, 57 Schritte, temperature 0; Treffer = gleiche Aktion und Klick ±15 im 0–1000-Raster):
+
+| Modell | Treffer |
+|---|---|
+| Basis | 12/57 |
+| owl-ft | 51/57 |
+
+**Läufe ohne Anleitung** (`--ohne-plan`, Adapter `owl-ft`, Wilson-95-%-Intervall; Aufgaben mit dem Generator, Seeds 101, 102, 104):
+
+| Messung | Erfolge | Quote (Intervall) |
+|---|---|---|
+| A: neue Werte | 23/30 | 77 % (59–88 %) |
+| B: zurückgehaltene Konten | 12/20 | 60 % (39–78 %) |
+| D: zurückgehaltener Aufgabentext | 16/20 | 80 % (58–92 %) |
+| Vergleich Basismodell auf 10 Aufgaben aus A | 0/10 | 0 % (0–28 %) |
+
+**Fehlerklassen der 19 Fehlschläge:**
+- Weg verlassen (Kontodialog statt Buchungsfenster): 7
+- Schleife am Aufklapp-Pfeil im Kontenbaum: 4
+- Buchungstext verändert (Abkürzung ausgeschrieben, Großschreibung, verstümmelt): 4
+- Datum ausgelassen: 2
+- Betrag ins Kontofeld getippt, danach Kontoanlage: 2
+
+**Nebenwirkungen:** In 4 Fehlschlägen wurden Konten angelegt. Alle 51 erfolgreichen Läufe hatten genau 1 Buchung und 102 Konten. Die damalige Zielprüfung erkannte Nebenwirkungen nicht; daraus folgen die Zählprüfungen und die verbotenen Fenster (`docs/SPEC-LAUFKERN.md`, Abschnitt 12, und `docs/SPEC-GNUCASH.md`, Abschnitt 12).
+
+**Offen:** Messung C (anderer Startzustand) und E (Regression). Die Abnahmeschwelle wird nach der Messung festgelegt.

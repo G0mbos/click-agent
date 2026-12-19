@@ -18,6 +18,27 @@
 
 ---
 
+## 2026-12-19 – Arbeitsweise: lange Messläufe außerhalb von Claude Code
+**Problem:** Claude Code beendet Hintergrundprozesse bei Speichermangel. Lange Messläufe und der SSH-Tunnel zum GPU-Server brachen dadurch ab.
+**Gewählt:** Messläufe und Tunnel laufen als eigenständige Prozesse außerhalb von Claude Code. Das Messskript überspringt fertige Läufe (Datei `exit.txt`) und ist damit wiederaufnehmbar. Grund: Prozesse außerhalb von Claude Code werden bei Speichermangel nicht mit beendet.
+
+## 2026-12-19 – Zielprüfung erkannte keine Nebenwirkungen: verbotene Fenster und Zählprüfungen
+**Problem:** Die Zielprüfung der Barbuchung erkannte Nebenwirkungen nicht. In 4 Fehlschlägen von Messung 1 hatte der Agent Konten angelegt, ohne dass die Prüfung es bemerkte.
+**Ansätze:** Verbotene Fenster im Harness (Abbruch, sobald ein Fenstertitel auf der Sperrliste steht); Zählprüfungen in der Zielprüfung (Anzahl Buchungen und Konten); Aufräumen durch den Harness nach einem Abbruch (Escape, Abbrechen-Klick).
+**Gewählt:** Verbotene Fenster (`forbidden_windows`, „Neues Konto“, „Neue Konten“, „Konto bearbeiten“) plus Zählprüfungen (`transactions` = 1, `accounts` = 102). Der Harness bricht ab, bevor etwas Irreversibles passiert, räumt danach aber nicht auf. Grund: Das Vermeiden solcher Fehler ist Aufgabe des Modells (Training).
+**Verworfen:** Aufräumen durch den Harness (Escape, Abbrechen-Klick), weil das Vermeiden solcher Fehler beim Modell liegt.
+**Ergebnis:** Probelauf bestätigt den Abbruch („(3) Neue Konten …“). Der Kontoentwurf bleibt in der Datei stehen, die Zählprüfung schlägt an. Die Rückfrage „Konto … existiert nicht. Möchten Sie es erstellen?“ hat keinen Fenstertitel; erst der folgende Dialog ist sperrbar. Spezifikation: `docs/SPEC-LAUFKERN.md`, Abschnitt 12, und `docs/SPEC-GNUCASH.md`, Abschnitt 12.
+
+## 2026-12-19 – Messung 1: Lauf ohne Anleitung mit dem Adapter owl-ft
+**Problem:** Offen war, ob das nachtrainierte Modell den Workflow `barbuchung` ohne Plan schafft.
+**Gewählt:** Läufe mit `--ohne-plan` und Adapter `owl-ft`, Aufgaben mit dem Generator (Seeds 101, 102, 104), Wilson-95-%-Intervall. Grund: Messung A, B und D aus `docs/SPEC-TRAININGSDATEN.md`, Abschnitt 7.
+**Ergebnis:** A neue Werte 23/30 (77 %), B zurückgehaltene Konten 12/20 (60 %), D zurückgehaltener Aufgabentext 16/20 (80 %); Basismodell auf 10 Aufgaben aus A: 0/10. Die 19 Fehlschläge verteilen sich auf fünf Fehlerklassen. Einzelheiten und Intervalle: `docs/SPEC-MESSREIHE.md`, Abschnitt 7.
+
+## 2026-12-19 – Nachtraining Lauf 1 durchgeführt
+**Problem:** Das Basismodell GUI-Owl-1.5-8B trifft auf den 57 Validierungsschritten nur 12.
+**Gewählt:** QLoRA (nf4, LoRA r 8, alpha 32, all-linear, Vision-Teil und Aligner eingefroren, `loss_scale last_round`, lr 1e-4, 2 Epochen) mit ms-swift 4.6.2 auf 874 Trainingsbeispielen; Aufteilung nach Läufen (49 Läufe, 3 davon für val). Grund: Beschluss vom 2026-12-15 (Nachtraining auf einen Workflow); die Aufteilung nach Läufen verhindert, dass Schritte desselben Laufs in train und val liegen.
+**Ergebnis:** 110 Schritte, rund 5 h, 14,1 GB VRAM. eval_loss 0,347 → 0,066, Token-Genauigkeit 91,5 % → 97,5 %. Validierung Einzelschritte: Basis 12/57, owl-ft 51/57. Rezept: `docs/SPEC-TRAININGSDATEN.md`, Abschnitt 7.
+
 ## 2026-12-17 – Weitere Entscheidungen: Versuche, Ziel-Zeile Schritt 12, Export
 **Problem:** Der Wächter ließ pro Schritt 5 Versuche zu; die Ziel-Zeile für Schritt 12 beschrieb die Zielzelle nicht eindeutig; Trainingsdaten fehlte der Export.
 **Gewählt:** 10 statt 5 Versuche pro Schritt. Grund: Ein Versuch kostet Sekunden, mehr Versuche heben die Ausbeute. Neue Ziel-Zeile für Schritt 12: sie beschreibt die blau hinterlegte Kontozeile unter der gelben Buchungszeile. Export mit Filter B umgesetzt (`trainingsdaten exportieren`, `docs/SPEC-TRAININGSDATEN.md`, Abschnitt 6).

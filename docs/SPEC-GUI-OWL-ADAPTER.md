@@ -1,6 +1,6 @@
 # Spezifikation: GUI-Owl-Adapter und Modellwahl (M2, Baustein 13)
 
-**Stand:** 2026-12-10 · **Version:** 1.5
+**Stand:** 2026-12-19 · **Version:** 1.6
 
 ## 1. Ziel und Umfang
 - GUI-Owl-1.5-8B (lokal über vLLM) entscheidet als zweiter `Decider` neben Claude.
@@ -104,3 +104,11 @@ Erlaubte Aktionsarten, Bestätigungen und Budgets prüft danach die Policy wie b
 2. `docker build -t click-agent-sandbox -f sandbox/Dockerfile .`
 3. `docker run --rm -it --env-file .env -p 127.0.0.1:8080:8080 -v "${PWD}/out:/out" click-agent-sandbox ui`
 4. In `http://127.0.0.1:8080` das Modell „GUI-Owl“ wählen, Taschenrechner und Bestellformular laufen lassen.
+
+## 12. Nachtrainierter Adapter, Modellname und Lauf ohne Plan (2026-12-19)
+- **Adapter in vLLM:** vLLM lädt den LoRA-Adapter zusätzlich zum Basismodell: `--enable-lora --max-lora-rank 16 --max-loras 1 --lora-modules owl-ft=<Adapterpfad>`. Der Adapter-Ordner ist read-only gemountet. Das Basismodell bleibt unter `gui-owl-1.5-8b` erreichbar.
+- **`GUI_OWL_MODEL`:** wählt den Modellnamen der Anfragen.
+  - Erlaubt ist `^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`, sonst sind die Einstellungen ungültig. Die Meldung nennt weder Wert noch Key.
+  - Standard `gui-owl-1.5-8b`.
+  - Gilt für Executor und Wächter. `plan erstellen` bleibt bewusst beim Basismodell.
+- **`run --ohne-plan`** bzw. in der Sandbox `CLICK_AGENT_OHNE_PLAN=1`: Der Plan der Aufgabe wird ignoriert, es läuft nur der Executor. Zweck: Messung ohne Anleitung. Zusammen mit `--waechter` gibt es eine Fehlermeldung und Exit 2.
