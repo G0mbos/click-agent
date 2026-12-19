@@ -29,10 +29,11 @@ KONTEN = (
 SPLITS: tuple[Split, ...] = get_args(Split.__value__)
 NICHT_ZURUECK = {(k.code, k.text) for k in KONTEN if not k.zurueckgehalten}
 NUR_ZURUECK = {(k.code, k.text) for k in KONTEN if k.zurueckgehalten}
-GRUPPE: dict[Split, set[tuple[str, str]]] = {
+GRUPPE: dict[str, set[tuple[str, str]]] = {
     "training": NICHT_ZURUECK,
     "messung-a": NICHT_ZURUECK,
     "messung-b": NUR_ZURUECK,
+    "messung-c": NICHT_ZURUECK,
     "messung-d": NICHT_ZURUECK,
 }
 
@@ -46,8 +47,8 @@ BELEG = re.compile(r"K-[0-9]{4}")
 BETRAG = re.compile(r"[0-9]{1,3},[0-9]{2}")
 
 
-def test_split_literal_has_exactly_the_four_specified_splits() -> None:
-    assert set(SPLITS) == {"training", "messung-a", "messung-b", "messung-d"}
+def test_split_literal_has_exactly_the_five_specified_splits() -> None:
+    assert set(SPLITS) == {"training", "messung-a", "messung-b", "messung-c", "messung-d"}
 
 
 def _pruefe_formate(werte: dict[str, str]) -> None:
@@ -92,7 +93,7 @@ def test_same_seed_gives_same_values(seed: int, split: Split) -> None:
     assert erste == zweite
 
 
-@pytest.mark.parametrize("split", ["training", "messung-a", "messung-d"])
+@pytest.mark.parametrize("split", ["training", "messung-a", "messung-c", "messung-d"])
 def test_non_b_splits_never_use_held_out_account(split: Split) -> None:
     rng = _rng(7)
     codes = {erzeuge_werte(rng, KONTEN, split)["gegenkonto"] for _ in range(300)}

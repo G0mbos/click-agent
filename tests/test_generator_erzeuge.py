@@ -48,6 +48,11 @@ def _erzeuge(out: Path, split: Split = "training", anzahl: int = 5, seed: int = 
     )
 
 
+def _mit_startzustand(split: str) -> bool:
+    """Nur `messung-c` gibt einen Startzustand vor (docs/SPEC-MESSREIHE.md, Abschnitt 8)."""
+    return split == "messung-c"
+
+
 def _werte_zeilen(out: Path) -> list[dict[str, object]]:
     lines = (out / "werte.jsonl").read_text(encoding="utf-8").splitlines()
     return [json.loads(line) for line in lines]
@@ -104,7 +109,9 @@ def test_generated_tasks_load_and_keep_base_settings(tmp_path: Path, split: Spli
         task = load_task_file(out / "tasks" / f"{task_id}.json")
         assert task.task.id == task_id
         assert task.title == f"Barbuchung {task_id}"
-        assert task.launch == (basis.launch[0], task_id)
+        # messung-c hängt den Startzustand an (eigene Tests: test_generator_messung_c.py).
+        extra = (task.launch[-1],) if _mit_startzustand(split) else ()
+        assert task.launch == (basis.launch[0], task_id, *extra)
         assert task.task.screen == basis.task.screen
         assert task.task.allowed_kinds == basis.task.allowed_kinds
         assert task.task.confirm_rules == basis.task.confirm_rules
@@ -165,7 +172,8 @@ def test_werte_jsonl_matches_tasks_and_split_pools(tmp_path: Path, split: Split)
     zeilen = _werte_zeilen(out)
     assert [z["id"] for z in zeilen] == ids
     for zeile in zeilen:
-        assert set(zeile) == {"id", "split", "auftrag", "werte"}
+        extra = {"startzustand"} if _mit_startzustand(split) else set()
+        assert set(zeile) == {"id", "split", "auftrag", "werte"} | extra
         assert zeile["split"] == split
         auftrag = zeile["auftrag"]
         werte = zeile["werte"]
@@ -424,7 +432,6 @@ def test_cli_invalid_input_file_exits_2(tmp_path: Path, capsys: pytest.CaptureFi
 @pytest.mark.parametrize(
     "override",
     [
-        {"split": "messung-c"},
         {"split": "messung-e"},
         {"anzahl": "0"},
         {"anzahl": "abc"},
@@ -434,7 +441,6 @@ def test_cli_invalid_input_file_exits_2(tmp_path: Path, capsys: pytest.CaptureFi
         {"aufgabe": ""},
     ],
     ids=[
-        "split_c",
         "split_e",
         "anzahl_0",
         "anzahl_text",
