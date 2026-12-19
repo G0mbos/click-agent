@@ -63,7 +63,7 @@ Erlaubte Aktionsarten, Bestätigungen und Budgets prüft danach die Policy wie b
 
 **Abgleich mit der Referenz:**
 - GUI-Owl-1.5 gibt Koordinaten im Raster 0–1000 aus (README Mobile-Agent-v3.5; `run_gui_owl_1_5_for_pc.py` rechnet `v / 1000 * Breite`). `to_screen` rechnet gleich.
-- Ein Bild mit 1280×800 wird weder vom Client noch vom Server umskaliert: Beide Seiten sind durch 32 teilbar, 1.024.000 Pixel liegen unter `longest_edge` 16777216. Belegt durch ca. 1000 Eingabe-Tokens pro Bild.
+- Ein Bild mit 1280×800 wird weder vom Client noch vom Server umskaliert: Beide Seiten sind durch 32 teilbar, 1.024.000 Pixel liegen unter `longest_edge` 1310720 (vom Server per `--mm-processor-kwargs` gesetzt; Modell-Standard und ms-swift: 16777216). Belegt durch ca. 1000 Eingabe-Tokens pro Bild.
 - `temperature` bleibt 0 (Referenz: Standard 0.6), damit Läufe reproduzierbar sind.
 
 ## 7. Anfrage
