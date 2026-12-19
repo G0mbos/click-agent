@@ -128,9 +128,14 @@ else
     if [ "${CLICK_AGENT_WAECHTER:-}" = "1" ]; then
         waechter_args=(--waechter)
     fi
+    ohne_plan_args=()
+    if [ "${CLICK_AGENT_OHNE_PLAN:-}" = "1" ]; then
+        ohne_plan_args=(--ohne-plan)
+    fi
     python -m click_agent run "/app/sandbox/tasks/$TASK.json" --out "$OUT" \
         ${model_args[@]+"${model_args[@]}"} ${trace_args[@]+"${trace_args[@]}"} \
-        ${waechter_args[@]+"${waechter_args[@]}"} || rc=$?
+        ${waechter_args[@]+"${waechter_args[@]}"} \
+        ${ohne_plan_args[@]+"${ohne_plan_args[@]}"} || rc=$?
 fi
 
 stop_ffmpeg

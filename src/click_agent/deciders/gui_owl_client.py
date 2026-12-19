@@ -23,6 +23,8 @@ _KEY_PATTERN: Final = re.compile(r"[!-~]+")
 _URL_PATTERN: Final = re.compile(
     r"http://(host\.docker\.internal|127\.0\.0\.1|localhost):[0-9]{2,5}/v1"
 )
+# Modellname des vLLM-Servers (`--served-model-name`).
+_MODEL_PATTERN: Final = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 
 
 class GuiOwlSettings(BaseSettings):
@@ -37,6 +39,7 @@ class GuiOwlSettings(BaseSettings):
 
     gui_owl_api_key: SecretStr
     gui_owl_base_url: str = "http://host.docker.internal:8000/v1"
+    gui_owl_model: str = "gui-owl-1.5-8b"
 
     @field_validator("gui_owl_api_key")
     @classmethod
@@ -55,6 +58,16 @@ class GuiOwlSettings(BaseSettings):
             raise ValueError(
                 "GUI_OWL_BASE_URL: erlaubt nur http://host.docker.internal, 127.0.0.1 oder "
                 "localhost mit Port und Pfad /v1"
+            )
+        return value
+
+    @field_validator("gui_owl_model")
+    @classmethod
+    def _check_model(cls, value: str) -> str:
+        if _MODEL_PATTERN.fullmatch(value) is None:
+            raise ValueError(
+                "GUI_OWL_MODEL: erlaubt sind Buchstaben, Ziffern, Punkt, Unterstrich und "
+                "Bindestrich (1 bis 64 Zeichen, erstes Zeichen Buchstabe oder Ziffer)"
             )
         return value
 

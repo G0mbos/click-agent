@@ -175,6 +175,7 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     run_parser.add_argument("--out", type=Path, required=True)
     run_parser.add_argument("--trace", type=Path, default=None)
     run_parser.add_argument("--waechter", action="store_true")
+    run_parser.add_argument("--ohne-plan", action="store_true")
     run_parser.add_argument(
         "--model", choices=get_args(ModelChoice.__value__), default=DEFAULT_MODEL
     )
@@ -495,7 +496,11 @@ def _build_executor(
         if gui_owl is None:
             msg = f"{KEY_VARIABLES[model]} fehlt oder ist ungültig"
             raise ValueError(msg)
-        owl_config = GuiOwlConfig(temperature=WAECHTER_TEMPERATURE) if waechter else GuiOwlConfig()
+        owl_config = (
+            GuiOwlConfig(model=gui_owl.gui_owl_model, temperature=WAECHTER_TEMPERATURE)
+            if waechter
+            else GuiOwlConfig(model=gui_owl.gui_owl_model)
+        )
         return GuiOwlDecider(
             owl_config, OpenAIChatClient(build_openai(gui_owl, owl_config)), PillowImageScaler()
         )
@@ -517,9 +522,13 @@ def decider_for_task(
     *,
     trace: Path | None = None,
     waechter: bool = False,
+    ohne_plan: bool = False,
 ) -> Decider:
-    """Decider für den CLI-Lauf einer Aufgabendatei, mit ihrem Plan (docs/SPEC-PLANER.md, 9)."""
-    plan = plan_for(taskfile, task_path)
+    """Decider für den CLI-Lauf einer Aufgabendatei, mit ihrem Plan (docs/SPEC-PLANER.md, 9).
+
+    Mit `ohne_plan` wird der Plan ignoriert: reiner Executor mit dem Aufgabenziel.
+    """
+    plan = None if ohne_plan else plan_for(taskfile, task_path)
     decider = build_decider(model, taskfile.toolset, claude, gui_owl, plan=plan, waechter=waechter)
     return decider if trace is None else TraceDecider(decider, trace)
 
@@ -603,6 +612,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValueError as error:
         print(f"Fehler: {error}", file=sys.stderr)
         return 2
+    if args.ohne_plan and args.waechter:
+        print("Fehler: --ohne-plan und --waechter schließen sich aus.", file=sys.stderr)
+        return 2
     if args.waechter:
         plan = plan_for(taskfile, args.task_file)
         if plan is None:
@@ -620,6 +632,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.task_file,
         args.trace,
         waechter=args.waechter,
+        ohne_plan=args.ohne_plan,
     )
 
 
@@ -652,6 +665,7 @@ def _run_task(  # pragma: no cover
     task_path: Path,
     trace: Path | None = None,
     waechter: bool = False,
+    ohne_plan: bool = False,
 ) -> int:
     out.mkdir(parents=True, exist_ok=True)
     logger = logging.getLogger("click_agent")
@@ -662,7 +676,9 @@ def _run_task(  # pragma: no cover
     logger.addHandler(handler)
     logger.setLevel(logging.INFO)
     try:
-        return _run_task_logged(out, model, claude, gui_owl, taskfile, task_path, trace, waechter)
+        return _run_task_logged(
+            out, model, claude, gui_owl, taskfile, task_path, trace, waechter, ohne_plan
+        )
     finally:
         logger.removeHandler(handler)
         handler.close()
@@ -678,11 +694,19 @@ def _run_task_logged(  # pragma: no cover
     task_path: Path,
     trace: Path | None,
     waechter: bool,
+    ohne_plan: bool,
 ) -> int:
     cdp_url = taskfile.goal.cdp_url if isinstance(taskfile.goal, DomGoal) else None
     deps = RunnerDeps(
         decider=decider_for_task(
-            model, taskfile, task_path, claude, gui_owl, trace=trace, waechter=waechter
+            model,
+            taskfile,
+            task_path,
+            claude,
+            gui_owl,
+            trace=trace,
+            waechter=waechter,
+            ohne_plan=ohne_plan,
         ),
         environment=make_environment(taskfile.toolset, cdp_url, taskfile.task.screen),
         human=ConsoleHumanGate(),
