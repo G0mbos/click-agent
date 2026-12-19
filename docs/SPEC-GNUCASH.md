@@ -1,5 +1,5 @@
 # Spezifikation: Zielprogramm GnuCash mit SQLite-Zielprüfung (M3a/3b, Baustein 14)
-Version 1.1 · Stand 2026-12-19
+Version 1.2 · Stand 2026-12-19
 
 **Grundlagen:**
 - Entscheidung und Praxistest 2026-12-10 (`docs/PROTOKOLL.md`): GnuCash 4.13 als Zielprogramm, SQLite-Backend als Prüfgrundlage, Basis-Image bleibt bookworm.
@@ -104,3 +104,27 @@ Klasse `SqliteGoalCheck(path: Path, checks: tuple[...], *, timeout: float = 2.0)
 - **Verbotene Fenster:** Die Vorlage und die Generator-Aufgaben setzen `forbidden_windows` auf „Neues Konto“, „Neue Konten“ und „Konto bearbeiten“. Mechanik: `docs/SPEC-LAUFKERN.md`, Abschnitt 12.
 - **Lücke bei der Kontoanlage:** Die Rückfrage „Konto … existiert nicht. Möchten Sie es erstellen?“ hat keinen Fenstertitel. Das Konto entsteht erst mit OK im folgenden Dialog. GnuCash (SQLite-Backend) schreibt beim Öffnen dieses Dialogs bereits einen Kontoentwurf ohne Elternkonto und Typ in die Datei. Bei einem Abbruch bleibt der Entwurf stehen, und die Zählprüfung schlägt an.
 - **Zielprüfung Barbuchung** (Plan `barbuchung-nutzer.yaml`): zusätzlich `SELECT count(*) FROM transactions` = `1` und `SELECT count(*) FROM accounts` = `102`. Sie erkennen Nebenwirkungen wie zusätzliche Buchungen oder Konten (101 Konten aus der Vorlage plus „1000 Kasse“, Abschnitt 4).
+
+## 13. Startzustand vorgeben (Messung C)
+**Problem:** In den Vorführungen startet GnuCash immer mit zugeklapptem Kontenbaum. Messung C (`docs/SPEC-MESSREIHE.md`, Abschnitt 8) braucht reproduzierbar andere Startzustände.
+
+**Mechanismus:** GnuCash 4.13 (Debian bookworm) stellt beim Öffnen eines Buchs den UI-Zustand aus `<GNC_DATA_HOME>/books/<basename der Buchdatei>.gcm` wieder her (Key-File). Die Datei wird nur verwendet, wenn `[Top] BookGuid` zur GUID des Buchs passt, sonst wird sie still ignoriert. Die Buch-GUID ändert sich bei jedem Image-Neubau (`make_mandant.py` legt das Buch neu an). Die `.gcm` wird deshalb zur Laufzeit aus der SQLite-Datei erzeugt und nicht eingecheckt:
+- Buch-GUID aus `books`.
+- Konto-GUIDs und volle Namen aus `accounts` über `parent_guid`, Trennzeichen „:“.
+
+**Startskript:** `start.sh <aufgaben-id> [startzustand]`.
+- Ohne zweiten Parameter verhält sich alles wie bisher (Training, Messungen A, B und D unverändert).
+- Ein unbekannter Wert bricht mit Exit 2 ab (wie eine ungültige ID).
+- Vor dem Start: `GNC_DATA_HOME` auf ein festes Verzeichnis setzen, `books/` anlegen, alte `.gcm`-Dateien des Buchs löschen (auch `_2` usw.), dann die `.gcm` erzeugen.
+
+**Drei Startzustände:**
+
+| Startzustand | Inhalt |
+|---|---|
+| `aufgeklappt` | nur Tab Konten, Kontenbaum vollständig aufgeklappt (alle Konten als `OpenAccount`) |
+| `kasse-offen` | Tab Konten plus Register von „1000 Kasse“ (voller Name aus der Datenbank), Register aktiv |
+| `fremdes-konto` | Tab Konten plus Register eines anderen Kontos (4910 Porto), dieses Register aktiv |
+
+- **Register-Seiten:** Sie setzen immer `RegisterType=Account`, `AccountGuid`, `AccountName`, `RegisterStyle=Ledger` und `DoubleLineMode=false`. Ein fehlender `RegisterStyle` gilt im Quellcode als Absturzrisiko.
+- **Dialog „Seit letztem Aufruf“:** abgeschaltet über einen gsettings-Override (`org.gnucash.GnuCash.dialogs.sxs.since-last-run`: `show-at-file-open=false`, `show-notify-window-at-file-open=false`), neben dem bereits abgeschalteten Tipp des Tages.
+- **Vorab-Probe ohne Modell:** Jeder Startzustand wird einmal gestartet und per Screenshot geprüft, bevor gemessen wird.

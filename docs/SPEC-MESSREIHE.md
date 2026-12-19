@@ -1,5 +1,5 @@
 # Spezifikation: Messreihe und Metriken (M3b, Baustein 15)
-Version 1.1 · Stand 2026-12-19
+Version 1.2 · Stand 2026-12-19
 
 **Grundlagen:**
 - Zielprogramm und Zielprüfung: `docs/SPEC-GNUCASH.md` (Baustein 14).
@@ -133,3 +133,9 @@ Messung des nachtrainierten Adapters `owl-ft` (Training: `docs/SPEC-TRAININGSDAT
 **Nebenwirkungen:** In 4 Fehlschlägen wurden Konten angelegt. Alle 51 erfolgreichen Läufe hatten genau 1 Buchung und 102 Konten. Die damalige Zielprüfung erkannte Nebenwirkungen nicht; daraus folgen die Zählprüfungen und die verbotenen Fenster (`docs/SPEC-LAUFKERN.md`, Abschnitt 12, und `docs/SPEC-GNUCASH.md`, Abschnitt 12).
 
 **Offen:** Messung C (anderer Startzustand) und E (Regression). Die Abnahmeschwelle wird nach der Messung festgelegt.
+
+## 8. Messung C: anderer Startzustand (2026-12-19)
+- **Zweck:** Prüfen, ob das nachtrainierte Modell den Ablauf auch aus einem Startzustand schafft, den es in den Vorführungen nicht gesehen hat (dort immer: nur Kontenbaum, zugeklappt).
+- **Generator:** `--split messung-c`, n=20, neue Werte, Konten wie im Training (ohne zurückgehaltene), Aufgabentexte aus dem Trainingspool. Verbotene Fenster und Zählprüfungen gelten unverändert.
+- **Startzustände:** Sie wechseln reihum (`aufgeklappt`, `kasse-offen`, `fremdes-konto`), das ergibt 7/7/6 Aufgaben. Der Startzustand wird über den `launch`-Befehl gesetzt (`start.sh <id> <startzustand>`) und in der Aufgaben-Zeile vermerkt. Mechanik und Definition der Zustände: `docs/SPEC-GNUCASH.md`, Abschnitt 13.
+- **Auswertung:** wie A, B und D (Treffer, Quote, Wilson-95-%-Intervall), zusätzlich je Startzustand.
