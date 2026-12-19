@@ -48,6 +48,7 @@ class EndCause(StrEnum):
     BUDGET_TIME = "budget_time"
     STOPPED_BY_HUMAN = "stopped_by_human"
     GOAL_REJECTED = "goal_rejected"
+    FORBIDDEN_WINDOW = "forbidden_window"
 
 
 class RunConfig(BaseModel):
@@ -286,6 +287,14 @@ class _Runner:
                 "Die Bildschirmgröße weicht von der Aufgabe ab.",
             )
             return None
+        for title in observation.windows:
+            if any(entry in title for entry in self._task.forbidden_windows):
+                self._finish(
+                    RunEvent.FORBIDDEN_WINDOW,
+                    EndCause.FORBIDDEN_WINDOW,
+                    f"Verbotenes Fenster: {title}",
+                )
+                return None
         return observation
 
     def _current_observation(self) -> Observation:

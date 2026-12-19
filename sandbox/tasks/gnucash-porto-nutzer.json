@@ -13,7 +13,8 @@
       "key",
       "wait"
     ],
-    "confirm_rules": []
+    "confirm_rules": [],
+    "forbidden_windows": ["Neues Konto", "Neue Konten", "Konto bearbeiten"]
   },
   "goal": {
     "kind": "sqlite",

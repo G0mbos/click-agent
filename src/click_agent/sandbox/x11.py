@@ -25,6 +25,18 @@ from click_agent.sandbox.commands import CommandError, CommandRunner
 
 SCREENSHOT_COMMAND: tuple[str, ...] = ("import", "-window", "root", "png:-")
 
+WINDOW_TITLES_COMMAND: tuple[str, ...] = (
+    "xdotool",
+    "search",
+    "--onlyvisible",
+    "--name",
+    ".",
+    "getwindowname",
+    "%@",
+)
+# Meldung von SubprocessRunner bei Exit-Code 1 und leerem stderr (xdotool: kein Fenster gefunden).
+_NOTHING_FOUND = "xdotool: Exit-Code 1: "
+
 _LETTERS_DIGITS = "abcdefghijklmnopqrstuvwxyz0123456789"
 
 XDOTOOL_KEYS: dict[str, str] = {
@@ -172,7 +184,20 @@ class X11Environment:
     def observe(self) -> Observation:
         png = self._runner.run(SCREENSHOT_COMMAND, timeout=self._command_timeout)
         fingerprint, size = _screen_state(png)
-        return Observation(fingerprint=fingerprint, size=size, image=png)
+        return Observation(
+            fingerprint=fingerprint, size=size, image=png, windows=self._window_titles()
+        )
+
+    def _window_titles(self) -> tuple[str, ...]:
+        """Titel sichtbarer Fenster; „nichts gefunden“ (Exit 1 ohne Ausgabe) ergibt ()."""
+        try:
+            raw = self._runner.run(WINDOW_TITLES_COMMAND, timeout=self._command_timeout)
+        except CommandError as error:
+            if str(error) == _NOTHING_FOUND:
+                return ()
+            raise
+        lines = raw.decode("utf-8", errors="replace").splitlines()
+        return tuple(line for line in lines if line.strip())
 
     def _fingerprint(self) -> str:
         png = self._runner.run(SCREENSHOT_COMMAND, timeout=self._command_timeout)

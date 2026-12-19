@@ -40,12 +40,15 @@ class PageSnapshot(_Model):
 
 class Observation(_Model):
     # Bilddaten sind Binärdaten: im JSON als Base64 statt als (ungültiges) UTF-8.
-    model_config = ConfigDict(frozen=True, extra="forbid", ser_json_bytes="base64")
+    model_config = ConfigDict(
+        frozen=True, extra="forbid", ser_json_bytes="base64", val_json_bytes="base64"
+    )
 
     fingerprint: str
     size: ScreenSize
     image: bytes
     page: PageSnapshot | None = None
+    windows: tuple[str, ...] = ()
 
 
 class StepOutcome(StrEnum):

@@ -76,4 +76,8 @@ plans:
         splits s ON s.tx_guid = t.guid JOIN accounts a ON a.guid = s.account_guid
         WHERE t.num=:beleg ORDER BY a.code
       equals: '{text}|{datum}|1000|{betrag};{text}|{datum}|{gegenkonto}|{betrag}'
+    - query: SELECT count(*) FROM transactions
+      equals: '1'
+    - query: SELECT count(*) FROM accounts
+      equals: '102'
     quelle: nutzer

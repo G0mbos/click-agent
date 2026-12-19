@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from click_agent.domain.actions import ActionKind, normalize_chord, normalize_element_name
 
+_MAX_WINDOW_ENTRY = 100
 _NON_EXECUTABLE = frozenset({ActionKind.REQUEST_INPUT, ActionKind.FINISH})
 
 
@@ -73,6 +74,19 @@ class Task(_Model):
     screen: ScreenSize
     allowed_kinds: frozenset[ActionKind]
     confirm_rules: tuple[ConfirmRule, ...] = ()
+    forbidden_windows: tuple[str, ...] = ()
+
+    @field_validator("forbidden_windows")
+    @classmethod
+    def _valid_forbidden_windows(cls, entries: tuple[str, ...]) -> tuple[str, ...]:
+        for entry in entries:
+            if not entry or len(entry) > _MAX_WINDOW_ENTRY:
+                msg = f"Verbotenes Fenster: 1 bis {_MAX_WINDOW_ENTRY} Zeichen erforderlich."
+                raise ValueError(msg)
+            if any(ord(c) < 0x20 or ord(c) == 0x7F for c in entry):
+                msg = "Verbotenes Fenster: keine Steuerzeichen erlaubt."
+                raise ValueError(msg)
+        return entries
 
     @field_validator("allowed_kinds")
     @classmethod
