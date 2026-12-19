@@ -58,7 +58,9 @@ def test_observe_takes_screenshot_with_import_and_timeout() -> None:
     runner = FakeCommandRunner()
     env_with(runner, timeout=7.5).observe()
     assert SCREENSHOT_COMMAND == ("import", "-window", "root", "png:-")
-    assert [(c.argv, c.timeout) for c in runner.calls] == [(SCREENSHOT_COMMAND, 7.5)]
+    # Seit „verbotene Fenster“ liest observe zusätzlich die Fenstertitel (eigene Tests in
+    # test_x11_windows.py); hier zählt: genau ein Screenshot mit diesem Befehl und Timeout.
+    assert [(c.argv, c.timeout) for c in runner.screenshot_calls] == [(SCREENSHOT_COMMAND, 7.5)]
 
 
 def test_observe_returns_png_bytes_unchanged_and_image_size() -> None:

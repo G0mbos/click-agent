@@ -28,6 +28,7 @@ from fakes import (
 )
 from spec_tables import (
     CAUSE_TO_STATE,
+    FORBIDDEN_WINDOW_EVENT,
     GOAL_REJECTED_CAUSE,
     GOAL_REJECTED_EVENT,
     STOPPED_EVENT,
@@ -503,7 +504,25 @@ def _stopped_after_execute(h: Harness) -> Harness:
     return h
 
 
+def _forbidden_task() -> Task:
+    """Aufgabe mit verbotenem Fenster „Neues Konto“ (über `model_validate`, mypy ohne Feld)."""
+    data = make_task().model_dump()
+    data["forbidden_windows"] = ["Neues Konto"]
+    return Task.model_validate(data)
+
+
 SCENARIOS: dict[str, Scenario] = {
+    # Verbotene Fenster: Treffer in der ersten Beobachtung bzw. nach der ersten Aktion
+    "forbidden-window-start": lambda: (
+        harness(windows=[("GnuCash", "Neues Konto")]),
+        _forbidden_task(),
+        None,
+    ),
+    "forbidden-window-verify": lambda: (
+        harness([decision(click(1, 1))], windows=[("GnuCash",), ("Neues Konto",)]),
+        _forbidden_task(),
+        None,
+    ),
     "click-finish": lambda: _simple(harness([decision(click(1, 1)), decision(finish_success())])),
     "request-input": lambda: _simple(harness([decision(request_input())])),
     # docs/SPEC-RUECKFRAGE.md, Abschnitt 1
@@ -618,6 +637,15 @@ ROW_SCENARIO: dict[tuple[RunState, RunEvent], str] = {
         else {
             (S.OBSERVE, STOPPED_EVENT): "stop-at-start",
             (S.DECIDE, STOPPED_EVENT): "stop-after-execute",
+        }
+    ),
+    # Verbotene Fenster
+    **(
+        {}
+        if FORBIDDEN_WINDOW_EVENT is None
+        else {
+            (S.OBSERVE, FORBIDDEN_WINDOW_EVENT): "forbidden-window-start",
+            (S.VERIFY, FORBIDDEN_WINDOW_EVENT): "forbidden-window-verify",
         }
     ),
 }

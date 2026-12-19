@@ -131,9 +131,12 @@ def test_goal_is_sqlite_with_checks_filled_from_values(tmp_path: Path) -> None:
             "1",
             f"{werte['text']}|{werte['datum']}|1000|{werte['betrag']};"
             f"{werte['text']}|{werte['datum']}|{werte['gegenkonto']}|{werte['betrag']}",
+            "1",  # Nebenwirkungen: genau eine Buchung im Buch
+            "102",  # Nebenwirkungen: kein Konto neu angelegt
         ]
         for check in task.goal.checks:
-            assert check.params == {"beleg": werte["beleg"]}
+            expected = {"beleg": werte["beleg"]} if ":beleg" in check.query else {}
+            assert check.params == expected
             assert "{" not in check.equals
 
 
