@@ -1,5 +1,5 @@
 # Spezifikation: Trainingsdaten für das Nachtraining (M3, Baustein 20)
-Version 1.3 · Stand 2026-12-19
+Version 1.4 · Stand 2026-12-20
 
 **Grundlagen:**
 - Planer, Planformat, Platzhalter: `docs/SPEC-PLANER.md`.
@@ -31,6 +31,13 @@ Version 1.3 · Stand 2026-12-19
   - Doppelklick (höchstens 0,5 s und 4 px).
   - Scroll zusammenfassen.
 - **Prüfung:** Die Aufgaben-ID wird gegen `^[a-z0-9-]+$` geprüft, ebenso die Bildnamen.
+
+**Startzustand bei der Aufnahme (2026-12-20):**
+- **Aufruf:** `record --task <id> --startzustand <zustand> --out <ordner>`; die Option ist optional. Erlaubt sind `aufgeklappt`, `kasse-offen`, `fremdes-konto` (wie `docs/SPEC-GNUCASH.md`, Abschnitt 13); jeder andere Wert führt zu Exit 2, bevor ein Container startet.
+- **Container:** Das Programm startet mit dem launch-Befehl der Aufgabe plus dem Startzustand als letztem Argument (`start.sh <id> <zustand>`). Im Container lautet der Aufruf `entrypoint.sh record <id> [<zustand>]`; dort wird der Zustand ebenfalls gegen die Liste geprüft. Sonst unverändert: noVNC nur auf 127.0.0.1, keine Keys, keine Volumes, `no-new-privileges`.
+- **Prüfung in der Aufnahmefunktion:** Der Startzustand wird auch in der Aufnahmefunktion selbst gegen die Liste geprüft, nicht nur in der CLI.
+- **Danach** wie bisher: `schritte.txt` korrigieren und `plan from-recording --name barbuchung_nutzer_<zustand mit _>` ausführen. Plannamen enthalten keine Bindestriche (`plan from-recording` erlaubt nur `[a-z][a-z0-9_]{0,39}`): Planname = Basisplan-Name mit `_` statt `-`, dann `_`, dann der Zustand mit `_` statt `-`, z. B. `barbuchung_nutzer_kasse_offen`. `plan from-recording` bildet den Dateinamen aus dem Namen mit `_` → `-`; Ergebnis ist `sandbox/plans/barbuchung-nutzer-<zustand>.yaml` mit `quelle: nutzer`, z. B. `barbuchung-nutzer-kasse-offen.yaml`.
+- **Zweite Runde:** je eine Vorführung pro Startzustand. Das Datum wird robust eingegeben: ins Feld klicken, Strg+A, tippen.
 
 ## 4. Schritt 2: `schritte.txt` korrigieren
 - Pro Schritt stehen `Aktion`, `Ziel` und `Action:`.
@@ -74,6 +81,13 @@ Version 1.3 · Stand 2026-12-19
 - **Werte:** Datum im Jahr 2026 (TT.MM.JJJJ), Beleg K-0001 bis K-9999 (eindeutig je Aufruf), Betrag 0,50 bis 500,00 mit Komma.
 - **Splits:** `training` und `messung-a` (Trainingstexte, nicht zurückgehaltene Konten), `messung-b` (nur zurückgehaltene Konten), `messung-d` (nur der zurückgehaltene Text).
 - **Ausgabe:** `tasks/<id>.json` (ID `bb-<split>-NNNN`), `plans/<plan>` als byteidentische Kopie, `werte.jsonl`. Deterministisch per Seed; ein nicht leerer Ausgabeordner führt zum Abbruch.
+
+**Startzustände im Training (2026-12-20):**
+- **Option:** `--startzustaende <liste>`, kommagetrennt, Werte aus `aufgeklappt`, `kasse-offen`, `fremdes-konto`, ohne Doppelte. Nur mit `--split training` erlaubt, sonst Exit 2.
+- **Zuordnung:** Die Aufgaben wechseln reihum durch die genannten Zustände (Aufgabe 1 = erster Zustand usw.). Der Startzustand steht als letztes launch-Argument und als `startzustand` in `werte.jsonl` (wie bei `messung-c`).
+- **Pläne:** Jede Aufgabe verweist auf den Plan ihres Zustands. Planname = Basisplan-Name mit `_` statt `-`, dann `_`, dann der Zustand mit `_` statt `-` (Plannamen enthalten keine Bindestriche); Datei `<basisplan>-<zustand>.yaml` im Plan-Ordner der Vorlage. Beim Basisplan `barbuchung-nutzer` also Plan `barbuchung_nutzer_kasse_offen` in der Datei `barbuchung-nutzer-kasse-offen.yaml`. Fehlt die Datei oder der Plan darin, endet der Aufruf mit Exit 2 und nichts wird geschrieben. Eine kaputte Zustandsplan-Datei ist wie eine fehlende ein Fehler (Exit 2, nichts geschrieben). Kopiert werden nur die Pläne der angefragten Zustände, in den Ausgabeordner.
+- **Prüfungen:** Zielprüfungen (Prüfabfragen einschließlich Richtung und Zählungen) und `forbidden_windows` stammen immer aus der Vorlage bzw. dem Basisplan und sind für alle Zustände gleich.
+- **Reproduzierbarkeit:** Ohne die Option bleibt die Ausgabe byte-gleich wie bisher (Training 1 und Messungen A–E).
 
 **Treffer-Wächter beim Sammeln (umgesetzt):**
 - Aktivierung: `CLICK_AGENT_WAECHTER=1` bzw. `--waechter`.
@@ -134,6 +148,13 @@ Version 1.3 · Stand 2026-12-19
   - Jedes Bild ergibt 1000 Bild-Token; `loss: false` wird beachtet.
   - Eine lokale CPU-Prüfung mit ms-swift braucht torch < 2.13, weil neuere torch-Versionen den Import brechen.
 - **Ergebnis:** 110 Schritte, rund 5 h auf RTX 4000 SFF Ada (20 GB), 14,1 GB VRAM. eval_loss 0,347 → 0,066, Token-Genauigkeit 91,5 % → 97,5 %. Checkpoint 110 wird als Adapter `owl-ft` verwendet (Bereitstellung: `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 12). Messung: `docs/SPEC-MESSREIHE.md`, Abschnitt 7.
+
+## 7a. Zweite Runde (geplant, 2026-12-20)
+- **Vorführungen:** 3, je eine pro Startzustand (Abschnitt 3).
+- **Sammlung:** 90 neue Aufgaben (30 je Startzustand) zusätzlich zur Sammlung 1.
+- **Training:** neu vom Basismodell auf allen Daten, nicht vom Checkpoint aus weiter. Grund: saubere Vergleichbarkeit mit Training 1.
+- **Messung:** A, B, D, E mit den aktuellen Prüfungen; Messung C neu mit Startzuständen, die im Training nicht vorkommen. Diese werden erst nach dem Training festgelegt, damit sie nicht ins Training gelangen.
+- Begründung: `docs/PROTOKOLL.md`, Eintrag 2026-12-20 (zweite Runde).
 
 ## 8. Entscheidungen
 - Keine Messreihe mit Sonnet.

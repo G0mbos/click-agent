@@ -18,6 +18,12 @@
 
 ---
 
+## 2026-12-20 – Zweite Trainingsrunde mit Startzuständen
+**Problem:** Messung C (0/20) zeigte, dass der gelernte Weg am Startzustand hängt. Die Trainingsdaten der Sammlung 1 stammen aus einem einzigen Startzustand. Pläne für weitere Startzustände dürfen nicht von Claude stammen (Herkunftsregel).
+**Ansätze:** (a) Pläne für weitere Startzustände vom Nutzer vorführen lassen, Training neu vom Basismodell. (b) Weitertraining vom Checkpoint `owl-ft` aus. (c) Pläne mit Claude erzeugen.
+**Gewählt:** (a). Drei Vorführungen, je eine pro Startzustand (aufgeklappt, kasse-offen, fremdes-konto); Sammlung von 90 neuen Aufgaben (30 je Zustand) zusätzlich zur Sammlung 1; Training neu vom Basismodell auf allen Daten. Danach Messungen A, B, D, E mit den aktuellen Prüfungen und eine neue Messung C mit Startzuständen, die im Training nicht vorkommen und erst nach dem Training festgelegt werden. Umsetzung: `record --startzustand` und Generator-Option `--startzustaende`, siehe `docs/SPEC-TRAININGSDATEN.md`, Abschnitte 3, 6 und 7a. Grund: Pläne müssen vom Nutzer stammen; der Neustart vom Basismodell macht die Ergebnisse mit Training 1 vergleichbar.
+**Verworfen:** (b), weil Unterschiede dann nicht eindeutig auf die neuen Daten zurückgehen. (c), weil Ausgaben von Claude nicht als Trainingsdaten dienen dürfen.
+
 ## 2026-12-20 – Messung C (anderer Startzustand): 0/20
 **Problem:** Der gelernte Weg hängt am Startzustand. Messung C (n=20, Adapter `owl-ft`, ohne Anleitung, Startzustände aufgeklappt, kasse-offen, fremdes-konto) ergab 0/20, je Startzustand 0/7, 0/7, 0/6. Fehlerbilder: verbotene Fenster (9×), verfälschtes Datum, Buchung im Register des falschen Kontos. Details: `docs/SPEC-MESSREIHE.md`, Abschnitt 8.
 **Ansätze:** (a) Zweite Trainingsrunde mit Vorführungen aus wechselnden Startzuständen. (b) Das Harness setzt vor jedem Lauf einen festen Startzustand her.
