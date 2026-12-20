@@ -229,10 +229,13 @@ def erzeuge(
     seed: int,
     out: Path,
     startzustaende: Sequence[str] = (),
+    ein_plan: bool = False,
 ) -> list[str]:
     """Erzeugt `anzahl` Aufgaben des Splits in `out` (leer oder neu); schreibt erst nach Prüfung."""
     if not 1 <= anzahl <= _MAX_ANZAHL:
         raise GeneratorError(f"anzahl muss zwischen 1 und {_MAX_ANZAHL} liegen")
+    if ein_plan and not startzustaende:
+        raise GeneratorError("ein_plan braucht Startzustände")
     if startzustaende:
         if split != "training":
             raise GeneratorError("Startzustände nur mit split training")
@@ -245,7 +248,9 @@ def erzeuge(
     kontenliste = load_konten(konten)
     base, base_plan, goal_path, plan_path, checks = _base(aufgabe)
     plan_bytes = plan_path.read_bytes()
-    zustandsplaene = _zustandsplaene(startzustaende, base_plan, plan_path.parent)
+    zustandsplaene = _zustandsplaene(
+        () if ein_plan else startzustaende, base_plan, plan_path.parent
+    )
     pool = texte.zurueckgehalten if split == "messung-d" else texte.training
     rng = random.Random(seed)  # noqa: S311  (reproduzierbare Testdaten, keine Kryptografie)
     belege: set[str] = set()
@@ -264,7 +269,7 @@ def erzeuge(
             zustand = STARTZUSTAENDE[(number - 1) % len(STARTZUSTAENDE)]
         else:
             zustand = None
-        plan_ref = zustandsplaene[zustand][0] if startzustaende and zustand else base_plan
+        plan_ref = zustandsplaene[zustand][0] if zustand in zustandsplaene else base_plan
         tasks[task_id] = _task_json(
             base, plan_ref, goal_path, checks, task_id, fill(pool[index], werte), werte, zustand
         )

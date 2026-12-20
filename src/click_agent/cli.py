@@ -228,6 +228,7 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     generate_parser.add_argument("--anzahl", type=int, required=True)
     generate_parser.add_argument("--seed", type=int, required=True)
     generate_parser.add_argument("--startzustaende", default=None)
+    generate_parser.add_argument("--ein-plan", action="store_true")
     generate_parser.add_argument("--out", type=Path, required=True)
     export_parser = data_sub.add_parser(
         "exportieren", help="Lauf-Aufzeichnungen ins Trainingsformat (ms-swift) exportieren"
@@ -268,6 +269,7 @@ def _trainingsdaten_main(args: argparse.Namespace) -> int:
             seed=args.seed,
             out=args.out,
             startzustaende=args.startzustaende.split(",") if args.startzustaende else (),
+            ein_plan=args.ein_plan,
         )
     except GeneratorError as error:
         print(f"Fehler: {error}", file=sys.stderr)
