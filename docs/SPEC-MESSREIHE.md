@@ -1,5 +1,5 @@
 # Spezifikation: Messreihe und Metriken (M3b, Baustein 15)
-Version 1.3 · Stand 2026-12-20
+Version 1.4 · Stand 2026-12-20
 
 **Grundlagen:**
 - Zielprogramm und Zielprüfung: `docs/SPEC-GNUCASH.md` (Baustein 14).
@@ -135,13 +135,27 @@ Messung des nachtrainierten Adapters `owl-ft` (Training: `docs/SPEC-TRAININGSDAT
 
 **Nebenwirkungen:** In 4 Fehlschlägen wurden Konten angelegt. Alle erfolgreichen Läufe hatten genau 1 Buchung und 102 Konten. Die damalige Zielprüfung erkannte Nebenwirkungen nicht; daraus folgen die Zählprüfungen und die verbotenen Fenster (`docs/SPEC-LAUFKERN.md`, Abschnitt 12, und `docs/SPEC-GNUCASH.md`, Abschnitt 12).
 
-**Offen:** Die Abnahmeschwelle wird nach der Messung festgelegt. Messung E ist erledigt (Abschnitt 9), Messung C ist in Abschnitt 8 beschrieben (Ergebnis folgt).
+**Offen:** Die Abnahmeschwelle wird nach der Messung festgelegt. Messung E (Abschnitt 9) und Messung C (Abschnitt 8) sind erledigt; offen bleibt die Abnahmeschwelle.
 
 ## 8. Messung C: anderer Startzustand (2026-12-19)
 - **Zweck:** Prüfen, ob das nachtrainierte Modell den Ablauf auch aus einem Startzustand schafft, den es in den Vorführungen nicht gesehen hat (dort immer: nur Kontenbaum, zugeklappt).
 - **Generator:** `--split messung-c`, n=20, neue Werte, Konten wie im Training (ohne zurückgehaltene), Aufgabentexte aus dem Trainingspool. Verbotene Fenster und Zählprüfungen gelten unverändert.
 - **Startzustände:** Sie wechseln reihum (`aufgeklappt`, `kasse-offen`, `fremdes-konto`), das ergibt 7/7/6 Aufgaben. Der Startzustand wird über den `launch`-Befehl gesetzt (`start.sh <id> <startzustand>`) und in der Aufgaben-Zeile vermerkt. Mechanik und Definition der Zustände: `docs/SPEC-GNUCASH.md`, Abschnitt 13.
 - **Auswertung:** wie A, B und D (Treffer, Quote, Wilson-95-%-Intervall), zusätzlich je Startzustand. Messung C lief noch mit der Zielprüfung ohne Richtungsprüfung; sie wird deshalb zusätzlich per Datenbank nach Buchungsrichtung ausgewertet, nicht wiederholt.
+
+**Ergebnis (2026-12-20):** Adapter `owl-ft`, ohne Anleitung, n=20 (Seed 103): **0/20** (Wilson-95 %: 0–16 %).
+
+| Startzustand | Erfolge | Fehlerbild |
+|---|---|---|
+| aufgeklappt | 0/7 | 6× Abbruch durch verbotenes Fenster („Konto bearbeiten“ bzw. „Neues Konto“), 1× Schleife |
+| kasse-offen | 0/7 | 3× alle Felder richtig außer dem Datum (Jahr verfälscht, z. B. 2280); 3× Abbruch durch verbotenes Fenster „Neues Konto“; 1× keine Buchung |
+| fremdes-konto | 0/6 | Buchung im Register des falschen Kontos (4910) wie in der Kasse, das falsche Konto wird nicht erkannt; Beträge teils in falschen Feldern |
+
+- **Deutung aufgeklappt:** Die Klickziele aus dem gelernten Weg passen nicht zum veränderten Baum.
+- **Deutung kasse-offen:** Vermutete Ursache für das verfälschte Datum: Der Klick ins bereits markierte Datumsfeld hebt die Markierung auf, der Text wird ins vorhandene Datum eingefügt statt es zu ersetzen.
+- **Schutz:** Der Schutz vor verbotenen Fenstern griff 9×. Es wurde kein Konto angelegt (3 Kontoentwürfe aus geöffneten Dialogen).
+- **Richtungsprüfung:** Die Auswertung per Datenbank nach Buchungsrichtung ist ohne Einfluss, weil kein Lauf die übrigen Prüfungen erfüllte.
+- **Folgerung:** Das Nachtraining hat einen festen Weg ab einem Startzustand gelernt, nicht den Ablauf unabhängig vom Startzustand. Für die zweite Trainingsrunde: Vorführungen aus wechselnden Startzuständen (aufgeklappter Baum, Kasse offen, falsches Konto offen, jeweils inkl. Schließen bzw. Wechseln), robuste Datumseingabe, dazu die Fehlerklassen aus Messung 1 (Abschnitt 7) und die vertauschte Richtung.
 
 ## 9. Ergebnis Messung E: Regression (2026-12-20)
 11 ältere Aufgaben (10 GnuCash-Aufgaben aus der Messreihe, Taschenrechner), je 3 Läufe ohne Anleitung, Adapter `owl-ft` gegen Basismodell.

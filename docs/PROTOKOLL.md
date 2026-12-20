@@ -18,6 +18,13 @@
 
 ---
 
+## 2026-12-20 – Messung C (anderer Startzustand): 0/20
+**Problem:** Der gelernte Weg hängt am Startzustand. Messung C (n=20, Adapter `owl-ft`, ohne Anleitung, Startzustände aufgeklappt, kasse-offen, fremdes-konto) ergab 0/20, je Startzustand 0/7, 0/7, 0/6. Fehlerbilder: verbotene Fenster (9×), verfälschtes Datum, Buchung im Register des falschen Kontos. Details: `docs/SPEC-MESSREIHE.md`, Abschnitt 8.
+**Ansätze:** (a) Zweite Trainingsrunde mit Vorführungen aus wechselnden Startzuständen. (b) Das Harness setzt vor jedem Lauf einen festen Startzustand her.
+**Gewählt:** (a). Grund: Der Agent soll beliebige vorgefundene Zustände bewältigen. Details der zweiten Runde (Startzustände, Datumseingabe, Fehlerklassen) stehen noch aus.
+**Verworfen:** (b), weil ein hergestellter Startzustand genau die Fähigkeit umgeht, die Messung C prüft.
+**Ergebnis:** 0/20 (Wilson-95 %: 0–16 %).
+
 ## 2026-12-20 – Messung E (Regression): nachtrainiertes Modell gegen Basismodell
 **Problem:** Es war offen, ob das Nachtraining auf `barbuchung` ältere Fähigkeiten verschlechtert und ob sich der gelernte Ablauf auf andere Aufgaben überträgt.
 **Gewählt:** 11 ältere Aufgaben (10 GnuCash-Aufgaben aus der Messreihe, Taschenrechner), je 3 Läufe ohne Anleitung, Adapter `owl-ft` gegen Basismodell. Grund: gleiche Aufgaben und Läufe für beide Modelle machen die Zahlen vergleichbar.
