@@ -6,7 +6,9 @@ geschlossen, Port nur lokal, keine Keys, Meldungen ohne Werte), CLI-Schnittstell
 
 from __future__ import annotations
 
+import importlib
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -62,15 +64,17 @@ class FakeSandbox:
         self.fail_at = fail_at
         self.error = error if error is not None else RuntimeError("docker kaputt")
         self.started: list[str] = []
+        self.zustaende: list[str | None] = []
         self.closed = 0
 
     def _maybe_fail(self, where: str) -> None:
         if self.fail_at == where:
             raise self.error
 
-    def start(self, task_id: str) -> str:
+    def start(self, task_id: str, startzustand: str | None = None) -> str:
         self.log.append("start")
         self.started.append(task_id)
+        self.zustaende.append(startzustand)
         self._maybe_fail("start")
         return URL
 
@@ -412,3 +416,150 @@ def test_cli_record_requires_task_and_out(
         main(argv)
     assert info.value.code == 2
     assert "required" in capsys.readouterr().err
+
+
+# --- Startzustand (docs/SPEC-TRAININGSDATEN.md, Abschnitt 3, Block „Startzustand bei der Aufnahme
+# (2026-12-20)“) ----------------------------------------------------------------------------------
+# `record_flow` und `record_docker_argv` werden über `Callable[..., ...]` aufgerufen, damit mypy
+# schon vor der Erweiterung der Signaturen um `startzustand` sauber bleibt.
+
+STARTZUSTAENDE = ("aufgeklappt", "kasse-offen", "fremdes-konto")
+UNGUELTIGE_ZUSTAENDE = ("zugeklappt", "Aufgeklappt", "kasse_offen", "", "../aufgeklappt", "a b")
+_RECORD_FLOW: Callable[..., int] = record_flow
+_RECORD_DOCKER_ARGV: Callable[..., list[str]] = record_docker_argv
+
+
+def _argv_mit(startzustand: str | None) -> list[str]:
+    return _RECORD_DOCKER_ARGV(
+        TASK_ID,
+        image="click-agent-sandbox",
+        container_name="click-agent-record",
+        port=6080,
+        startzustand=startzustand,
+    )
+
+
+def test_docker_argv_without_state_ends_with_record_and_task_id() -> None:
+    argv = _argv()
+    assert argv[-3:] == ["click-agent-sandbox", "record", TASK_ID]
+
+
+def test_docker_argv_with_explicit_none_state_is_unchanged() -> None:
+    assert _argv_mit(None) == _argv()
+
+
+@pytest.mark.parametrize("zustand", STARTZUSTAENDE)
+def test_docker_argv_appends_state_as_last_element(zustand: str) -> None:
+    argv = _argv_mit(zustand)
+    assert argv == [*_argv(), zustand]
+    assert argv[-4:] == ["click-agent-sandbox", "record", TASK_ID, zustand]
+
+
+@pytest.mark.parametrize("zustand", STARTZUSTAENDE)
+def test_docker_argv_with_state_keeps_localhost_port_and_no_privileges(zustand: str) -> None:
+    argv = _argv_mit(zustand)
+    assert all(value.startswith("127.0.0.1:") for value in _published(argv))
+    assert "no-new-privileges" in argv
+    assert "--privileged" not in argv
+    assert "--env-file" not in argv
+    assert not any(arg in ("-v", "--volume", "--mount") for arg in argv)
+
+
+@pytest.mark.parametrize("zustand", STARTZUSTAENDE)
+def test_record_flow_passes_state_to_sandbox_start(tmp_path: Path, zustand: str) -> None:
+    harness = _harness()
+    assert _RECORD_FLOW(TASK_ID, tmp_path / "o", harness.deps(), startzustand=zustand) == 0
+    assert harness.sandbox.started == [TASK_ID]
+    assert harness.sandbox.zustaende == [zustand]
+
+
+def test_record_flow_without_state_starts_sandbox_without_state(tmp_path: Path) -> None:
+    harness = _harness()
+    assert record_flow(TASK_ID, tmp_path / "o", harness.deps()) == 0
+    assert harness.sandbox.zustaende == [None]
+
+
+@pytest.mark.parametrize("zustand", UNGUELTIGE_ZUSTAENDE)
+def test_record_flow_rejects_unknown_state_without_start(tmp_path: Path, zustand: str) -> None:
+    harness = _harness()
+    out = tmp_path / "o"
+    assert _RECORD_FLOW(TASK_ID, out, harness.deps(), startzustand=zustand) == 2
+    assert harness.sandbox.started == []
+    assert not out.exists()
+
+
+class _FlowSpy:
+    """Ersetzt `record_flow` in der CLI; merkt sich die Argumente, startet nichts."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, Path, str | None]] = []
+
+    def __call__(
+        self, task_id: str, out: Path, deps: RecordDeps, startzustand: str | None = None
+    ) -> int:
+        self.calls.append((task_id, out, startzustand))
+        return 0
+
+
+class _NoDockerSandbox:
+    """Ersetzt `DockerRecordingSandbox` in der CLI; schlägt bei jeder Nutzung fehl."""
+
+    def __init__(self, **_kwargs: object) -> None:
+        pass
+
+    def start(self, task_id: str, startzustand: str | None = None) -> str:
+        raise AssertionError("kein Container im Test")
+
+    def stop_recording(self) -> tuple[str, dict[str, bytes]]:
+        raise AssertionError("kein Container im Test")
+
+    def close(self) -> None:
+        pass
+
+
+@pytest.fixture
+def flow_spy(monkeypatch: pytest.MonkeyPatch) -> _FlowSpy:
+    spy = _FlowSpy()
+    monkeypatch.chdir(REPO)
+    monkeypatch.setattr("click_agent.cli.record_flow", spy)
+    monkeypatch.setattr("click_agent.cli.DockerRecordingSandbox", _NoDockerSandbox)
+    return spy
+
+
+def _cli_code(argv: list[str]) -> int:
+    try:
+        return main(argv)
+    except SystemExit as stop:  # argparse beendet bei ungültigen Argumenten mit SystemExit(2)
+        return int(stop.code or 0)
+
+
+@pytest.mark.parametrize("zustand", STARTZUSTAENDE)
+def test_cli_record_passes_state_to_record_flow(
+    tmp_path: Path, flow_spy: _FlowSpy, zustand: str
+) -> None:
+    out = tmp_path / "o"
+    argv = ["record", "--task", TASK_ID, "--startzustand", zustand, "--out", str(out)]
+    assert _cli_code(argv) == 0
+    assert flow_spy.calls == [(TASK_ID, out, zustand)]
+
+
+def test_cli_record_without_state_passes_none(tmp_path: Path, flow_spy: _FlowSpy) -> None:
+    out = tmp_path / "o"
+    assert _cli_code(["record", "--task", TASK_ID, "--out", str(out)]) == 0
+    assert flow_spy.calls == [(TASK_ID, out, None)]
+
+
+@pytest.mark.parametrize("zustand", UNGUELTIGE_ZUSTAENDE)
+def test_cli_record_with_unknown_state_exits_2_before_any_container(
+    tmp_path: Path, flow_spy: _FlowSpy, zustand: str
+) -> None:
+    out = tmp_path / "o"
+    argv = ["record", "--task", TASK_ID, "--startzustand", zustand, "--out", str(out)]
+    assert _cli_code(argv) == 2
+    assert flow_spy.calls == []
+    assert not out.exists()
+
+
+def test_cli_record_states_match_generator_states() -> None:
+    generator = importlib.import_module("click_agent.generator")
+    assert tuple(generator.STARTZUSTAENDE) == STARTZUSTAENDE
