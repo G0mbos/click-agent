@@ -22,7 +22,7 @@ from click_agent.generator import (
     load_auftraege,
     load_konten,
 )
-from click_agent.planfile import load_plan, load_plan_file
+from click_agent.planfile import fill, load_plan, load_plan_file
 from click_agent.taskfile import SqliteGoal, load_task_file, plan_for
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -134,13 +134,16 @@ def test_goal_is_sqlite_with_checks_filled_from_values(tmp_path: Path) -> None:
         assert isinstance(task.goal, SqliteGoal)
         assert task.goal.path == f"/out/gnucash/{task_id}.gnucash"
         assert [c.query for c in task.goal.checks] == [c.query for c in plan_checks]
+        # Soll der Buchungsprüfung = Plan-Soll mit eingesetzten Werten; wie das Vorzeichen der
+        # Buchungsrichtung ausgedrückt wird, legt der Plan fest (Verhalten:
+        # tests/test_plan_barbuchung_richtung.py).
         assert [c.equals for c in task.goal.checks] == [
             "1",
-            f"{werte['text']}|{werte['datum']}|1000|{werte['betrag']};"
-            f"{werte['text']}|{werte['datum']}|{werte['gegenkonto']}|{werte['betrag']}",
+            fill(plan_checks[1].equals, werte),
             "1",  # Nebenwirkungen: genau eine Buchung im Buch
             "102",  # Nebenwirkungen: kein Konto neu angelegt
         ]
+        assert werte["betrag"] in task.goal.checks[1].equals
         for check in task.goal.checks:
             expected = {"beleg": werte["beleg"]} if ":beleg" in check.query else {}
             assert check.params == expected
