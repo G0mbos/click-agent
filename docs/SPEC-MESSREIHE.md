@@ -1,5 +1,5 @@
 # Spezifikation: Messreihe und Metriken (M3b, Baustein 15)
-Version 1.2 · Stand 2026-12-19
+Version 1.3 · Stand 2026-12-20
 
 **Grundlagen:**
 - Zielprogramm und Zielprüfung: `docs/SPEC-GNUCASH.md` (Baustein 14).
@@ -119,23 +119,48 @@ Messung des nachtrainierten Adapters `owl-ft` (Training: `docs/SPEC-TRAININGSDAT
 | Messung | Erfolge | Quote (Intervall) |
 |---|---|---|
 | A: neue Werte | 23/30 | 77 % (59–88 %) |
-| B: zurückgehaltene Konten | 12/20 | 60 % (39–78 %) |
+| B: zurückgehaltene Konten | 11/20 | 55 % (34–74 %) |
 | D: zurückgehaltener Aufgabentext | 16/20 | 80 % (58–92 %) |
 | Vergleich Basismodell auf 10 Aufgaben aus A | 0/10 | 0 % (0–28 %) |
 
-**Fehlerklassen der 19 Fehlschläge:**
+**Korrektur (2026-12-20):** B war zunächst mit 12/20 (60 %, 39–78 %) angegeben. Ein Lauf (b-0013) buchte in die falsche Richtung (Kasse +Betrag); die damalige Prüfung verglich Beträge mit `abs()` und erkannte das nicht. Nachträglich wurden alle Läufe per Datenbank auf die Richtung geprüft: A und D sind unverändert, alle 49 erfolgreichen Vorführungen der Trainingssammlung haben die richtige Richtung.
+
+**Fehlerklassen der 19 Fehlschläge** (nach der Korrektur 20 Fehlschläge, die Gesamtzahl der Erfolge ist 50 statt 51):
 - Weg verlassen (Kontodialog statt Buchungsfenster): 7
 - Schleife am Aufklapp-Pfeil im Kontenbaum: 4
 - Buchungstext verändert (Abkürzung ausgeschrieben, Großschreibung, verstümmelt): 4
 - Datum ausgelassen: 2
 - Betrag ins Kontofeld getippt, danach Kontoanlage: 2
+- Buchungsrichtung vertauscht: 1
 
-**Nebenwirkungen:** In 4 Fehlschlägen wurden Konten angelegt. Alle 51 erfolgreichen Läufe hatten genau 1 Buchung und 102 Konten. Die damalige Zielprüfung erkannte Nebenwirkungen nicht; daraus folgen die Zählprüfungen und die verbotenen Fenster (`docs/SPEC-LAUFKERN.md`, Abschnitt 12, und `docs/SPEC-GNUCASH.md`, Abschnitt 12).
+**Nebenwirkungen:** In 4 Fehlschlägen wurden Konten angelegt. Alle erfolgreichen Läufe hatten genau 1 Buchung und 102 Konten. Die damalige Zielprüfung erkannte Nebenwirkungen nicht; daraus folgen die Zählprüfungen und die verbotenen Fenster (`docs/SPEC-LAUFKERN.md`, Abschnitt 12, und `docs/SPEC-GNUCASH.md`, Abschnitt 12).
 
-**Offen:** Messung C (anderer Startzustand) und E (Regression). Die Abnahmeschwelle wird nach der Messung festgelegt.
+**Offen:** Die Abnahmeschwelle wird nach der Messung festgelegt. Messung E ist erledigt (Abschnitt 9), Messung C ist in Abschnitt 8 beschrieben (Ergebnis folgt).
 
 ## 8. Messung C: anderer Startzustand (2026-12-19)
 - **Zweck:** Prüfen, ob das nachtrainierte Modell den Ablauf auch aus einem Startzustand schafft, den es in den Vorführungen nicht gesehen hat (dort immer: nur Kontenbaum, zugeklappt).
 - **Generator:** `--split messung-c`, n=20, neue Werte, Konten wie im Training (ohne zurückgehaltene), Aufgabentexte aus dem Trainingspool. Verbotene Fenster und Zählprüfungen gelten unverändert.
 - **Startzustände:** Sie wechseln reihum (`aufgeklappt`, `kasse-offen`, `fremdes-konto`), das ergibt 7/7/6 Aufgaben. Der Startzustand wird über den `launch`-Befehl gesetzt (`start.sh <id> <startzustand>`) und in der Aufgaben-Zeile vermerkt. Mechanik und Definition der Zustände: `docs/SPEC-GNUCASH.md`, Abschnitt 13.
-- **Auswertung:** wie A, B und D (Treffer, Quote, Wilson-95-%-Intervall), zusätzlich je Startzustand.
+- **Auswertung:** wie A, B und D (Treffer, Quote, Wilson-95-%-Intervall), zusätzlich je Startzustand. Messung C lief noch mit der Zielprüfung ohne Richtungsprüfung; sie wird deshalb zusätzlich per Datenbank nach Buchungsrichtung ausgewertet, nicht wiederholt.
+
+## 9. Ergebnis Messung E: Regression (2026-12-20)
+11 ältere Aufgaben (10 GnuCash-Aufgaben aus der Messreihe, Taschenrechner), je 3 Läufe ohne Anleitung, Adapter `owl-ft` gegen Basismodell.
+
+| Aufgabe | owl-ft | Basismodell |
+|---|---|---|
+| Taschenrechner | 3/3 | 3/3 |
+| Bankgebühr | 3/3 | 0/3 |
+| Miete | 3/3 | 0/3 |
+| Tanken | 3/3 | 0/3 |
+| Porto | 0/3 | 0/3 |
+| Erlös | 0/3 | 0/3 |
+| Büro mit Vorsteuer | 0/3 | 0/3 |
+| Privatentnahme | 0/3 | 0/3 |
+| Konto anlegen | 0/3 | 0/3 |
+| Kunde anlegen | 0/3 | 0/3 |
+| Lieferant anlegen | 0/3 | 0/3 |
+| **Gesamt (von 33)** | **12** | **3** |
+
+- **Deutung:** Keine Verschlechterung beim Taschenrechner. Der gelernte Ablauf überträgt sich auf gleichartige Barbuchungen mit anderen Konten. Abläufe, die nicht trainiert wurden, schafft ohne Anleitung keines der Modelle.
+- **Porto:** Bei dieser anders formulierten Aufgabe buchte das nachtrainierte Modell alle Felder richtig, aber in allen 3 Läufen in die vertauschte Richtung (Kasse +8,50), in einem Lauf zusätzlich ein neues Konto.
+- **Folge:** Richtungsprüfung in der Zielprüfung (`docs/SPEC-GNUCASH.md`, Abschnitt 12). Die zweite Trainingsrunde soll die vertauschte Richtung als Fehlerklasse berücksichtigen.

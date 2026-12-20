@@ -18,6 +18,18 @@
 
 ---
 
+## 2026-12-20 – Messung E (Regression): nachtrainiertes Modell gegen Basismodell
+**Problem:** Es war offen, ob das Nachtraining auf `barbuchung` ältere Fähigkeiten verschlechtert und ob sich der gelernte Ablauf auf andere Aufgaben überträgt.
+**Gewählt:** 11 ältere Aufgaben (10 GnuCash-Aufgaben aus der Messreihe, Taschenrechner), je 3 Läufe ohne Anleitung, Adapter `owl-ft` gegen Basismodell. Grund: gleiche Aufgaben und Läufe für beide Modelle machen die Zahlen vergleichbar.
+**Ergebnis:** 12/33 gegen 3/33. Taschenrechner 3/3 gegen 3/3; Bankgebühr, Miete, Tanken je 3/3 gegen 0/3; alle übrigen Aufgaben 0/3 bei beiden. Details: `docs/SPEC-MESSREIHE.md`, Abschnitt 9.
+
+## 2026-12-20 – Zielprüfung der Barbuchung erkannte vertauschte Buchungsrichtung nicht
+**Problem:** Die Zielprüfung der Barbuchung verglich Beträge mit `abs()` und ließ eine vertauschte Buchungsrichtung (Kasse +Betrag statt −Betrag) als Erfolg durch. Gefunden durch Messung E (Porto: 3 Läufe mit richtigen Feldern, aber vertauschter Richtung).
+**Ansätze:** Prüfung mit Vorzeichen in der Zielprüfung; nur nachträglich per Datenbank auswerten.
+**Gewählt:** Prüfung mit Vorzeichen in `barbuchung-nutzer.yaml` (Split der Kasse = −Betrag, Split des Gegenkontos = +Betrag). Messung B wird auf 11/20 korrigiert (ein Lauf, b-0013, buchte in die falsche Richtung); alle Läufe wurden nachträglich per Datenbank geprüft. Messung C lief noch mit der alten Prüfung und wird zusätzlich per Datenbank nach Richtung ausgewertet statt wiederholt. Grund: Die Auswertung per Datenbank liefert dieselbe Aussage wie die neue Prüfung, eine Wiederholung würde nur Laufzeit kosten.
+**Verworfen:** Nur nachträgliche Auswertung ohne Änderung der Prüfung, weil künftige Messungen und Trainingsläufe die Lücke sonst erneut enthielten.
+**Ergebnis:** A und D unverändert, B 11/20 (55 %, 34–74 %); alle 49 erfolgreichen Vorführungen der Trainingssammlung haben die richtige Richtung. Spezifikation: `docs/SPEC-GNUCASH.md`, Abschnitt 12; `docs/SPEC-MESSREIHE.md`, Abschnitt 7.
+
 ## 2026-12-19 – Arbeitsweise: lange Messläufe außerhalb von Claude Code
 **Problem:** Claude Code beendet Hintergrundprozesse bei Speichermangel. Lange Messläufe und der SSH-Tunnel zum GPU-Server brachen dadurch ab.
 **Gewählt:** Messläufe und Tunnel laufen als eigenständige Prozesse außerhalb von Claude Code. Das Messskript überspringt fertige Läufe (Datei `exit.txt`) und ist damit wiederaufnehmbar. Grund: Prozesse außerhalb von Claude Code werden bei Speichermangel nicht mit beendet.

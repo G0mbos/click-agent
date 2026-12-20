@@ -1,5 +1,5 @@
 # Spezifikation: Zielprogramm GnuCash mit SQLite-Zielprüfung (M3a/3b, Baustein 14)
-Version 1.2 · Stand 2026-12-19
+Version 1.3 · Stand 2026-12-20
 
 **Grundlagen:**
 - Entscheidung und Praxistest 2026-12-10 (`docs/PROTOKOLL.md`): GnuCash 4.13 als Zielprogramm, SQLite-Backend als Prüfgrundlage, Basis-Image bleibt bookworm.
@@ -104,6 +104,7 @@ Klasse `SqliteGoalCheck(path: Path, checks: tuple[...], *, timeout: float = 2.0)
 - **Verbotene Fenster:** Die Vorlage und die Generator-Aufgaben setzen `forbidden_windows` auf „Neues Konto“, „Neue Konten“ und „Konto bearbeiten“. Mechanik: `docs/SPEC-LAUFKERN.md`, Abschnitt 12.
 - **Lücke bei der Kontoanlage:** Die Rückfrage „Konto … existiert nicht. Möchten Sie es erstellen?“ hat keinen Fenstertitel. Das Konto entsteht erst mit OK im folgenden Dialog. GnuCash (SQLite-Backend) schreibt beim Öffnen dieses Dialogs bereits einen Kontoentwurf ohne Elternkonto und Typ in die Datei. Bei einem Abbruch bleibt der Entwurf stehen, und die Zählprüfung schlägt an.
 - **Zielprüfung Barbuchung** (Plan `barbuchung-nutzer.yaml`): zusätzlich `SELECT count(*) FROM transactions` = `1` und `SELECT count(*) FROM accounts` = `102`. Sie erkennen Nebenwirkungen wie zusätzliche Buchungen oder Konten (101 Konten aus der Vorlage plus „1000 Kasse“, Abschnitt 4).
+- **Buchungsrichtung (2026-12-20):** Die Zielprüfung der Barbuchung prüft zusätzlich die Richtung: Split der Kasse (1000) = −Betrag, Split des Gegenkontos = +Betrag (Barzahlung aus der Kasse). Die bisherige Abfrage verglich Beträge mit `abs()` und ließ eine vertauschte Richtung als Erfolg durch (gefunden in Messung E, `docs/SPEC-MESSREIHE.md`, Abschnitt 9).
 
 ## 13. Startzustand vorgeben (Messung C)
 **Problem:** In den Vorführungen startet GnuCash immer mit zugeklapptem Kontenbaum. Messung C (`docs/SPEC-MESSREIHE.md`, Abschnitt 8) braucht reproduzierbar andere Startzustände.
