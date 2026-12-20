@@ -19,6 +19,7 @@ from typing import Literal, Protocol, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from click_agent.generator import STARTZUSTAENDE
 from click_agent.taskfile import load_task_file
 
 DEFAULT_RECORD_PORT = 6080
@@ -351,8 +352,8 @@ def parse_events_jsonl(text: str) -> list[RawEvent]:
 class RecordingSandbox(Protocol):
     """Sandbox mit interaktivem noVNC und laufendem Recorder."""
 
-    def start(self, task_id: str) -> str:
-        """Startet die Sandbox mit dem Startzustand der Aufgabe; gibt die noVNC-URL zurück."""
+    def start(self, task_id: str, startzustand: str | None = None) -> str:
+        """Startet die Sandbox (optional mit benanntem Startzustand); gibt die noVNC-URL zurück."""
         ...
 
     def stop_recording(self) -> tuple[str, dict[str, bytes]]:
@@ -373,11 +374,11 @@ class RecordDeps:
 
 
 def _collect(
-    sandbox: RecordingSandbox, deps: RecordDeps, task_id: str
+    sandbox: RecordingSandbox, deps: RecordDeps, task_id: str, startzustand: str | None
 ) -> tuple[str, dict[str, bytes]] | int:
     """Startet, wartet auf Enter und holt die Aufnahme; schließt den Container immer."""
     try:
-        url = sandbox.start(task_id)
+        url = sandbox.start(task_id, startzustand)
         deps.show(f"Vorführung im Browser öffnen: {url}")
         deps.wait("Wenn du fertig bist, hier Enter drücken (stoppt die Aufnahme): ")
         return sandbox.stop_recording()
@@ -391,10 +392,13 @@ def _collect(
         sandbox.close()
 
 
-def record_flow(task_id: str, out: Path, deps: RecordDeps) -> int:
+def record_flow(task_id: str, out: Path, deps: RecordDeps, startzustand: str | None = None) -> int:
     """`click-agent record`: 0 bei Erfolg, 2 bei ungültiger Eingabe, sonst ungleich 0."""
     if _TASK_ID.fullmatch(task_id) is None:
         deps.show("Fehler: Aufgaben-ID ungültig (erlaubt: a-z, 0-9, -).")
+        return 2
+    if startzustand is not None and startzustand not in STARTZUSTAENDE:
+        deps.show("Fehler: Startzustand ungültig (aufgeklappt, kasse-offen, fremdes-konto).")
         return 2
     try:
         taskfile = load_task_file(deps.tasks_dir / f"{task_id}.json")
@@ -404,7 +408,7 @@ def record_flow(task_id: str, out: Path, deps: RecordDeps) -> int:
     if out.exists() or out.is_symlink():
         deps.show(f"Fehler: {out} existiert schon (wird nie überschrieben).")
         return 2
-    collected = _collect(deps.sandbox, deps, task_id)
+    collected = _collect(deps.sandbox, deps, task_id, startzustand)
     if isinstance(collected, int):
         return collected
     events_text, bilder = collected
@@ -429,7 +433,14 @@ def record_flow(task_id: str, out: Path, deps: RecordDeps) -> int:
     return 0
 
 
-def record_docker_argv(task_id: str, *, image: str, container_name: str, port: int) -> list[str]:
+def record_docker_argv(
+    task_id: str,
+    *,
+    image: str,
+    container_name: str,
+    port: int,
+    startzustand: str | None = None,
+) -> list[str]:
     """Container im Hintergrund; Port nur auf 127.0.0.1, keine Keys, keine Rechte."""
     return [
         "docker",
@@ -445,6 +456,7 @@ def record_docker_argv(task_id: str, *, image: str, container_name: str, port: i
         image,
         "record",
         task_id,
+        *([] if startzustand is None else [startzustand]),
     ]
 
 
@@ -477,9 +489,13 @@ class DockerRecordingSandbox:  # pragma: no cover  (echte Container)
             time.sleep(1.0)
         return False
 
-    def start(self, task_id: str) -> str:
+    def start(self, task_id: str, startzustand: str | None = None) -> str:
         argv = record_docker_argv(
-            task_id, image=self.image, container_name=self.container_name, port=self.port
+            task_id,
+            image=self.image,
+            container_name=self.container_name,
+            port=self.port,
+            startzustand=startzustand,
         )
         started = _docker(*argv[1:], timeout=120.0)
         if started.returncode != 0:

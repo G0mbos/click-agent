@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Startet Xvfb, openbox, Demo-Server und Aufnahme, dann den Lauf (oder den Smoke-Test).
 # Aufruf: entrypoint.sh <aufgabe>   (web | rechner | smoke | ui)
-#         entrypoint.sh record <aufgaben-id>   (Vorfuehrung aufzeichnen, Baustein 20)
+#         entrypoint.sh record <aufgaben-id> [<startzustand>]   (Vorfuehrung aufzeichnen, Baustein 20)
 set -euo pipefail
 
 TASK="${1:?Aufgabe fehlt (web, rechner, smoke oder ui)}"
@@ -81,6 +81,11 @@ vnc_watchdog() {
 record_mode() {
     local id="${1:?Aufgaben-ID fehlt}"
     printf '%s' "$id" | grep -Eq '^[a-z0-9-]+$' || { echo "Ungueltige Aufgaben-ID" >&2; return 2; }
+    local zustand="${2:-}"
+    case "$zustand" in
+        ""|aufgeklappt|kasse-offen|fremdes-konto) ;;
+        *) echo "Ungueltiger Startzustand" >&2; return 2 ;;
+    esac
     local taskfile="/app/sandbox/tasks/$id.json"
     [ -f "$taskfile" ] || { echo "Aufgabe unbekannt: $id" >&2; return 2; }
     mkdir -p "$OUT/record"
@@ -100,6 +105,9 @@ record_mode() {
     pids+=("$!")
     # Startzustand wie bei normalen Laeufen: launch-Befehl der Aufgabe (z. B. GnuCash mit Mandant).
     mapfile -t launch < <(python -c "import json,sys; print(*json.load(open(sys.argv[1]))['launch'], sep=chr(10))" "$taskfile")
+    if [ -n "$zustand" ]; then
+        launch+=("$zustand")
+    fi
     "${launch[@]}" >"$OUT/record_app.log" 2>&1 &
     pids+=("$!")
     # Der Container lebt, bis der Host ihn entfernt (docker rm -f); der Recorder darf vorher enden.
@@ -108,7 +116,7 @@ record_mode() {
 
 rc=0
 if [ "$TASK" = "record" ]; then
-    record_mode "${2:-}" || rc=$?
+    record_mode "${2:-}" "${3:-}" || rc=$?
 elif [ "$TASK" = "smoke" ]; then
     smoke || rc=$?
 elif [ "$TASK" = "ui" ]; then

@@ -56,7 +56,7 @@ from click_agent.fromrecording import (
     parse_schritte,
     save_recorded_plan,
 )
-from click_agent.generator import GeneratorError, Split, erzeuge
+from click_agent.generator import STARTZUSTAENDE, GeneratorError, Split, erzeuge
 from click_agent.model_choice import (
     DEFAULT_MODEL,
     KEY_VARIABLES,
@@ -201,6 +201,7 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     record_parser.add_argument("--task", required=True)
     record_parser.add_argument("--out", type=Path, required=True)
     record_parser.add_argument("--image", default=DEFAULT_IMAGE)
+    record_parser.add_argument("--startzustand", choices=STARTZUSTAENDE, default=None)
     record_parser.add_argument("--port", type=int, default=DEFAULT_RECORD_PORT)
     plan_parser = sub.add_parser("plan", help="Pläne verwalten")
     plan_sub = plan_parser.add_subparsers(dest="plan_command", required=True)
@@ -226,6 +227,7 @@ def _parse(argv: Sequence[str] | None) -> argparse.Namespace:
     generate_parser.add_argument("--split", choices=get_args(Split.__value__), required=True)
     generate_parser.add_argument("--anzahl", type=int, required=True)
     generate_parser.add_argument("--seed", type=int, required=True)
+    generate_parser.add_argument("--startzustaende", default=None)
     generate_parser.add_argument("--out", type=Path, required=True)
     export_parser = data_sub.add_parser(
         "exportieren", help="Lauf-Aufzeichnungen ins Trainingsformat (ms-swift) exportieren"
@@ -265,6 +267,7 @@ def _trainingsdaten_main(args: argparse.Namespace) -> int:
             anzahl=args.anzahl,
             seed=args.seed,
             out=args.out,
+            startzustaende=args.startzustaende.split(",") if args.startzustaende else (),
         )
     except GeneratorError as error:
         print(f"Fehler: {error}", file=sys.stderr)
@@ -363,7 +366,7 @@ def _record_main(args: argparse.Namespace) -> int:
         show=lambda text: print(text, file=sys.stderr),
         tasks_dir=Path("sandbox/tasks"),
     )
-    return record_flow(args.task, args.out, deps)
+    return record_flow(args.task, args.out, deps, args.startzustand)
 
 
 def _id_list(text: str) -> tuple[str, ...]:
