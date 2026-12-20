@@ -72,10 +72,10 @@ plans:
     - query: SELECT count(*) FROM transactions WHERE num=:beleg
       equals: '1'
     - query: SELECT t.description, strftime('%d.%m.%Y', t.post_date), a.code, replace(printf('%.2f',
-        abs(s.value_num * 1.0 / s.value_denom)), '.', ',') FROM transactions t JOIN
+        s.value_num * 1.0 / s.value_denom), '.', ',') FROM transactions t JOIN
         splits s ON s.tx_guid = t.guid JOIN accounts a ON a.guid = s.account_guid
         WHERE t.num=:beleg ORDER BY a.code
-      equals: '{text}|{datum}|1000|{betrag};{text}|{datum}|{gegenkonto}|{betrag}'
+      equals: '{text}|{datum}|1000|-{betrag};{text}|{datum}|{gegenkonto}|{betrag}'
     - query: SELECT count(*) FROM transactions
       equals: '1'
     - query: SELECT count(*) FROM accounts
