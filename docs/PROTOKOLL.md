@@ -18,6 +18,11 @@
 
 ---
 
+## 2026-12-20 – Probelauf mit Basisplan vor neuen Vorführungen
+**Problem:** Eigene Vorführungen je Startzustand sind Aufwand für den Nutzer. Plan-Schritte für neue Zustände darf Claude nicht formulieren (Herkunftsregel).
+**Ansätze:** (a) Basisplan als Hinweis in allen Zuständen verwenden und nur erfolgreiche Läufe behalten. (b) Sofort Vorführungen je Zustand aufnehmen.
+**Gewählt:** (a) zuerst als Probelauf (10 Aufgaben je Zustand, Option `--ein-plan`), (b) nur für Zustände mit zu geringer Erfolgsquote (Richtwert unter 3/10). Grund: Das Modell passt den Weg selbst an, die Herkunftsregel bleibt erfüllt (Plan vom Nutzer, Aktionen von GUI-Owl), und Vorführungen werden nur wo nötig aufgenommen. Details: `docs/SPEC-TRAININGSDATEN.md`, Abschnitte 6 und 7a.
+
 ## 2026-12-20 – Zweite Trainingsrunde mit Startzuständen
 **Problem:** Messung C (0/20) zeigte, dass der gelernte Weg am Startzustand hängt. Die Trainingsdaten der Sammlung 1 stammen aus einem einzigen Startzustand. Pläne für weitere Startzustände dürfen nicht von Claude stammen (Herkunftsregel).
 **Ansätze:** (a) Pläne für weitere Startzustände vom Nutzer vorführen lassen, Training neu vom Basismodell. (b) Weitertraining vom Checkpoint `owl-ft` aus. (c) Pläne mit Claude erzeugen.

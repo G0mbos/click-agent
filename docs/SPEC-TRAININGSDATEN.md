@@ -1,5 +1,5 @@
 # Spezifikation: Trainingsdaten für das Nachtraining (M3, Baustein 20)
-Version 1.4 · Stand 2026-12-20
+Version 1.5 · Stand 2026-12-20
 
 **Grundlagen:**
 - Planer, Planformat, Platzhalter: `docs/SPEC-PLANER.md`.
@@ -88,6 +88,8 @@ Version 1.4 · Stand 2026-12-20
 - **Pläne:** Jede Aufgabe verweist auf den Plan ihres Zustands. Planname = Basisplan-Name mit `_` statt `-`, dann `_`, dann der Zustand mit `_` statt `-` (Plannamen enthalten keine Bindestriche); Datei `<basisplan>-<zustand>.yaml` im Plan-Ordner der Vorlage. Beim Basisplan `barbuchung-nutzer` also Plan `barbuchung_nutzer_kasse_offen` in der Datei `barbuchung-nutzer-kasse-offen.yaml`. Fehlt die Datei oder der Plan darin, endet der Aufruf mit Exit 2 und nichts wird geschrieben. Eine kaputte Zustandsplan-Datei ist wie eine fehlende ein Fehler (Exit 2, nichts geschrieben). Kopiert werden nur die Pläne der angefragten Zustände, in den Ausgabeordner.
 - **Prüfungen:** Zielprüfungen (Prüfabfragen einschließlich Richtung und Zählungen) und `forbidden_windows` stammen immer aus der Vorlage bzw. dem Basisplan und sind für alle Zustände gleich.
 - **Reproduzierbarkeit:** Ohne die Option bleibt die Ausgabe byte-gleich wie bisher (Training 1 und Messungen A–E).
+- **Option `--ein-plan`:** nur zusammen mit `--startzustaende`, sonst Exit 2. Alle Aufgaben verweisen auf den Basisplan der Vorlage (`plan.file`/`plan.name` wie ohne Startzustand), unabhängig vom Startzustand; Zustandspläne werden weder verlangt noch kopiert. Der Startzustand steht weiterhin reihum als letztes launch-Argument und als `startzustand` in `werte.jsonl`. Zielprüfungen und `forbidden_windows` bleiben unverändert aus Basisplan bzw. Vorlage.
+- **Python-Schnittstelle:** `erzeuge(..., ein_plan: bool = False)`; `ein_plan=True` ohne `startzustaende` löst `GeneratorError` aus.
 
 **Treffer-Wächter beim Sammeln (umgesetzt):**
 - Aktivierung: `CLICK_AGENT_WAECHTER=1` bzw. `--waechter`.
@@ -150,7 +152,8 @@ Version 1.4 · Stand 2026-12-20
 - **Ergebnis:** 110 Schritte, rund 5 h auf RTX 4000 SFF Ada (20 GB), 14,1 GB VRAM. eval_loss 0,347 → 0,066, Token-Genauigkeit 91,5 % → 97,5 %. Checkpoint 110 wird als Adapter `owl-ft` verwendet (Bereitstellung: `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 12). Messung: `docs/SPEC-MESSREIHE.md`, Abschnitt 7.
 
 ## 7a. Zweite Runde (geplant, 2026-12-20)
-- **Vorführungen:** 3, je eine pro Startzustand (Abschnitt 3).
+- **Probelauf vor neuen Vorführungen:** 10 Aufgaben je Startzustand (30) mit dem Basisplan als Hinweis sammeln (`--ein-plan`, Wächter, Filter nach Erfolg wie Sammlung 1). Wo genug gelingt (Richtwert ≥ 3/10), wird mit dem Basisplan weiter gesammelt; nur für Zustände mit zu wenig Erfolgen nimmt der Nutzer eine Vorführung auf. Grund: Das Modell passt den Weg selbst an, die Herkunftsregel bleibt erfüllt (Plan vom Nutzer, Aktionen von GUI-Owl), und Vorführungen werden nur wo nötig aufgenommen.
+- **Vorführungen:** höchstens 3, je eine pro Startzustand mit zu geringer Erfolgsquote im Probelauf (Abschnitt 3).
 - **Sammlung:** 90 neue Aufgaben (30 je Startzustand) zusätzlich zur Sammlung 1.
 - **Training:** neu vom Basismodell auf allen Daten, nicht vom Checkpoint aus weiter. Grund: saubere Vergleichbarkeit mit Training 1.
 - **Messung:** A, B, D, E mit den aktuellen Prüfungen; Messung C neu mit Startzuständen, die im Training nicht vorkommen. Diese werden erst nach dem Training festgelegt, damit sie nicht ins Training gelangen.
