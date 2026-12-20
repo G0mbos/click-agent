@@ -18,6 +18,15 @@
 
 ---
 
+## 2026-12-20 – Zweite Trainingsrunde: Basisplan scheitert, Pläne je Startzustand
+**Problem:** Der Probelauf mit `--ein-plan` (Basisplan `barbuchung_nutzer` für die Startzustände aufgeklappt, kasse-offen und fremdes-konto) brach in 10 von 10 Läufen ab („Klick außerhalb des Trefferbereichs nach 10 Versuchen“ bei Plan-Schritt 1 bzw. 2). Der Plan-Runner mit Treffer-Wächter ist starr: Die Trefferbereiche stammen aus der Vorführung eines Startzustands, und Filter B verlangt lückenlos alle Plan-Schritte. Ein Plan passt deshalb nur zu dem Startzustand, in dem er vorgeführt wurde.
+**Gewählt:** Je Startzustand eine eigene Vorführung und ein eigener Plan (`barbuchung_nutzer_aufgeklappt`, `barbuchung_nutzer_kasse_offen`, `barbuchung_nutzer_fremdes_konto`). `--ein-plan` bleibt im Werkzeug, wird für die Sammlung nicht genutzt. Grund: Die Pläne müssen den Trefferbereichen ihres Startzustands entsprechen; der Basisplan erreichte 0 von 10.
+- **Werte:** Die Werte der Vorführung sind mechanisch durch Platzhalter ersetzt. Vor dem Vorschlagsklick steht „Warten 1.5“, wie in Runde 1.
+- **Klickziele:** GUI-Owl benannte sie (20 Vorschläge je Klick, je Vorschlag 8 Prüfklicks gegen den Bereich aus der Vorführung). Ziele, die in mehreren Aufnahmen vorkommen (Datum, Nr, Beschreibung, Schließen, Kasse), wurden über alle betroffenen Bilder geprüft und einheitlich benannt, damit jeder Zustand für dasselbe Ziel denselben Namen trägt. Namen, die die Prüfhilfe (roter Kreis, Zoom) oder Beispielwerte beschreiben, sind aussortiert. Grund der Kreuzprüfung: Der beste Einzelname für das Datumsfeld traf auf einem anderen Bild nur 2 von 8; der übergreifend gewählte Name traf 47 von 48. Die Namen sind vom Nutzer freigegeben.
+- **Trefferbereiche:** Das Feld `bereich` ist wie in Runde 1 in die Klick-Schritte eingetragen, da `plan from-recording` es nicht erzeugt.
+- **Vorführungen:** In fremdes-konto bleibt der Umweg über „Anlage- u. Kapitalk…“ erhalten. kasse-offen endet ohne Strg+S, weil Speichern dort ausgegraut ist.
+**Ergebnis:** Probe mit einer Aufgabe je Startzustand: 3 von 3 erfolgreich (Zielprüfung in der Datenbank bestanden). Danach Sammlung 2 gestartet: 90 Aufgaben, 30 je Startzustand, Seed 302, GUI-Owl-Basismodell, Wächter an.
+
 ## 2026-12-20 – Probelauf mit Basisplan vor neuen Vorführungen
 **Problem:** Eigene Vorführungen je Startzustand sind Aufwand für den Nutzer. Plan-Schritte für neue Zustände darf Claude nicht formulieren (Herkunftsregel).
 **Ansätze:** (a) Basisplan als Hinweis in allen Zuständen verwenden und nur erfolgreiche Läufe behalten. (b) Sofort Vorführungen je Zustand aufnehmen.
