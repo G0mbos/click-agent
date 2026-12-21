@@ -178,8 +178,10 @@ def test_generator_exports_the_three_start_states_in_fixed_order() -> None:
     assert _generator_modul().STARTZUSTAENDE == ZUSTAENDE
 
 
-def test_generator_start_states_equal_the_states_of_make_gcm() -> None:
-    assert tuple(_generator_modul().STARTZUSTAENDE) == tuple(_make_gcm().ZUSTAENDE)
+def test_generator_start_states_equal_the_first_states_of_make_gcm() -> None:
+    """make_gcm kennt seit Messung C2 weitere Zustände; die Trainingszustände stehen vorne."""
+    alte = tuple(_generator_modul().STARTZUSTAENDE)
+    assert tuple(_make_gcm().ZUSTAENDE)[: len(alte)] == alte
 
 
 # --- leere Folge: bisheriges Verhalten byte-gleich ------------------------------------------------

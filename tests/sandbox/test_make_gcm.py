@@ -161,8 +161,9 @@ def _open_accounts(page: dict[str, str]) -> list[str]:
 # --- Schnittstelle -------------------------------------------------------------------------------
 
 
-def test_zustaende_are_exactly_the_three_specified_states() -> None:
-    assert tuple(_modul().ZUSTAENDE) == ZUSTAENDE
+def test_zustaende_start_with_the_three_original_states() -> None:
+    """Seit Messung C2 folgen vier weitere Zustände (geprüft in `test_make_gcm_c2.py`)."""
+    assert tuple(_modul().ZUSTAENDE)[: len(ZUSTAENDE)] == ZUSTAENDE
 
 
 def test_gcm_error_is_an_exception() -> None:
