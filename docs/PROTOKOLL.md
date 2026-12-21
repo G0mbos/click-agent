@@ -18,6 +18,12 @@
 
 ---
 
+## 2026-12-21 – D3 ohne Bestätigungsdialog
+**Problem:** Die Bestätigung jedes `doku`-Schreibzugriffs im Dialog verhindert längere autonome Arbeitsphasen (Messung, Bericht, Setup-Doku ohne Anwesenheit).
+**Gewählt:** `doku` darf ohne Dialog schreiben (allow), alle anderen Agenten bleiben gesperrt (deny D3). Grund: autonomes Arbeiten; der Inhalt bleibt durch die Rolle `doku` und R2 begrenzt.
+**Verworfen:** D3 ganz entfernen, weil dann jeder Agent Doku schreiben könnte.
+**Ergebnis:** Änderung an `guard.py` mit Tests folgt im selben Branch.
+
 ## 2026-12-20 – Zweite Trainingsrunde: Basisplan scheitert, Pläne je Startzustand
 **Problem:** Der Probelauf mit `--ein-plan` (Basisplan `barbuchung_nutzer` für die Startzustände aufgeklappt, kasse-offen und fremdes-konto) brach in 10 von 10 Läufen ab („Klick außerhalb des Trefferbereichs nach 10 Versuchen“ bei Plan-Schritt 1 bzw. 2). Der Plan-Runner mit Treffer-Wächter ist starr: Die Trefferbereiche stammen aus der Vorführung eines Startzustands, und Filter B verlangt lückenlos alle Plan-Schritte. Ein Plan passt deshalb nur zu dem Startzustand, in dem er vorgeführt wurde.
 **Gewählt:** Je Startzustand eine eigene Vorführung und ein eigener Plan (`barbuchung_nutzer_aufgeklappt`, `barbuchung_nutzer_kasse_offen`, `barbuchung_nutzer_fremdes_konto`). `--ein-plan` bleibt im Werkzeug, wird für die Sammlung nicht genutzt. Grund: Die Pläne müssen den Trefferbereichen ihres Startzustands entsprechen; der Basisplan erreichte 0 von 10.

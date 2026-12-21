@@ -2,7 +2,8 @@
 Abschnitt „D3 (2026-12-08): Doku nur durch `doku`“ und Tabelle „Regeln für Dateizugriffe“).
 
 Versionierte Doku (`docs/**`, `CLAUDE.md` und `README.md` im Projektwurzelverzeichnis) schreibt
-nur der Subagent `doku`, und auch er nur nach Freigabe im Dialog (ask D3, Stand 2026-12-08).
+nur der Subagent `doku`. Seit 2026-12-21 ohne Rückfrage im Dialog: Für `doku` ist der
+Schreibzugriff erlaubt (allow, keine Ausgabe), für alle anderen bleibt es bei deny D3.
 Alle anderen Regeln für Dateizugriffe bleiben unverändert.
 """
 
@@ -104,13 +105,6 @@ def assert_denied_d3(decision: Decision) -> None:
     assert "an `doku` delegieren" in decision.reason
 
 
-def assert_asked_d3(decision: Decision) -> None:
-    assert decision.action == "ask", decision.reason
-    assert decision.rule == "D3"
-    assert "D3" in decision.reason
-    assert "Freigabe" in decision.reason
-
-
 def assert_allowed(decision: Decision) -> None:
     assert decision.action == "allow", decision.reason
     assert decision.rule is None
@@ -127,23 +121,23 @@ def tool_variants() -> list[tuple[str, str]]:
 
 
 # ---------------------------------------------------------------------------
-# doku schreibt versionierte Doku nur nach Freigabe (ask D3)
+# doku schreibt versionierte Doku ohne Rückfrage (allow, Stand 2026-12-21)
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(("tool", "key"), tool_variants())
 @pytest.mark.parametrize("relative", DOC_FILES)
-def test_doku_agent_writing_versioned_docs_needs_confirmation_d3(
+def test_doku_agent_may_write_versioned_docs_without_confirmation(
     relative: str, tool: str, key: str
 ) -> None:
-    assert_asked_d3(decide_file(relative, agent=DOKU, tool=tool, key=key))
+    assert_allowed(decide_file(relative, agent=DOKU, tool=tool, key=key))
 
 
-def test_doku_confirmation_message_names_d3_and_freigabe() -> None:
-    decision = decide_file("docs/PROTOKOLL.md", agent=DOKU)
-    assert decision.action == "ask", decision.reason
-    assert "D3" in decision.reason
-    assert "Freigabe" in decision.reason
+@pytest.mark.parametrize("relative", ["docs/X.md", "CLAUDE.md", "README.md"])
+def test_doku_agent_write_on_docs_claude_md_and_readme_is_allowed(relative: str) -> None:
+    decision = decide_file(relative, agent=DOKU, tool="Write")
+    assert decision.action == "allow", decision.reason
+    assert decision.rule is None
 
 
 # ---------------------------------------------------------------------------
@@ -171,7 +165,7 @@ def test_main_agent_without_agent_type_key_is_denied_d3() -> None:
 
 
 @pytest.mark.parametrize("agent", ["Doku", "doku-agent", " doku", "dokumentation"])
-def test_only_exact_agent_name_doku_gets_confirmation_instead_of_deny(agent: str) -> None:
+def test_only_exact_agent_name_doku_is_allowed_others_are_denied_d3(agent: str) -> None:
     assert_denied_d3(decide_file("docs/PROTOKOLL.md", agent=agent))
 
 
@@ -227,8 +221,8 @@ def test_relative_readme_from_subdirectory_cwd_is_not_the_root_readme() -> None:
     assert_allowed(decide_raw("README.md", agent=None, cwd=PROJECT / "sandbox"))
 
 
-def test_relative_doku_path_needs_confirmation_for_doku() -> None:
-    assert_asked_d3(decide_raw(str(Path("docs") / "a.md"), agent=DOKU, cwd=PROJECT))
+def test_relative_doku_path_is_allowed_for_doku() -> None:
+    assert_allowed(decide_raw(str(Path("docs") / "a.md"), agent=DOKU, cwd=PROJECT))
 
 
 @pytest.mark.skipif(not ON_WINDOWS, reason="Backslash-Pfade und Groß-/Kleinschreibung: Windows")
@@ -244,9 +238,9 @@ def test_windows_relative_backslash_path_is_d3() -> None:
 
 
 @pytest.mark.skipif(not ON_WINDOWS, reason="Backslash-Pfade und Groß-/Kleinschreibung: Windows")
-def test_windows_different_case_needs_confirmation_for_doku() -> None:
+def test_windows_different_case_is_allowed_for_doku() -> None:
     path = str(PROJECT).replace("/", "\\") + "\\DOCS\\Protokoll.md"
-    assert_asked_d3(decide_raw(path, agent=DOKU))
+    assert_allowed(decide_raw(path, agent=DOKU))
 
 
 # ---------------------------------------------------------------------------
@@ -368,25 +362,22 @@ def test_property_nobody_but_doku_writes_under_docs(
     segments=st.lists(PATH_SEGMENT, min_size=1, max_size=4),
     tool=st.sampled_from(WRITE_TOOLS),
 )
-def test_property_doku_always_needs_confirmation_under_docs(segments: list[str], tool: str) -> None:
+def test_property_doku_is_always_allowed_under_docs(segments: list[str], tool: str) -> None:
     path = PROJECT.joinpath("docs", *segments)
     decision = decide(
         file_payload(str(path), tool=tool, agent=DOKU),
         project_dir=PROJECT,
         current_branch=FEATURE,
     )
-    assert decision.action != "allow"
-    assert_asked_d3(decision)
+    assert_allowed(decision)
 
 
 @given(
     doc=st.sampled_from(DOC_FILES),
     tool=st.sampled_from(WRITE_TOOLS),
 )
-def test_property_doku_never_gets_allow_for_any_doc_file(doc: str, tool: str) -> None:
-    decision = decide_file(doc, agent=DOKU, tool=tool)
-    assert decision.action != "allow"
-    assert_asked_d3(decision)
+def test_property_doku_is_allowed_for_every_doc_file(doc: str, tool: str) -> None:
+    assert_allowed(decide_file(doc, agent=DOKU, tool=tool))
 
 
 # ---------------------------------------------------------------------------
@@ -457,25 +448,35 @@ def test_main_denies_main_agent_doc_write_and_logs_d3(tmp_path: Path) -> None:
     assert entries[0]["action"] == "deny"
 
 
-def test_main_asks_for_doku_doc_write_and_logs_d3(tmp_path: Path) -> None:
-    target = str(tmp_path / "docs" / "PROTOKOLL.md")
+@pytest.mark.parametrize("relative", ["docs/PROTOKOLL.md", "CLAUDE.md", "README.md"])
+def test_main_allows_doku_doc_write_silently(tmp_path: Path, relative: str) -> None:
+    target = str(tmp_path.joinpath(*relative.split("/")))
 
     result = run_guard(hook_input(tmp_path, target, agent=DOKU), project_dir=tmp_path)
 
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip(), "Hook hat nichts ausgegeben (allow statt ask)"
+    assert result.stdout.strip() == "", "Hook hat etwas ausgegeben (ask/deny statt allow)"
+    assert read_log(tmp_path) == []
+
+
+@pytest.mark.parametrize("agent", ["developer", "Doku"])
+def test_main_denies_non_doku_subagent_doc_write_and_logs_d3(tmp_path: Path, agent: str) -> None:
+    target = str(tmp_path / "docs" / "PROTOKOLL.md")
+
+    result = run_guard(hook_input(tmp_path, target, agent=agent), project_dir=tmp_path)
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip(), "Hook hat nichts ausgegeben (allow statt deny)"
     output = json.loads(result.stdout)
     assert isinstance(output, dict)
     specific = output["hookSpecificOutput"]
     assert isinstance(specific, dict)
-    assert specific["hookEventName"] == "PreToolUse"
-    assert specific["permissionDecision"] == "ask"
+    assert specific["permissionDecision"] == "deny"
     reason = specific["permissionDecisionReason"]
     assert isinstance(reason, str)
     assert "D3" in reason
-    assert "Freigabe" in reason
+    assert "an `doku` delegieren" in reason
     entries = read_log(tmp_path)
     assert len(entries) == 1
     assert entries[0]["rule"] == "D3"
-    assert entries[0]["action"] == "ask"
-    assert entries[0]["agent_type"] == DOKU
+    assert entries[0]["action"] == "deny"
