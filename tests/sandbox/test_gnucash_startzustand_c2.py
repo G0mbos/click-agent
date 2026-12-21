@@ -7,9 +7,10 @@ Aufnahmemodus (docs/SPEC-GNUCASH.md, Abschnitt 13; Auftrag Messung C2 vom 2026-1
   die neuen Zustände NICHT: sie dürfen nie in Trainingsdaten landen.
 
 Verhalten mit bash und protokollierenden Ersatzprogrammen wie in `test_gnucash_startzustand.py`.
-Im Test fehlt `/usr/bin/python3` bzw. das Buch, deshalb endet ein gültiger Aufruf mit einem anderen
-Fehler; entscheidend ist, dass die Prüfung des Startzustands bestanden wird (kein Exit 2, keine
-Meldung „Ungueltiger Startzustand“, das Skript arbeitet danach weiter).
+Im Test fehlt `/usr/bin/python3` bzw. `/opt/gnucash/make_gcm.py`, deshalb endet ein gültiger Aufruf
+mit einem umgebungsabhängigen Fehler (Exit 127 oder 2); entscheidend ist, dass die Prüfung des
+Startzustands bestanden wird (keine Meldung „Ungueltiger Startzustand“, das Skript kopiert danach
+das Buch und bereitet den UI-Zustand vor).
 """
 
 from __future__ import annotations
@@ -94,11 +95,20 @@ def _run_start(fakebin: tuple[Path, Path], *args: str) -> subprocess.CompletedPr
 @needs_bash
 @pytest.mark.parametrize("zustand", [*ALTE, *NEUE])
 def test_valid_state_passes_validation(fakebin: tuple[Path, Path], zustand: str) -> None:
+    """Die Prüfung des Startzustands wird bestanden: keine Ablehnung, das Skript arbeitet weiter.
+
+    Der Exit-Code taugt nicht als Kriterium: start.sh ruft danach `/usr/bin/python3` mit absolutem
+    Pfad auf (nicht per PATH ersetzbar). Je nach Umgebung fehlt der Interpreter (Exit 127) oder das
+    Skript `/opt/gnucash/make_gcm.py` (Python: Exit 2). Geprüft wird deshalb, dass die Schritte
+    nach der Prüfung (Buch kopieren, UI-Zustand vorbereiten) über die Ersatzprogramme liefen.
+    """
     result = _run_start(fakebin, "gnucash-porto-nutzer", zustand)
-    assert result.returncode != 2, result.stderr
-    assert "Ungueltig" not in result.stderr
+    assert "Ungueltig" not in result.stderr, result.stderr
     _, log = fakebin
-    assert log.read_text(encoding="utf-8").strip(), "nach der Prüfung lief nichts weiter"
+    aufrufe = log.read_text(encoding="utf-8").splitlines()
+    buch = "/out/gnucash/gnucash-porto-nutzer.gnucash"
+    assert f"cp /opt/gnucash/mandant.gnucash {buch}" in aufrufe, (aufrufe, result.stderr)
+    assert "mkdir -p /tmp/gnc-data/books" in aufrufe, (aufrufe, result.stderr)
 
 
 @needs_bash
