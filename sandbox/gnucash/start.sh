@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Startet GnuCash mit frischem Mandanten für eine Aufgabe (docs/SPEC-GNUCASH.md, Abschnitt 4).
 # Aufruf: start.sh <aufgaben-id> [startzustand]   (launch-Befehl der Aufgaben gnucash-*.json;
-# Startzustand: aufgeklappt | kasse-offen | fremdes-konto, siehe SPEC-GNUCASH 13)
+# Startzustand: aufgeklappt | kasse-offen | fremdes-konto | bank-offen | zwei-register |
+# kasse-journal | teilweise-aufgeklappt, siehe SPEC-GNUCASH 13)
 set -eu
 
 id="${1:?Aufgaben-ID fehlt}"
@@ -12,7 +13,7 @@ fi
 
 zustand="${2:-}"
 case "$zustand" in
-    "" | aufgeklappt | kasse-offen | fremdes-konto) ;;
+    "" | aufgeklappt | kasse-offen | fremdes-konto | bank-offen | zwei-register | kasse-journal | teilweise-aufgeklappt) ;;
     *)
         echo "Ungueltiger Startzustand: $zustand" >&2
         exit 2

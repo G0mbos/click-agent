@@ -29,7 +29,7 @@ from click_agent.taskfile import (
 )
 from click_agent.trace import one_line
 
-type Split = Literal["training", "messung-a", "messung-b", "messung-c", "messung-d"]
+type Split = Literal["training", "messung-a", "messung-b", "messung-c", "messung-c2", "messung-d"]
 
 
 class GeneratorError(ValueError):
@@ -60,6 +60,8 @@ _PLATZHALTER = frozenset({"datum", "beleg", "text", "gegenkonto", "betrag"})
 _CODE = re.compile(r"[0-9]{4}")
 _KOPF = ["code", "text", "zurueckgehalten"]
 STARTZUSTAENDE = ("aufgeklappt", "kasse-offen", "fremdes-konto")  # reihum bei messung-c
+# Nur für messung-c2: nie im Training (Aufnahme und `startzustaende` lehnen sie ab).
+STARTZUSTAENDE_C2 = ("bank-offen", "zwei-register", "kasse-journal", "teilweise-aufgeklappt")
 _MAX_ANZAHL = 9999  # so viele verschiedene Belegnummern K-0001..K-9999 gibt es
 
 
@@ -267,6 +269,8 @@ def erzeuge(
             zustand: str | None = startzustaende[(number - 1) % len(startzustaende)]
         elif split == "messung-c":
             zustand = STARTZUSTAENDE[(number - 1) % len(STARTZUSTAENDE)]
+        elif split == "messung-c2":
+            zustand = STARTZUSTAENDE_C2[(number - 1) % len(STARTZUSTAENDE_C2)]
         else:
             zustand = None
         plan_ref = zustandsplaene[zustand][0] if zustand in zustandsplaene else base_plan
