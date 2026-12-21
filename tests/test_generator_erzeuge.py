@@ -16,6 +16,8 @@ import pytest
 
 from click_agent import cli
 from click_agent.generator import (
+    STARTZUSTAENDE,
+    STARTZUSTAENDE_C2,
     GeneratorError,
     Split,
     erzeuge,
@@ -48,9 +50,12 @@ def _erzeuge(out: Path, split: Split = "training", anzahl: int = 5, seed: int = 
     )
 
 
-def _mit_startzustand(split: str) -> bool:
-    """Nur `messung-c` gibt einen Startzustand vor (docs/SPEC-MESSREIHE.md, Abschnitt 8)."""
-    return split == "messung-c"
+def _startzustaende(split: str) -> tuple[str, ...]:
+    """Erlaubte Startzustände des Splits; leer, wenn der Split keinen vorgibt.
+
+    `messung-c` (docs/SPEC-MESSREIHE.md, Abschnitt 8) und `messung-c2` geben einen Startzustand vor.
+    """
+    return {"messung-c": STARTZUSTAENDE, "messung-c2": STARTZUSTAENDE_C2}.get(split, ())
 
 
 def _werte_zeilen(out: Path) -> list[dict[str, object]]:
@@ -109,8 +114,11 @@ def test_generated_tasks_load_and_keep_base_settings(tmp_path: Path, split: Spli
         task = load_task_file(out / "tasks" / f"{task_id}.json")
         assert task.task.id == task_id
         assert task.title == f"Barbuchung {task_id}"
-        # messung-c hängt den Startzustand an (eigene Tests: test_generator_messung_c.py).
-        extra = (task.launch[-1],) if _mit_startzustand(split) else ()
+        # messung-c/-c2 hängen den Startzustand an (eigene Tests: test_generator_messung_c*.py).
+        zustaende = _startzustaende(split)
+        extra = (task.launch[-1],) if zustaende else ()
+        if zustaende:
+            assert task.launch[-1] in zustaende
         assert task.launch == (basis.launch[0], task_id, *extra)
         assert task.task.screen == basis.task.screen
         assert task.task.allowed_kinds == basis.task.allowed_kinds
@@ -175,8 +183,11 @@ def test_werte_jsonl_matches_tasks_and_split_pools(tmp_path: Path, split: Split)
     zeilen = _werte_zeilen(out)
     assert [z["id"] for z in zeilen] == ids
     for zeile in zeilen:
-        extra = {"startzustand"} if _mit_startzustand(split) else set()
+        zustaende = _startzustaende(split)
+        extra = {"startzustand"} if zustaende else set()
         assert set(zeile) == {"id", "split", "auftrag", "werte"} | extra
+        if zustaende:
+            assert zeile["startzustand"] in zustaende
         assert zeile["split"] == split
         auftrag = zeile["auftrag"]
         werte = zeile["werte"]
