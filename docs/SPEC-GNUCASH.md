@@ -129,3 +129,14 @@ Klasse `SqliteGoalCheck(path: Path, checks: tuple[...], *, timeout: float = 2.0)
 - **Register-Seiten:** Sie setzen immer `RegisterType=Account`, `AccountGuid`, `AccountName`, `RegisterStyle=Ledger` und `DoubleLineMode=false`. Ein fehlender `RegisterStyle` gilt im Quellcode als Absturzrisiko.
 - **Dialog „Seit letztem Aufruf“:** abgeschaltet über einen gsettings-Override (`org.gnucash.GnuCash.dialogs.sxs.since-last-run`: `show-at-file-open=false`, `show-notify-window-at-file-open=false`), neben dem bereits abgeschalteten Tipp des Tages.
 - **Vorab-Probe ohne Modell:** Jeder Startzustand wird einmal gestartet und per Screenshot geprüft, bevor gemessen wird.
+
+**Messung C2: vier weitere Startzustände (2026-12-21).** Sie dienen nur der Messung und kommen nie im Training vor: Der Generator lehnt sie beim Split `training` ab, `record --startzustand` ebenso. `start.sh` akzeptiert sie. Die Vorab-Probe per Screenshot gilt auch hier.
+
+| Startzustand | Inhalt |
+|---|---|
+| `bank-offen` | wie `kasse-offen`, aber Register „1200 Bankkonto“ |
+| `zwei-register` | drei Seiten: Konten, Register 1000 Kasse, Register 4910 Porto; Porto aktiv (`PageOrder=3;2;1;`) |
+| `kasse-journal` | wie `kasse-offen`, mit `RegisterStyle=Journal` |
+| `teilweise-aufgeklappt` | nur Tab Konten, nur die oberste Ebene aufgeklappt |
+
+Auswertung: `docs/SPEC-MESSREIHE.md`, Abschnitt 10.

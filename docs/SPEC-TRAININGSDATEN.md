@@ -152,6 +152,7 @@ Version 1.5 · Stand 2026-12-20
 - **Ergebnis:** 110 Schritte, rund 5 h auf RTX 4000 SFF Ada (20 GB), 14,1 GB VRAM. eval_loss 0,347 → 0,066, Token-Genauigkeit 91,5 % → 97,5 %. Checkpoint 110 wird als Adapter `owl-ft` verwendet (Bereitstellung: `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 12). Messung: `docs/SPEC-MESSREIHE.md`, Abschnitt 7.
 
 ## 7a. Zweite Runde (geplant, 2026-12-20)
+- **Status:** Training 2 läuft seit 2026-12-21 (1 Epoche, ca. 143 Schritte, Daten Sammlung 1+2: 2288 train, 116 val); Ergebnis folgt.
 - **Probelauf vor neuen Vorführungen:** 10 Aufgaben je Startzustand (30) mit dem Basisplan als Hinweis sammeln (`--ein-plan`, Wächter, Filter nach Erfolg wie Sammlung 1). Wo genug gelingt (Richtwert ≥ 3/10), wird mit dem Basisplan weiter gesammelt; nur für Zustände mit zu wenig Erfolgen nimmt der Nutzer eine Vorführung auf. Grund: Das Modell passt den Weg selbst an, die Herkunftsregel bleibt erfüllt (Plan vom Nutzer, Aktionen von GUI-Owl), und Vorführungen werden nur wo nötig aufgenommen.
 - **Vorführungen:** höchstens 3, je eine pro Startzustand mit zu geringer Erfolgsquote im Probelauf (Abschnitt 3).
 - **Sammlung:** 90 neue Aufgaben (30 je Startzustand) zusätzlich zur Sammlung 1.
@@ -160,7 +161,7 @@ Version 1.5 · Stand 2026-12-20
 - Begründung: `docs/PROTOKOLL.md`, Eintrag 2026-12-20 (zweite Runde).
 
 ## 8. Entscheidungen
-- Keine Messreihe mit Sonnet.
+- Keine Messreihe mit Sonnet. Für den Vergleich lief Sonnet 5.5 einmal auf den 30 A-Aufgaben (`docs/SPEC-MESSREIHE.md`, Abschnitt 11). Die Herkunftsregel bleibt: Sonnet-Läufe sind nie Trainingsdaten.
 - Nachtraining statt Modellwechsel.
 - Anleitung mit Klicks.
 - Aufzeichnung statt selbst geschriebener Anleitung.

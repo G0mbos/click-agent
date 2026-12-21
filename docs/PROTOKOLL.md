@@ -18,6 +18,22 @@
 
 ---
 
+## 2026-12-21 – Sonnet-Vergleich, Messung C2, Serverkosten, Ablauf für Lauf 2
+**Problem:** Für den Vergleich lokal gegen Sonnet 5.5 fehlten Zahlen auf denselben Aufgaben. Messung C ist nach Training 2 keine Generalisierung mehr, weil Training 2 die bisherigen C-Startzustände enthält. Wiederholungen bei temperature 0 liefern vermutlich identische Läufe. Die Hardware des GPU-Servers war einer falschen Hetzner-Klasse zugeordnet. Der Ablauf Generator, Sandbox, Video und Ergebnis war manuell.
+**Ansätze:** Für das Budget je Sonnet-Aufgabe der bisherige Deckel von 0,30 $ oder ein höherer Deckel. Für Messung C die bisherigen Startzustände oder neue.
+**Gewählt:** Die Maßnahmen im Einzelnen.
+- **Sonnet-Vergleich:** Dieselben 30 A-Aufgaben (Generator-Split `messung-a`, Seed 101, Werte identisch mit Messung 1), Sonnet 5.5 ohne Plan. Budget je Aufgabe 2,00 $ und 600 s, höchstens 30 Schritte wie lokal, Gesamtdeckel 20 $ (fail closed). Grund: Der Deckel von 0,30 $ brach Sonnet mitten in der Aufgabe ab.
+- **Kennzahlen:** Erfolg = Exit 0 und richtige Buchungsrichtung per Datenbank. Dauer aus den Ereigniszeitstempeln, ohne rund 15 s Containerstart.
+- **Hybrid:** Nur als Abschätzung aus den gleichen Aufgaben: lokal zuerst, Sonnet nur für die lokal gescheiterten. Das setzt voraus, dass ein Misserfolg erkennbar ist.
+- **Wiederholungen:** Bei temperature 0 sind Wiederholungen identisch (Messung E: je Aufgabe 3-mal dasselbe Ergebnis). Messung E und andere Messungen laufen künftig nur 1-mal. Grund: Wiederholungen kosten Zeit, ohne neue Information.
+- **Serverkosten:** Die Hardware (RTX 4000 SFF Ada, 20 GB) entspricht dem Hetzner GEX44, nicht dem GEX45. Der GEX45 hat eine RTX PRO 4000 Blackwell (24 GB) und kostet 214 € je Monat netto plus 209 € Setup (Stand 2026-12-21). Die Kosten je Erfolg lokal sind eine Rechnung mit Annahmen im Bericht `docs/BERICHT.md`.
+- **Messung C2:** Vier Startzustände, die in keiner Trainingsrunde vorkamen (`bank-offen`, `zwei-register`, `kasse-journal`, `teilweise-aufgeklappt`), Split `messung-c2`, 20 Aufgaben, je 5 reihum. Grund: Training 2 enthielt die bisherigen C-Zustände. Die neuen Zustände sind für den Split `training` gesperrt (Generator und `record --startzustand`). Definition: `docs/SPEC-GNUCASH.md`, Abschnitt 13.
+- **Ablauf:** Das Skript `scripts/barbuchung_demo.sh` führt Generator, Sandbox, Video und Ergebnis vollautomatisch aus, entwickelt test-first.
+- **Plan für Lauf 2:** Messung von höchstens 1 h mit 3 parallelen Läufen: A mit 30 Aufgaben (Seed 101), C2 mit 20, E 1-mal. B, D und die C-Kontrolle entfallen, ihre Werte aus Lauf 1 bleiben als solche gekennzeichnet. Die Dauer wird zusätzlich an Einzelläufen gemessen, weil Parallelität sie verfälscht.
+- **Demo-Video:** Es liegt im Repo unter `docs/media/`, mit Ausnahme in `.gitignore` für `docs/media/*.mp4`.
+**Verworfen:** Der Deckel von 0,30 $ für Sonnet, weil er Läufe vor dem Ende abbrach. Messung C mit den bisherigen Zuständen, weil sie nach Training 2 keine unbekannten Zustände mehr prüft.
+**Ergebnis:** Sonnet 5.5 ohne Plan 28/30 (Wilson-95 %: 79–98 %), Median 40 s, 9 Schritte, 1,89 $ gesamt, 0,067 $ je Erfolg. Lokal `owl-ft` 23/30 (59–88 %), 98 s, 17 Schritte. Beide Sonnet-Fehlschläge: Großschreibung „Nicht“ durch die Autovervollständigung von GnuCash, Buchung sonst richtig; dieselben zwei Aufgaben scheiterten auch lokal. Hybrid (Abschätzung): 28/30, Sonnet-Kosten nur für die 7 lokal gescheiterten Aufgaben 0,51 $ (0,018 $ je Erfolg). Details: `docs/SPEC-MESSREIHE.md`.
+
 ## 2026-12-21 – D3 ohne Bestätigungsdialog
 **Problem:** Die Bestätigung jedes `doku`-Schreibzugriffs im Dialog verhindert längere autonome Arbeitsphasen (Messung, Bericht, Setup-Doku ohne Anwesenheit).
 **Gewählt:** `doku` darf ohne Dialog schreiben (allow), alle anderen Agenten bleiben gesperrt (deny D3). Grund: autonomes Arbeiten; der Inhalt bleibt durch die Rolle `doku` und R2 begrenzt.

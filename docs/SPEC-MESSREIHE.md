@@ -1,5 +1,5 @@
 # Spezifikation: Messreihe und Metriken (M3b, Baustein 15)
-Version 1.4 · Stand 2026-12-20
+Version 1.5 · Stand 2026-12-21
 
 **Grundlagen:**
 - Zielprogramm und Zielprüfung: `docs/SPEC-GNUCASH.md` (Baustein 14).
@@ -7,10 +7,11 @@ Version 1.4 · Stand 2026-12-20
 - Entscheidung Haiku statt Sonnet und Kostendeckel: `docs/PROTOKOLL.md`, Eintrag 2026-12-10 „Entscheidungen: Wissensdatei, Datenschutz, Dialoge, Messreihe“.
 
 ## 1. Zweck
-- GUI-Owl (lokal) und Claude Haiku 5.5 werden 1:1 auf denselben 10 GnuCash-Aufgaben verglichen, je 5 Läufe, wiederholbar und mit Metriken.
+- Ursprünglicher Plan: GUI-Owl (lokal) und Claude Haiku 5.5 werden 1:1 auf denselben 10 GnuCash-Aufgaben verglichen, je 5 Läufe, wiederholbar und mit Metriken. Stand 2026-12-21: Der Vergleich läuft auf der Barbuchung gegen Sonnet 5.5 (Abschnitt 11); die Haiku-Messreihe ist zurückgestellt.
 - Haiku statt Sonnet, weil es günstiger ist. Gesamtkosten höchstens 5 $.
 - Erfasst werden zuerst 4 der 6 Messwerte aus `docs/PROJEKT.md`: Task Success Rate, Execution Time, Number of Steps, Cost per Task.
-- Action Accuracy und Recovery Rate werden später definiert. Bis dahin gibt es zwei Hilfswerte: Stillstand-Anteil und Verteilung der Endursachen.
+- Action Accuracy = Einzelschritt-Genauigkeit auf den Val-Schritten (Abschnitt 7 dieser Datei, „Validierung Einzelschritte“: 57 Schritte, Basismodell 12/57, `owl-ft` 51/57). Recovery = Erfolg nach einer abgelehnten Erfolgsmeldung (`goal_not_met`) im selben Lauf.
+- Zwei Hilfswerte: Stillstand-Anteil und Verteilung der Endursachen.
 
 ## 2. Modellwahl im Container
 - `sandbox/entrypoint.sh` liest die Umgebungsvariable `CLICK_AGENT_MODEL` und reicht sie bei Aufgabenläufen als `--model` an `python -m click_agent run` weiter.
@@ -160,6 +161,8 @@ Messung des nachtrainierten Adapters `owl-ft` (Training: `docs/SPEC-TRAININGSDAT
 ## 9. Ergebnis Messung E: Regression (2026-12-20)
 11 ältere Aufgaben (10 GnuCash-Aufgaben aus der Messreihe, Taschenrechner), je 3 Läufe ohne Anleitung, Adapter `owl-ft` gegen Basismodell.
 
+**Hinweis (2026-12-21):** Bei temperature 0 waren die 3 Läufe je Aufgabe identisch. Wiederholungen bringen keine neue Information; E und andere Messungen laufen künftig nur 1-mal.
+
 | Aufgabe | owl-ft | Basismodell |
 |---|---|---|
 | Taschenrechner | 3/3 | 3/3 |
@@ -178,3 +181,27 @@ Messung des nachtrainierten Adapters `owl-ft` (Training: `docs/SPEC-TRAININGSDAT
 - **Deutung:** Keine Verschlechterung beim Taschenrechner. Der gelernte Ablauf überträgt sich auf gleichartige Barbuchungen mit anderen Konten. Abläufe, die nicht trainiert wurden, schafft ohne Anleitung keines der Modelle.
 - **Porto:** Bei dieser anders formulierten Aufgabe buchte das nachtrainierte Modell alle Felder richtig, aber in allen 3 Läufen in die vertauschte Richtung (Kasse +8,50), in einem Lauf zusätzlich ein neues Konto.
 - **Folge:** Richtungsprüfung in der Zielprüfung (`docs/SPEC-GNUCASH.md`, Abschnitt 12). Die zweite Trainingsrunde soll die vertauschte Richtung als Fehlerklasse berücksichtigen.
+
+## 10. Messung C2 (Lauf 2, 2026-12-21)
+- **Zweck:** Generalisierung auf Startzustände, die in keiner Trainingsrunde vorkamen. Messung C ist nach Training 2 dafür nicht mehr geeignet, weil Training 2 die dort gemessenen Zustände enthält.
+- **Generator:** `--split messung-c2`, n=20, Zustände reihum (`bank-offen`, `zwei-register`, `kasse-journal`, `teilweise-aufgeklappt`), je 5 Aufgaben. Definition der Zustände: `docs/SPEC-GNUCASH.md`, Abschnitt 13. Beim Split `training` sind sie gesperrt.
+- **Auswertung:** wie Messung C (Treffer, Quote, Wilson-95-%-Intervall), zusätzlich je Startzustand.
+- **Ergebnis:** folgt.
+
+## 11. Vergleich mit Sonnet 5.5 (Messung A, 2026-12-21)
+- **Aufbau:** Dieselben 30 A-Aufgaben (Generator-Split `messung-a`, Seed 101, Werte identisch mit Messung 1), Sonnet 5.5 ohne Plan.
+- **Budget:** je Aufgabe 2,00 $ und 600 s, höchstens 30 Schritte wie lokal; Gesamtdeckel 20 $, fail closed. Der bisherige Deckel von 0,30 $ brach Sonnet mitten in der Aufgabe ab.
+- **Kennzahlen:** Erfolg = Exit 0 und richtige Buchungsrichtung per Datenbank. Dauer aus den Ereigniszeitstempeln, ohne rund 15 s Containerstart.
+
+| | Sonnet 5.5 (ohne Plan) | lokal `owl-ft` |
+|---|---|---|
+| Erfolge | 28/30 | 23/30 |
+| Wilson-95 % | 79–98 % | 59–88 % |
+| Dauer (Median) | 40 s | 98 s |
+| Schritte | 9 | 17 |
+| Kosten gesamt | 1,89 $ | – |
+| Kosten je Erfolg | 0,067 $ | Rechnung mit Annahmen in `docs/BERICHT.md` |
+
+- **Fehlerursache Sonnet:** Beide Fehlschläge hatten die Großschreibung „Nicht“ durch die Autovervollständigung von GnuCash; die Buchung war sonst richtig. Dieselben zwei Aufgaben scheiterten auch lokal.
+- **Hybrid (Abschätzung aus denselben Aufgaben):** 28/30. Sonnet-Kosten nur für die 7 lokal gescheiterten Aufgaben: 0,51 $ (0,018 $ je Erfolg). Das setzt voraus, dass der Misserfolg erkennbar ist.
+- **Bericht:** `docs/BERICHT.md`.
