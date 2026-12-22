@@ -92,6 +92,8 @@ class Placeholder(_Model):
     format: Literal["datum", "betrag"] | None = None
     muster: str | None = None
     vorgabe: str | None = None
+    # SPEC-PLANER, 16; bei false nicht ausgegeben, damit geschriebene Pläne gleich bleiben.
+    angleichen: bool = Field(default=False, exclude_if=lambda angleichen: not angleichen)
 
     @field_validator("muster")
     @classmethod
@@ -198,6 +200,7 @@ class ResolvedPlan(_Model):
     name: str
     steps: tuple[TypeText | Key | Wait | GroundStep, ...]
     auftrag: str | None = None
+    angleichen: tuple[str, ...] = ()
 
 
 class PlanError(ValueError):
