@@ -12,7 +12,7 @@ import base64
 import json
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from decimal import Decimal
 from typing import Final, Literal, Protocol
 
@@ -287,6 +287,19 @@ def to_screen(coordinate: object, screen: ScreenSize) -> Point:
     )
 
 
+def to_coordinate(point: Point, screen: ScreenSize) -> tuple[int, int]:
+    """Umkehrung von `to_screen`: kleinste `(x, y)` aus 0-1000, die genau `point` trifft.
+
+    `ValueError`, wenn keine Koordinate den Punkt trifft (z. B. Pixel, die `to_screen` überspringt).
+    """
+    x = -(-point.x * 1000 // screen.width)
+    y = -(-point.y * 1000 // screen.height)
+    if to_screen([x, y], screen) != point:
+        msg = "Punkt ist mit keiner Koordinate 0-1000 genau erreichbar"
+        raise ValueError(msg)
+    return x, y
+
+
 def _text(arguments: Mapping[str, object]) -> str:
     value = arguments.get("text")
     if not isinstance(value, str):
@@ -325,6 +338,28 @@ def _wait_seconds(arguments: Mapping[str, object]) -> float:
     if "time" not in arguments:
         return 1.0
     return _number(arguments["time"])
+
+
+_HIGH_BYTE_RUN: Final = re.compile(r"(?:%[89A-Fa-f][0-9A-Fa-f])+")
+
+
+def decode_percent_utf8(text: str, goal: str) -> str:
+    """Prozentkodierte Umlaute zurückwandeln (SPEC-GUI-OWL-ADAPTER, Abschnitt 13).
+
+    Ersetzt jede längste Folge von `%XX` mit Bytes ab 0x80, wenn sie gültiges UTF-8 ergibt und
+    nicht wörtlich im Aufgabentext steht; sonst bleibt die ganze Folge unverändert.
+    """
+
+    def decode(match: re.Match[str]) -> str:
+        run = match.group(0)
+        if run in goal:
+            return run
+        try:
+            return bytes.fromhex(run.replace("%", "")).decode("utf-8")
+        except UnicodeDecodeError:
+            return run
+
+    return _HIGH_BYTE_RUN.sub(decode, text)
 
 
 def _map_action(
@@ -387,7 +422,7 @@ def _translate_api_error(error: openai.APIError) -> DecisionError | GuiOwlFatalE
     return DecisionError(f"Vorübergehender API-Fehler: {description}")
 
 
-class _Step(BaseModel):
+class StepMemory(BaseModel):
     """Was der Adapter von einem Schritt behält."""
 
     image: bytes | None
@@ -414,15 +449,79 @@ def _note(record: StepRecord | None) -> str:
         return f"(not executed: {record.detail})"
     if record.outcome is StepOutcome.GOAL_NOT_MET:
         return _NOT_FINISHED
+    if record.outcome is StepOutcome.NO_PROGRESS and record.cycle_steps is not None:
+        return (
+            f"(no progress? the screen looks the same as {record.cycle_steps} steps ago; "
+            "if those steps had no effect, try a different way)"
+        )
     if record.outcome is StepOutcome.HUMAN_ANSWER:
         return f"Answer from the user: {record.detail}"
     return ""
 
 
-def _step_line(number: int, step: _Step, record: StepRecord | None) -> str:
-    line = f"Step {number}: {step.action_text or _NO_ACTION}"
+def _unasked_wait(step: StepMemory, record: StepRecord | None) -> Wait | None:
+    """Die Wait-Aktion eines Platzhalter-Schritts (Adapter nicht gefragt), sonst None."""
+    if step.raw or step.action_text or record is None:
+        return None
+    return record.action if isinstance(record.action, Wait) else None
+
+
+def wait_text(wait: Wait) -> str:
+    return f"Wait {wait.seconds!r} seconds."
+
+
+def wait_reply(wait: Wait) -> str:
+    call = {"name": "computer_use", "arguments": {"action": "wait", "time": wait.seconds}}
+    return f"Action: {wait_text(wait)}\n<tool_call>\n{json.dumps(call)}\n</tool_call>"
+
+
+def _step_line(number: int, step: StepMemory, record: StepRecord | None) -> str:
+    wait = _unasked_wait(step, record)
+    line = f"Step {number}: {wait_text(wait) if wait else step.action_text or _NO_ACTION}"
     note = _note(record)
     return f"{line} {note}" if note else line
+
+
+def build_messages(
+    *,
+    goal: str,
+    steps: Sequence[StepMemory],
+    history: Sequence[StepRecord],
+    png: bytes,
+    hint: str | None,
+    image_window: int,
+) -> list[dict[str, object]]:
+    """Nachrichten an das Modell (OpenAI-Format); auch der Trainingsdaten-Export nutzt sie."""
+    window = image_window - 1
+    start = max(len(history) - window, 0) if window > 0 else len(history)
+    previous = [_step_line(i + 1, steps[i], history[i]) for i in range(start)]
+    instruction = (
+        f"{_USER_INTRO}\n\nInstruction: {goal} {DATA_SENTENCE}\n\n"
+        f"Previous actions:\n{chr(10).join(previous) if previous else 'None'}"
+    )
+    messages: list[dict[str, object]] = [{"role": "system", "content": SYSTEM_PROMPT}]
+    for index in range(start, len(history)):
+        content: list[dict[str, object]] = []
+        if index == start:
+            content.append(_text_part(instruction))
+        elif note := _note(history[index - 1]):
+            content.append(_text_part(note))
+        step = steps[index]
+        content.append(_image_part(step.image))
+        messages.append({"role": "user", "content": content})
+        wait = _unasked_wait(step, history[index])
+        reply = wait_reply(wait) if wait else step.raw or _NO_REPLY
+        messages.append({"role": "assistant", "content": reply})
+    final: list[dict[str, object]] = []
+    if start == len(history):
+        final.append(_text_part(instruction))
+    elif note := _note(history[-1]):
+        final.append(_text_part(note))
+    if hint:
+        final.append(_text_part(f"Hint for this step: {hint}"))
+    final.append(_image_part(png))
+    messages.append({"role": "user", "content": final})
+    return messages
 
 
 def _usage(prompt: int, completion: int) -> Usage:
@@ -436,7 +535,7 @@ class GuiOwlDecider:
         self._config = config
         self._client = client
         self._scaler = scaler
-        self._steps: list[_Step] = []
+        self._steps: list[StepMemory] = []
         self._mouse: Point | None = None
 
     def decide(self, ctx: DecisionContext) -> Decision:
@@ -446,13 +545,13 @@ class GuiOwlDecider:
             self._mouse = None
         del self._steps[len(history) :]
         while len(self._steps) < len(history):  # Schritt ohne eigenen Eintrag: Platzhalter
-            self._steps.append(_Step(image=None))
+            self._steps.append(StepMemory(image=None))
         if ctx.observation.size != ctx.task.screen:
             msg = "Die Größe der Beobachtung weicht vom Bildschirm der Aufgabe ab"
             raise DecisionError(msg)
         geometry = ScreenGeometry.for_screen(ctx.task.screen)
         png = self._scaler.scale(ctx.observation.image, geometry.image)
-        current = _Step(image=png)
+        current = StepMemory(image=png)
         messages = self._build_messages(ctx, png)
         try:
             return self._ask(ctx, messages, current)
@@ -463,33 +562,14 @@ class GuiOwlDecider:
                 old.image = None
 
     def _build_messages(self, ctx: DecisionContext, png: bytes) -> list[dict[str, object]]:
-        history = ctx.history
-        window = self._config.image_window - 1
-        start = max(len(history) - window, 0) if window > 0 else len(history)
-        previous = [_step_line(i + 1, self._steps[i], history[i]) for i in range(start)]
-        instruction = (
-            f"{_USER_INTRO}\n\nInstruction: {ctx.task.goal} {DATA_SENTENCE}\n\n"
-            f"Previous actions:\n{chr(10).join(previous) if previous else 'None'}"
+        return build_messages(
+            goal=ctx.task.goal,
+            steps=self._steps,
+            history=ctx.history,
+            png=png,
+            hint=ctx.hint,
+            image_window=self._config.image_window,
         )
-        messages: list[dict[str, object]] = [{"role": "system", "content": SYSTEM_PROMPT}]
-        for index in range(start, len(history)):
-            content: list[dict[str, object]] = []
-            if index == start:
-                content.append(_text_part(instruction))
-            elif note := _note(history[index - 1]):
-                content.append(_text_part(note))
-            step = self._steps[index]
-            content.append(_image_part(step.image))
-            messages.append({"role": "user", "content": content})
-            messages.append({"role": "assistant", "content": step.raw or _NO_REPLY})
-        final: list[dict[str, object]] = []
-        if start == len(history):
-            final.append(_text_part(instruction))
-        elif note := _note(history[-1]):
-            final.append(_text_part(note))
-        final.append(_image_part(png))
-        messages.append({"role": "user", "content": final})
-        return messages
 
     def _complete(self, messages: list[dict[str, object]]) -> ChatCompletion:
         params: dict[str, object] = {
@@ -504,7 +584,7 @@ class GuiOwlDecider:
             raise _translate_api_error(error) from None
 
     def _ask(
-        self, ctx: DecisionContext, messages: list[dict[str, object]], current: _Step
+        self, ctx: DecisionContext, messages: list[dict[str, object]], current: StepMemory
     ) -> Decision:
         prompt_tokens = 0
         completion_tokens = 0
@@ -542,6 +622,8 @@ class GuiOwlDecider:
             except ValueError as error:
                 msg = f"Aktion nicht umsetzbar: {error}"
                 raise DecisionError(msg, usage) from None
+            if isinstance(action, TypeText):  # nur die ausgeführte Aktion, nicht die Rohantwort
+                action = TypeText(text=decode_percent_utf8(action.text, ctx.task.goal))
             rationale = parsed.action_text
             if parsed.extra_calls:
                 rationale = f"{rationale} {_EXTRA_CALLS_NOTE}".strip()

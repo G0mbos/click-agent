@@ -12,6 +12,7 @@ dependencies = [
     "playwright==1.65.3",
     "pydantic>=2",
     "pydantic-settings>=2.16,<3",
+    "pyyaml>=6.0.4",
     "starlette==1.10.0",
     "uvicorn==0.55.0",
     "websockets==17.4",
@@ -26,6 +27,7 @@ dev = [
     "pytest",
     "pytest-cov",
     "ruff",
+    "types-pyyaml>=6.0.12.20261206",
 ]
 
 [build-system]
@@ -84,11 +86,48 @@ only_mutate = [
     "src/click_agent/core/*",
     "src/click_agent/record/*",
     "src/click_agent/deciders/*",
+    "src/click_agent/planfile.py",
+    "src/click_agent/taskfile.py",
+    "src/click_agent/ui/plan.py",
+    "src/click_agent/values.py",
+    "src/click_agent/assign.py",
+    "src/click_agent/sandbox/goal.py",
+    "src/click_agent/plancreate.py",
 ]
+# Tests lesen sandbox/ (Aufgaben, Pläne); mutmut kopiert sie sonst nicht in mutants/.
+also_copy = ["sandbox"]
 # Protocols enthalten keine Logik.
 do_not_mutate = ["src/click_agent/core/protocols.py"]
 # Nur die Laufkern-Tests: tests/hooks braucht .claude/hooks, das mutmut nicht mitkopiert.
-pytest_add_cli_args_test_selection = ["tests/core", "tests/domain", "tests/record", "tests/deciders"]
+pytest_add_cli_args_test_selection = [
+    "tests/core",
+    "tests/domain",
+    "tests/record",
+    "tests/deciders",
+    "tests/test_planfile.py",
+    "tests/test_taskfile_plan.py",
+    "tests/test_plan_auftrag.py",
+    "tests/test_taskfile_auftrag.py",
+    "tests/test_plan_angleichen.py",
+    "tests/ui/test_ui_plan_decider.py",
+    "tests/ui/test_plan.py",
+    "tests/sandbox/test_plan_files.py",
+    "tests/test_values.py",
+    "tests/test_assign.py",
+    "tests/test_planfile_zuordnen.py",
+    "tests/sandbox/test_sqlite_goal_check.py",
+    "tests/sandbox/test_clipboard_goal_check.py",
+    "tests/sandbox/test_file_goal_check.py",
+    "tests/sandbox/test_sqlite_goal_params.py",
+    "tests/sandbox/test_zuordnen_plan.py",
+    "tests/test_plancreate_anonymize.py",
+    "tests/test_plancreate_draft.py",
+    "tests/test_plancreate_flow.py",
+    "tests/test_plancreate_loop.py",
+    "tests/test_plancreate_mutants.py",
+    "tests/test_plancreate_probe.py",
+    "tests/test_plancreate_save.py",
+]
 # Coverage pro Mutant aus (addopts enthält --cov; "-p no:cov" würde mit Exit 4 abbrechen).
 pytest_add_cli_args = ["--no-cov"]
 

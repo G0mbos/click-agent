@@ -32,6 +32,7 @@ from ui_fakes import (
     template_data,
 )
 
+import click_agent.sandbox.goal as goal_module
 import click_agent.ui.plan as plan_module
 from click_agent.cli import ClipboardGoal, DomGoal, FileGoal, TaskFile
 from click_agent.core.budget import BudgetLimits
@@ -515,9 +516,90 @@ def test_task_file_title_is_optional() -> None:
 def test_sandbox_templates_load_with_titles() -> None:
     # Spezifikation RECHNER 5 und 6: editor.json entfällt, rechner.json kommt dazu.
     # Spezifikation WEB-DOM 5: web.json nutzt Chromium und ein DOM-Ziel statt einer Datei.
+    # Spezifikation GNUCASH 9: Die drei GnuCash-Aufgaben erscheinen automatisch als Vorlagen.
+    # Spezifikation MESSREIHE 4: dazu die sieben neuen GnuCash-Aufgaben der Messreihe.
+    # Spezifikation PLANER 8: dazu die Porto-Buchung mit Plan.
+    # Spezifikation TRAININGSDATEN: dazu die Porto-Buchung mit dem Plan aus der Aufnahme
+    # des Nutzers.
+    gnucash = (
+        "gnucash-porto",
+        "gnucash-porto-plan",
+        "gnucash-porto-nutzer",
+        "gnucash-erloes",
+        "gnucash-lieferant",
+        "gnucash-kunde",
+        "gnucash-konto",
+        "gnucash-tanken",
+        "gnucash-miete",
+        "gnucash-privat",
+        "gnucash-buero-vst",
+        "gnucash-bankgebuehr",
+    )
     loaded = load_templates(repo_root() / "sandbox" / "tasks")
-    assert set(loaded) == {"rechner", "web"}
+    assert set(loaded) == {"rechner", "web", *gnucash}
     assert loaded["web"].title == "Bestellformular (Chromium)"
     assert loaded["rechner"].title == "Taschenrechner (galculator)"
     assert isinstance(loaded["web"].goal, DomGoal)
     assert isinstance(loaded["rechner"].goal, ClipboardGoal)
+    for name in gnucash:
+        assert type(loaded[name].goal).__name__ == "SqliteGoal"
+        assert loaded[name].title is not None
+
+
+# --- SqliteGoal (docs/SPEC-GNUCASH.md, Abschnitte 2 und 9) ----------------------------------------
+
+
+def sqlite_goal_data(path: str = "/out/gnucash/gnucash-porto.gnucash") -> dict[str, object]:
+    return {
+        "kind": "sqlite",
+        "path": path,
+        "checks": [{"query": "SELECT count(*) FROM vendors", "equals": "1"}],
+    }
+
+
+def gnucash_data(path: str = "/out/gnucash/gnucash-porto.gnucash") -> dict[str, object]:
+    return template_data(task_id="gnucash-porto", goal_spec=sqlite_goal_data(path))
+
+
+def test_sqlite_template_under_out_is_accepted(tmp_path: Path) -> None:
+    write(tmp_path / "gnucash-porto.json", gnucash_data())
+    loaded = load_templates(tmp_path)
+    assert set(loaded) == {"gnucash-porto"}
+    assert type(loaded["gnucash-porto"].goal).__name__ == "SqliteGoal"
+
+
+@pytest.mark.parametrize(
+    "goal_path",
+    [
+        "/tmp/x.gnucash",  # noqa: S108
+        "/outside/x.gnucash",
+        "/out",
+        "/out/../etc/passwd",
+        "/out/gnucash/../../opt/gnucash/mandant.gnucash",
+        "/opt/gnucash/mandant.gnucash",
+        "x.gnucash",
+        "out/gnucash/x.gnucash",
+    ],
+)
+def test_sqlite_template_with_path_outside_out_is_rejected(tmp_path: Path, goal_path: str) -> None:
+    write(tmp_path / "gnucash-porto.json", gnucash_data(goal_path))
+    with pytest.raises(ValueError):  # noqa: PT011
+        load_templates(tmp_path)
+
+
+def test_sqlite_template_outside_out_is_rejected_next_to_valid_templates(tmp_path: Path) -> None:
+    write(tmp_path / "rechner.json", rechner_data())
+    write(tmp_path / "editor.json", template_data())
+    write(tmp_path / "gnucash-porto.json", gnucash_data("/tmp/x.gnucash"))  # noqa: S108
+    with pytest.raises(ValueError):  # noqa: PT011
+        load_templates(tmp_path)
+
+
+def test_goal_check_for_sqlite_goal_is_sqlite_goal_check() -> None:
+    sqlite_check_type = getattr(goal_module, "SqliteGoalCheck")  # noqa: B009  (Test-first)
+    tpl = template(task_id="gnucash-porto", goal=EDITOR_GOAL, goal_spec=sqlite_goal_data())
+    plan = build_run_plan(tpl, "gnucash-porto", start_request(EDITOR_GOAL, "gnucash-porto"))
+    runner = RecordingRunner()
+    check = goal_check_for(plan, runner)
+    assert isinstance(check, sqlite_check_type)
+    assert runner.calls == []

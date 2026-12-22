@@ -1,0 +1,54 @@
+{
+  "title": "GnuCash: Porto bar buchen (Plan vom Nutzer vorgeführt)",
+  "task": {
+    "id": "gnucash-porto-nutzer",
+    "goal": "Buche in GnuCash eine Barzahlung für Porto: 8,50 €, Belegdatum 03.11.2026, Belegnummer K-0815, Buchungstext „Briefmarken“, Aufwandskonto 4910 Porto, bezahlt aus 1000 Kasse. Schließe die Buchung mit Enter ab.",
+    "screen": {
+      "width": 1280,
+      "height": 800
+    },
+    "allowed_kinds": [
+      "click",
+      "type_text",
+      "key",
+      "wait"
+    ],
+    "confirm_rules": [],
+    "forbidden_windows": ["Neues Konto", "Neue Konten", "Konto bearbeiten"]
+  },
+  "goal": {
+    "kind": "sqlite",
+    "path": "/out/gnucash/gnucash-porto-nutzer.gnucash",
+    "checks": [
+      {
+        "query": "SELECT count(*) FROM transactions WHERE num='K-0815'",
+        "equals": "1"
+      },
+      {
+        "query": "SELECT t.description, substr(t.post_date,1,10), a.code, s.value_num*100/s.value_denom FROM transactions t JOIN splits s ON s.tx_guid=t.guid JOIN accounts a ON a.guid=s.account_guid WHERE t.num='K-0815' ORDER BY a.code",
+        "equals": "Briefmarken|2026-11-03|1000|-850;Briefmarken|2026-11-03|4910|850"
+      }
+    ]
+  },
+  "launch": [
+    "/app/sandbox/gnucash/start.sh",
+    "gnucash-porto-nutzer"
+  ],
+  "startup_seconds": 10,
+  "budget": {
+    "max_steps": 30,
+    "max_cost_usd": "0.30",
+    "max_seconds": 300
+  },
+  "plan": {
+    "file": "barbuchung-nutzer.yaml",
+    "name": "barbuchung_nutzer",
+    "values": {
+      "datum": "03.11.2026",
+      "beleg": "K-0815",
+      "text": "Briefmarken",
+      "gegenkonto": "4910",
+      "betrag": "8,50"
+    }
+  }
+}

@@ -7,9 +7,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from click_agent.core._loop import LoopDetector
+from click_agent.core._loop import CycleDetector, LoopDetector
 from click_agent.core.budget import BudgetLimit, BudgetLimits, BudgetTracker
 from click_agent.core.policy import Allow, Confirm, Deny, PolicyLimits, PolicyVerdict, check
 from click_agent.core.protocols import (
@@ -48,6 +48,7 @@ class EndCause(StrEnum):
     BUDGET_TIME = "budget_time"
     STOPPED_BY_HUMAN = "stopped_by_human"
     GOAL_REJECTED = "goal_rejected"
+    FORBIDDEN_WINDOW = "forbidden_window"
 
 
 class RunConfig(BaseModel):
@@ -58,6 +59,17 @@ class RunConfig(BaseModel):
     loop_threshold: int = 3
     max_consecutive_faults: int = 3
     max_goal_rejections: int = 2
+    # Zyklus-Erkennung (docs/SPEC-ZYKLUS.md, Abschnitt 3)
+    cycle_window: int = Field(default=8, ge=2)
+    cycle_limit: int = Field(default=3, ge=1)
+    cycle_span: int = Field(default=10, ge=1)
+
+    @model_validator(mode="after")
+    def _check_cycle_values(self) -> RunConfig:
+        if self.cycle_limit > self.cycle_span:
+            msg = "cycle_limit darf nicht größer als cycle_span sein"
+            raise ValueError(msg)
+        return self
 
 
 _MAX_ANSWER_CHARS = 2000
@@ -124,6 +136,8 @@ class _Runner:
         self._config = config
         self._budget = BudgetTracker(config.budget, start=deps.clock.now())
         self._loops = LoopDetector(config.loop_threshold)
+        self._cycles = CycleDetector(config.cycle_window, config.cycle_limit, config.cycle_span)
+        self._reuse_observation = False  # nach no_progress gilt die Beobachtung aus VERIFY
         self._state = RunState.INIT
         self._seq = 0
         self._history: list[StepRecord] = []
@@ -273,6 +287,14 @@ class _Runner:
                 "Die Bildschirmgröße weicht von der Aufgabe ab.",
             )
             return None
+        for title in observation.windows:
+            if any(entry in title for entry in self._task.forbidden_windows):
+                self._finish(
+                    RunEvent.FORBIDDEN_WINDOW,
+                    EndCause.FORBIDDEN_WINDOW,
+                    f"Verbotenes Fenster: {title}",
+                )
+                return None
         return observation
 
     def _current_observation(self) -> Observation:
@@ -285,7 +307,9 @@ class _Runner:
 
     def _on_observe(self) -> None:
         self._action = None
-        if self._observe() is None:
+        if self._reuse_observation:
+            self._reuse_observation = False
+        elif self._observe() is None:
             return
         if self._stop_requested():
             return
@@ -458,17 +482,40 @@ class _Runner:
                 question="Der Agent wiederholt dieselbe Aktion ohne Wirkung. Was soll er tun?",
             )
             return
+        cycle = self._cycles.record(action, before=before, after=after.fingerprint)
+        if cycle is not None and cycle[1]:
+            self._replace_last_outcome(StepOutcome.LOOP_DETECTED)
+            self._finish(
+                RunEvent.LOOP_DETECTED,
+                EndCause.LOOP,
+                "Der Agent kehrt wiederholt in frühere Bildschirmzustände zurück (Zyklus).",
+                question="Der Agent dreht sich im Zyklus, der Bildschirm kehrt immer wieder "
+                "zurück. Was soll er tun?",
+            )
+            return
+        detail = ""
+        if cycle is not None:
+            detail = f"Kein Fortschritt: Der Bildschirm gleicht dem von vor {cycle[0]} Schritten."
+            self._replace_last_outcome(StepOutcome.NO_PROGRESS, detail=detail, cycle_steps=cycle[0])
         limit = self._budget.check_before_step(self._deps.clock.now())
         # Der Stopp hat Vorrang vor dem Budget: Es gibt kein (VERIFY, STOPPED), also geht es
         # nach DECIDE weiter, und dort wird der Stopp wirksam (Spezifikation 2 und 13.1).
         if limit is not None and not self._deps.stop_requested():
             self._finish_budget(limit)
+        elif cycle is not None:
+            self._reuse_observation = True
+            self._record(RunEvent.NO_PROGRESS, detail=detail)
         else:
             self._record(RunEvent.VERIFIED)
 
-    def _replace_last_outcome(self, outcome: StepOutcome) -> None:
+    def _replace_last_outcome(
+        self, outcome: StepOutcome, *, detail: str | None = None, cycle_steps: int | None = None
+    ) -> None:
         last = self._history[-1]
-        self._history[-1] = last.model_copy(update={"outcome": outcome})
+        update: dict[str, object] = {"outcome": outcome, "cycle_steps": cycle_steps}
+        if detail is not None:
+            update["detail"] = detail
+        self._history[-1] = last.model_copy(update=update)
 
     def _ask_goal_confirmed(self) -> bool:
         """Fragt den Menschen, ob das Ziel erreicht ist (Spez. 3.4, Punkt 23); fail closed."""

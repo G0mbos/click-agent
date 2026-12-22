@@ -1,0 +1,85 @@
+plans:
+  barbuchung_nutzer:
+    description: Barbuchung im Kassenbuch 1000 Kasse (vom Nutzer vorgeführt)
+    auftrag: "Erfasse eine Barzahlung aus der Kasse (1000) über {betrag} € mit dem Belegdatum {datum} und der Belegnummer {beleg}. Verwende {text} als Buchungstext und buche auf das Aufwandskonto {gegenkonto}."
+    placeholders:
+      datum:
+        beschreibung: Belegdatum
+        format: datum
+      beleg:
+        beschreibung: Belegnummer
+      text:
+        beschreibung: Buchungstext
+        angleichen: true
+      gegenkonto:
+        beschreibung: Kontonummer des Gegenkontos
+      betrag:
+        beschreibung: Geldbetrag
+        format: betrag
+    steps:
+    - kind: click
+      target: The arrow icon next to the "Aktiva" entry in the Konten column.
+      bereich: [2, 171, 19, 191]
+    - kind: click
+      target: the expand arrow next to "Finanzkonten 1" under "Aktiva" in the Konten
+        list
+      bereich: [23, 219, 38, 239]
+    - kind: double_click
+      target: the '1000 Kasse' item under the 'Finanzkonten 1' section in the 'Kontenbezeichnung'
+        column
+      bereich: [58, 240, 179, 262]
+    - kind: type_text
+      text: '{datum}'
+    - kind: click
+      target: the empty cell under the "Nr" column header in the yellow entry row
+      bereich: [114, 176, 169, 199]
+    - kind: type_text
+      text: '{beleg}'
+    - kind: click
+      target: the empty cell in the "Beschreibung" column for the yellow entry row
+      bereich: [170, 176, 428, 199]
+    - kind: type_text
+      text: '{text}'
+    - kind: click
+      target: the wide, empty cell in the yellow entry row, directly to the right
+        of the "Beschreibung" cell, belonging to the "Buchen" column, not the "Buchen"
+        button in the top toolbar
+      bereich: [429, 176, 1265, 199]
+    - kind: type_text
+      text: '{gegenkonto}'
+    - kind: wait
+      seconds: 1.5
+    - kind: click
+      target: 'the blue highlighted account row directly below the yellow booking row, containing the account number {gegenkonto} and its full account path in white text'
+      bereich: [429, 201, 1265, 222]
+    - kind: key
+      keys:
+      - Tab
+    - kind: key
+      keys:
+      - Tab
+    - kind: type_text
+      text: '{betrag}'
+    - kind: key
+      keys:
+      - Return
+    - kind: key
+      keys:
+      - ctrl
+      - s
+    - kind: click
+      target: the small X in the "1000 Kasse" tab at the top
+      bereich: [251, 117, 274, 141]
+    checks:
+    - query: SELECT count(*) FROM transactions WHERE num=:beleg
+      equals: '1'
+    - query: SELECT t.description, strftime('%d.%m.%Y', t.post_date), a.code, replace(printf('%.2f',
+        s.value_num * 1.0 / s.value_denom), '.', ',') FROM transactions t JOIN
+        splits s ON s.tx_guid = t.guid JOIN accounts a ON a.guid = s.account_guid
+        WHERE t.num=:beleg ORDER BY a.code
+      equals: '{text}|{datum}|1000|-{betrag};{text}|{datum}|{gegenkonto}|{betrag}'
+    - query: SELECT count(*) FROM transactions
+      equals: '1'
+    - query: SELECT count(*) FROM accounts
+      equals: '102'
+    quelle: nutzer

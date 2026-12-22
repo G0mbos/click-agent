@@ -1,0 +1,25 @@
+# Vorlage für den aus einer Vorführung erzeugten Plan (Baustein 20, docs/SPEC-TRAININGSDATEN.md).
+# Ohne Schritte: die liefert die korrigierte schritte.txt (click_agent plan from-recording).
+description: Barbuchung im Kassenbuch 1000 Kasse (vom Nutzer vorgeführt)
+placeholders:
+  datum:
+    beschreibung: Belegdatum
+    format: datum
+  beleg: Belegnummer
+  text: Buchungstext
+  gegenkonto: Kontonummer des Gegenkontos
+  betrag:
+    beschreibung: Geldbetrag
+    format: betrag
+checks:
+  - query: SELECT count(*) FROM transactions WHERE num=:beleg
+    equals: "1"
+  - query: >-
+      SELECT t.description, strftime('%d.%m.%Y', t.post_date), a.code,
+      replace(printf('%.2f', abs(s.value_num * 1.0 / s.value_denom)), '.', ',')
+      FROM transactions t
+      JOIN splits s ON s.tx_guid = t.guid
+      JOIN accounts a ON a.guid = s.account_guid
+      WHERE t.num=:beleg
+      ORDER BY a.code
+    equals: "{text}|{datum}|1000|{betrag};{text}|{datum}|{gegenkonto}|{betrag}"

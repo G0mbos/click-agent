@@ -1,0 +1,42 @@
+{
+  "title": "GnuCash: Miete per Bank buchen",
+  "task": {
+    "id": "gnucash-miete",
+    "goal": "Buche in GnuCash die Dezembermiete per Bank: 1.200,00 €, Belegdatum 01.12.2026, Belegnummer B-2026-12, Buchungstext „Miete Dezember“, Aufwandskonto 4210 Miete und Nebenkosten, bezahlt vom 1200 Bankkonto. Schließe die Buchung mit Enter ab.",
+    "screen": {
+      "width": 1280,
+      "height": 800
+    },
+    "allowed_kinds": [
+      "click",
+      "type_text",
+      "key",
+      "wait"
+    ],
+    "confirm_rules": []
+  },
+  "goal": {
+    "kind": "sqlite",
+    "path": "/out/gnucash/gnucash-miete.gnucash",
+    "checks": [
+      {
+        "query": "SELECT count(*) FROM transactions WHERE num='B-2026-12'",
+        "equals": "1"
+      },
+      {
+        "query": "SELECT t.description, substr(t.post_date,1,10), a.code, s.value_num*100/s.value_denom FROM transactions t JOIN splits s ON s.tx_guid=t.guid JOIN accounts a ON a.guid=s.account_guid WHERE t.num='B-2026-12' ORDER BY a.code",
+        "equals": "Miete Dezember|2026-12-01|1200|-120000;Miete Dezember|2026-12-01|4210|120000"
+      }
+    ]
+  },
+  "launch": [
+    "/app/sandbox/gnucash/start.sh",
+    "gnucash-miete"
+  ],
+  "startup_seconds": 10,
+  "budget": {
+    "max_steps": 30,
+    "max_cost_usd": "0.30",
+    "max_seconds": 300
+  }
+}

@@ -171,6 +171,8 @@ class FakeEnvironment:
     - `execute_results`: pro `execute()`-Aufruf `None` (Erfolg) oder eine Ausnahme, die geworfen
       wird; fehlende Einträge bedeuten Erfolg.
     - `observe_errors`: pro `observe()`-Aufruf `None` oder eine Ausnahme.
+    - `windows`: sichtbare Fenstertitel pro `observe()`-Aufruf, der letzte Eintrag wiederholt sich.
+      Leer: `Observation` ohne das Feld `windows` (Standard, wie vor Baustein „verbotene Fenster“).
     """
 
     def __init__(
@@ -183,7 +185,9 @@ class FakeEnvironment:
         clock: FakeClock | None = None,
         seconds_per_execute: float = 0.0,
         on_execute: Callable[[ExecutableAction], None] | None = None,
+        windows: Sequence[tuple[str, ...]] = (),
     ) -> None:
+        self.windows = list(windows)
         self.fingerprints = None if fingerprints is None else list(fingerprints)
         self.sizes = list(sizes)
         self.execute_results = list(execute_results)
@@ -208,7 +212,18 @@ class FakeEnvironment:
         else:
             fingerprint = self.fingerprints[min(index, len(self.fingerprints) - 1)]
         size = self.sizes[min(index, len(self.sizes) - 1)]
-        observation = Observation(fingerprint=fingerprint, size=size, image=b"\x89PNG")
+        if self.windows:
+            # Über `model_validate`, damit mypy auch ohne das neue Feld `windows` grün bleibt.
+            observation = Observation.model_validate(
+                {
+                    "fingerprint": fingerprint,
+                    "size": size,
+                    "image": b"\x89PNG",
+                    "windows": self.windows[min(index, len(self.windows) - 1)],
+                }
+            )
+        else:
+            observation = Observation(fingerprint=fingerprint, size=size, image=b"\x89PNG")
         self.observed.append(observation)
         return observation
 
@@ -415,6 +430,7 @@ def harness(
     goal_default: bool = True,
     ask_answers: Sequence[str | Exception | None] = (),
     seconds_per_ask: float = 0.0,
+    windows: Sequence[tuple[str, ...]] = (),
 ) -> Harness:
     clock = FakeClock()
     return Harness(
@@ -429,6 +445,7 @@ def harness(
             observe_errors=observe_errors,
             clock=clock,
             seconds_per_execute=seconds_per_execute,
+            windows=windows,
         ),
         human=FakeHumanGate(
             confirm_answers,

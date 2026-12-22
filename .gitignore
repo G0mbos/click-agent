@@ -26,6 +26,7 @@ runs/
 logs/
 recordings/
 *.mp4
+!docs/media/*.mp4
 
 # Editor / OS
 .vscode/

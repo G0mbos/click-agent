@@ -1,4 +1,5 @@
 {
+  "idleCompaction": false,
   "hooks": {
     "PreToolUse": [
       {
@@ -11,6 +12,46 @@
             "timeout": 20,
             "onFailure": "block",
             "statusMessage": "Guard prüft Regeln (docs/HARNESS-REGELN.md)"
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/compact_handoff.py", "pre"],
+            "timeout": 30,
+            "statusMessage": "Übergabe-Gliederung für den Compact"
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/compact_handoff.py", "post"],
+            "timeout": 30,
+            "statusMessage": "Übergabedatei schreiben"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/compact_handoff.py", "start"],
+            "timeout": 30,
+            "statusMessage": "Hinweis auf die Übergabedatei"
           }
         ]
       }

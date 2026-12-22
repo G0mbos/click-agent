@@ -1,0 +1,42 @@
+{
+  "title": "GnuCash: Bürobedarf mit Vorsteuer buchen",
+  "task": {
+    "id": "gnucash-buero-vst",
+    "goal": "Buche in GnuCash eine Barzahlung für Bürobedarf mit 19 % Vorsteuer: 119,00 € brutto, Belegdatum 06.11.2026, Belegnummer K-0818, Buchungstext „Bürobedarf“. Teile den Betrag auf: 100,00 € auf 4930 Bürobedarf, 19,00 € auf 1576 Abziehbare VSt. 19% und 119,00 € aus 1000 Kasse. Schließe die Buchung mit Enter ab.",
+    "screen": {
+      "width": 1280,
+      "height": 800
+    },
+    "allowed_kinds": [
+      "click",
+      "type_text",
+      "key",
+      "wait"
+    ],
+    "confirm_rules": []
+  },
+  "goal": {
+    "kind": "sqlite",
+    "path": "/out/gnucash/gnucash-buero-vst.gnucash",
+    "checks": [
+      {
+        "query": "SELECT count(*) FROM transactions WHERE num='K-0818'",
+        "equals": "1"
+      },
+      {
+        "query": "SELECT t.description, substr(t.post_date,1,10), a.code, s.value_num*100/s.value_denom FROM transactions t JOIN splits s ON s.tx_guid=t.guid JOIN accounts a ON a.guid=s.account_guid WHERE t.num='K-0818' ORDER BY a.code",
+        "equals": "Bürobedarf|2026-11-06|1000|-11900;Bürobedarf|2026-11-06|1576|1900;Bürobedarf|2026-11-06|4930|10000"
+      }
+    ]
+  },
+  "launch": [
+    "/app/sandbox/gnucash/start.sh",
+    "gnucash-buero-vst"
+  ],
+  "startup_seconds": 10,
+  "budget": {
+    "max_steps": 30,
+    "max_cost_usd": "0.30",
+    "max_seconds": 300
+  }
+}

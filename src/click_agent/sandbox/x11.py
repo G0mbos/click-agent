@@ -12,6 +12,7 @@ from PIL import Image
 
 from click_agent.core.protocols import ExecutionError, Observation
 from click_agent.domain.actions import (
+    MODIFIERS,
     Click,
     Drag,
     ExecutableAction,
@@ -24,6 +25,18 @@ from click_agent.domain.task import ScreenSize
 from click_agent.sandbox.commands import CommandError, CommandRunner
 
 SCREENSHOT_COMMAND: tuple[str, ...] = ("import", "-window", "root", "png:-")
+
+WINDOW_TITLES_COMMAND: tuple[str, ...] = (
+    "xdotool",
+    "search",
+    "--onlyvisible",
+    "--name",
+    ".",
+    "getwindowname",
+    "%@",
+)
+# Meldung von SubprocessRunner bei Exit-Code 1 und leerem stderr (xdotool: kein Fenster gefunden).
+_NOTHING_FOUND = "xdotool: Exit-Code 1: "
 
 _LETTERS_DIGITS = "abcdefghijklmnopqrstuvwxyz0123456789"
 
@@ -61,7 +74,6 @@ XDOTOOL_KEYS: dict[str, str] = {
 
 
 _BUTTONS = {"left": "1", "middle": "2", "right": "3"}
-_MODIFIERS = ("ctrl", "alt", "shift", "super")
 _XDOTOOL = "xdotool"
 
 
@@ -69,8 +81,8 @@ def _chord(keys: tuple[str, ...]) -> str:
     unknown = [k for k in keys if k not in XDOTOOL_KEYS]
     if unknown:
         raise ValueError(f"Unbekannte Taste: {unknown[0]!r}")
-    modifiers = [m for m in _MODIFIERS if m in keys]
-    others = [k for k in keys if k not in _MODIFIERS]
+    modifiers = [m for m in MODIFIERS if m in keys]
+    others = [k for k in keys if k not in MODIFIERS]
     return "+".join(XDOTOOL_KEYS[k] for k in (*modifiers, *others))
 
 
@@ -172,7 +184,20 @@ class X11Environment:
     def observe(self) -> Observation:
         png = self._runner.run(SCREENSHOT_COMMAND, timeout=self._command_timeout)
         fingerprint, size = _screen_state(png)
-        return Observation(fingerprint=fingerprint, size=size, image=png)
+        return Observation(
+            fingerprint=fingerprint, size=size, image=png, windows=self._window_titles()
+        )
+
+    def _window_titles(self) -> tuple[str, ...]:
+        """Titel sichtbarer Fenster; „nichts gefunden“ (Exit 1 ohne Ausgabe) ergibt ()."""
+        try:
+            raw = self._runner.run(WINDOW_TITLES_COMMAND, timeout=self._command_timeout)
+        except CommandError as error:
+            if str(error) == _NOTHING_FOUND:
+                return ()
+            raise
+        lines = raw.decode("utf-8", errors="replace").splitlines()
+        return tuple(line for line in lines if line.strip())
 
     def _fingerprint(self) -> str:
         png = self._runner.run(SCREENSHOT_COMMAND, timeout=self._command_timeout)

@@ -56,6 +56,11 @@ def changing_screen(actions_done: int) -> bytes:
     return png(64, 40, ((actions_done * 37) % 256, 80, 160))
 
 
+def is_window_query(argv: Argv) -> bool:
+    """Liest die Fenstertitel (xdotool … getwindowname); den genauen Befehl wählt der Code."""
+    return bool(argv) and argv[0] == "xdotool" and "getwindowname" in argv
+
+
 @dataclass(frozen=True)
 class Call:
     argv: Argv
@@ -70,18 +75,31 @@ class FakeCommandRunner:
     - `screenshot_error` bzw. `command_error`: wird beim Screenshot bzw. bei jedem anderen
       Befehl geworfen.
     - `on_command`: wird für jeden Nicht-Screenshot-Befehl aufgerufen (simuliert das Programm).
+    - Fenstertitel-Abfragen (`is_window_query`: xdotool mit `getwindowname`) liefern
+      `window_names` bzw. werfen `window_error`. Sie zählen nicht als Befehl (`commands`), ändern
+      den Bildschirm nicht und gehen nicht an `on_command`; sie stehen in `window_queries`.
     """
 
     screenshot: Callable[[int], bytes] = changing_screen
     screenshot_error: CommandError | None = None
     command_error: CommandError | None = None
     on_command: Callable[[Argv], None] | None = None
+    window_names: bytes = b""
+    window_error: CommandError | None = None
     calls: list[Call] = field(default_factory=list)
 
     @property
     def commands(self) -> list[Argv]:
-        """Alle Aufrufe außer Screenshots, in Reihenfolge."""
-        return [c.argv for c in self.calls if c.argv != SCREENSHOT_COMMAND]
+        """Alle Aufrufe außer Screenshots und Fenstertitel-Abfragen, in Reihenfolge."""
+        return [
+            c.argv
+            for c in self.calls
+            if c.argv != SCREENSHOT_COMMAND and not is_window_query(c.argv)
+        ]
+
+    @property
+    def window_queries(self) -> list[Call]:
+        return [c for c in self.calls if is_window_query(c.argv)]
 
     @property
     def screenshot_calls(self) -> list[Call]:
@@ -95,6 +113,10 @@ class FakeCommandRunner:
             if self.screenshot_error is not None:
                 raise self.screenshot_error
             return self.screenshot(done)
+        if is_window_query(argv_tuple):
+            if self.window_error is not None:
+                raise self.window_error
+            return self.window_names
         if self.on_command is not None:
             self.on_command(argv_tuple)
         if self.command_error is not None:

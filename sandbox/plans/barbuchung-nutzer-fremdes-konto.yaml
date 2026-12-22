@@ -1,0 +1,95 @@
+plans:
+  barbuchung_nutzer_fremdes_konto:
+    description: Barbuchung im Kassenbuch 1000 Kasse (vom Nutzer vorgeführt)
+    auftrag: "Erfasse eine Barzahlung aus der Kasse (1000) über {betrag} € mit dem Belegdatum {datum} und der Belegnummer {beleg}. Verwende {text} als Buchungstext und buche auf das Aufwandskonto {gegenkonto}."
+    placeholders:
+      datum:
+        beschreibung: Belegdatum
+        format: datum
+      beleg:
+        beschreibung: Belegnummer
+      text:
+        beschreibung: Buchungstext
+        angleichen: true
+      gegenkonto:
+        beschreibung: Kontonummer des Gegenkontos
+      betrag:
+        beschreibung: Geldbetrag
+        format: betrag
+    steps:
+    - kind: click
+      target: The toolbar button labeled "Schließen" with an X icon
+      bereich: [105, 50, 200, 103]
+    - kind: click
+      target: The small blue right arrow next to the 'Aktiva' account
+      bereich: [2, 173, 19, 193]
+    - kind: click
+      target: Expand the “Anlage- u. Kapitalk” section using this small triangle icon
+      bereich: [21, 195, 38, 216]
+    - kind: click
+      target: The left-pointing triangle next to the "Finanzkonten 1" row in the Aktiva
+        section
+      bereich: [21, 379, 38, 400]
+    - kind: double_click
+      target: Select the "Kasse" account under "Finanzkonten 1" in the Konten section
+        for cash management
+      bereich: [58, 401, 179, 423]
+    - kind: click
+      target: Click the date selector labeled "Datum" in the highlighted yellow row
+        for transaction entry
+      bereich: [2, 176, 91, 199]
+    - kind: key
+      keys:
+      - ctrl
+      - a
+    - kind: type_text
+      text: '{datum}'
+    - kind: click
+      target: The cell under the "Nr" column header
+      bereich: [114, 176, 169, 199]
+    - kind: type_text
+      text: '{beleg}'
+    - kind: click
+      target: The highlighted cell is under the "Beschreibung" column header
+      bereich: [170, 176, 428, 199]
+    - kind: type_text
+      text: '{text}'
+    - kind: key
+      keys:
+      - Tab
+    - kind: type_text
+      text: '{gegenkonto}'
+    - kind: wait
+      seconds: 1.5
+    - kind: click
+      target: the blue highlighted account row directly below the yellow booking row,
+        containing the account number {gegenkonto} and its full account path in white
+        text
+      bereich: [79, 201, 950, 222]
+    - kind: key
+      keys:
+      - Tab
+    - kind: key
+      keys:
+      - Tab
+    - kind: type_text
+      text: '{betrag}'
+    - kind: key
+      keys:
+      - Return
+    - kind: key
+      keys:
+      - ctrl
+      - s
+    - kind: click
+      target: The toolbar button labeled "Schließen" with an X icon
+      bereich: [105, 50, 200, 103]
+    checks:
+    - query: SELECT count(*) FROM transactions WHERE num=:beleg
+      equals: '1'
+    - query: SELECT t.description, strftime('%d.%m.%Y', t.post_date), a.code, replace(printf('%.2f',
+        abs(s.value_num * 1.0 / s.value_denom)), '.', ',') FROM transactions t JOIN
+        splits s ON s.tx_guid = t.guid JOIN accounts a ON a.guid = s.account_guid
+        WHERE t.num=:beleg ORDER BY a.code
+      equals: '{text}|{datum}|1000|{betrag};{text}|{datum}|{gegenkonto}|{betrag}'
+    quelle: nutzer

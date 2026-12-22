@@ -72,6 +72,8 @@ def test_run_event_has_exactly_the_specified_values() -> None:
         "stopped",  # docs/SPEC-DEMO-UI.md, Abschnitt 2
         "human_answered",  # docs/SPEC-RUECKFRAGE.md, Abschnitt 1
         "goal_rejected_repeatedly",  # docs/SPEC-LAUFKERN.md, Version 3.4, Punkt 21
+        "no_progress",  # docs/SPEC-ZYKLUS.md, Abschnitt 5
+        "forbidden_window",  # verbotene Fenster (Task.forbidden_windows)
     }
     for event in RunEvent:
         assert event.value == event.name.lower()

@@ -18,6 +18,362 @@
 
 ---
 
+## 2026-12-22 – Buchungstext angleichen und Endmessung
+**Problem:** `owl-ft` schreibt in Freitextfeldern teils Abkürzungen aus („Betriebsausgaben“ statt „Betriebsausg.“). Die Buchung stimmt, die zeichengenaue Zielprüfung lehnt sie ab. Eine Abnahmeschwelle war noch nicht festgelegt.
+**Ansätze:** Den getippten Text vor der Ausführung an den bestätigten Vorgabewert angleichen, wenn er nur in Großschreibung oder ausgeschriebenen Abkürzungen abweicht; die Zielprüfung bleibt zeichengenau.
+**Gewählt:** Angleichung im Decider (`docs/SPEC-PLANER.md`, Abschnitt 16). Grund: Gebucht wird der bestätigte Vorgabetext. Abnahmeschwelle: mindestens 28/30 richtig und keine falsche Buchung als Erfolg gemeldet. Hauptmaßstab: Buchung am Ende richtig (`docs/SPEC-MESSREIHE.md`, Abschnitt 12).
+**Ergebnis:** Kontrolle (Aufgaben 18 und 24 der Zwischenmessung) 2/2 zeichengenau. Endmessung mit `owl-ft`, Commit 37a7935, 30 neue Aufgaben (Seed 202), nacheinander: 29/30 richtig und zeichengenau (Wilson 95 % etwa 83–99 %), Median 100 s, keine Angleichung nötig, 0 falsche Buchungen als Erfolg gemeldet; Schwelle erfüllt. Fehlschlag Aufgabe 20: Soll und Haben vertauscht (einmal Tab statt zweimal), von der Zielprüfung erkannt, Buchung blieb gespeichert. Details: `docs/BERICHT.md`, Abschnitt 3a.
+
+## 2026-12-22 – Prüfung der Trainingsdaten: wahrscheinliche Ursache für Training 2 bis 4
+**Problem:** Die Verschlechterung durch Training 2 bis 4 war nicht erklärt, für Training 4 gar nicht.
+**Gewählt:** kein Training 5. Grund: Die Endmessung mit `owl-ft` erfüllt die Abnahmeschwelle.
+**Ergebnis:** Wahrscheinlich, nicht bewiesen:
+- **Zwei Wege:** Ab Training 2 gab es zwei Wege für dieselbe Buchungszeile. Normal: Datum direkt tippen, Gegenkontofeld anklicken, Reiter mit X schließen. Sonderfälle: Datumsfeld anklicken, Strg+A, Tab zum Gegenkonto, Knopf „Schließen“. Sonderweg in Training 2 bei 72 von 118, in Training 4 bei 36 von 131 Läufen. Alle 8 Läufe von `owl-ft2`, die die Buchungszeile erreichten, nahmen den Sonderweg; alle 5 Fehlläufe von `owl-ft4` klickten nach dem Öffnen zuerst ins Datumsfeld.
+- **Export:** Strg+A als `["a","ctrl"]` (die Modelle drückten teils nur „a“) und Umlaute als `\u00e4`, siehe Eintrag „Export der Trainingsdaten“.
+- **Einschränkung:** `owl-ft2` und `owl-ft3` wurden nur mit bis zu 3 gleichzeitigen Läufen gemessen, das kann Antworten verändern. `owl-ft4` nacheinander: 1/6, `owl-ft` 6/6 auf denselben Aufgaben.
+- **Falsches Konto beim Start:** Beim ersten Schritt auf 6 Startbildern schließen `owl-ft` und `owl-ft4` es in 0 von 6 Fällen. `owl-ft` hat solche Daten nie gesehen, Training 2 enthielt 25, Training 4 12 Beispiele, immer mit Konto 4910. Folge: Der Startbildschirm muss stimmen.
+
+## 2026-12-22 – Export der Trainingsdaten: Tastenreihenfolge und Umlaute
+**Problem:** Eine Prüfung aller Trainingsdaten ergab zwei Abweichungen im `<tool_call>`.
+- **Tastenreihenfolge:** Strg+A steht in allen Beispielen als `["a", "ctrl"]` (Training 2: 72, Training 4: 36; in Training 1 kommt Strg+A nicht vor). In den Messläufen drückte `owl-ft2` in 4 von 9 Fällen nur „a“, `owl-ft4` in 2 von 10, `owl-ft3` in 0 von 17.
+- **Umlaute:** Sie stehen in allen Trainings als `\u00xx` (Training 1: 10, Training 2: 37, Training 4: 38 Beispiele), das Basismodell antwortet mit echten Zeichen. Ein Zusammenhang mit den getippten `%C3%A4` ist möglich, aber nicht belegt.
+
+**Ansätze:** Reihenfolge schon in `Key` ändern; nur im Export ordnen; Daten unverändert lassen.
+**Gewählt:** nur im Export ordnen und Umlaute als echte Zeichen schreiben (`docs/SPEC-TRAININGSDATEN.md`, Abschnitt 6). Grund: `Key` wird auch für Bestätigungsregeln und Vergleiche genutzt, dort ist die sortierte Form richtig; die Ausführung setzt Modifier ohnehin zuerst.
+**Verworfen:** `Key` ändern (betrifft Policy und Vergleiche); Daten so lassen (der Fehler käme in jedes weitere Training).
+**Ergebnis:** Ohne Befund: Der Systemprompt ist gleich wie im Einsatz, der Loss liegt nur auf der letzten Antwort, alle Bilder sind vorhanden, getippte Werte stehen im Auftrag, es gibt keine doppelten Beispiele und keinen Lauf in train und val. Vorhandene Adapter bleiben unverändert, die Reparatur wirkt erst bei neu exportierten Daten.
+
+## 2026-12-22 – Fester Auftragssatz statt weiterem Training
+**Problem:** `owl-ft` scheitert in Messung A in 5 von 30 Läufen an der Buchung selbst; 4 davon mit derselben Formulierung („Für das Aufwandskonto …“). Über Messung A und B sind mit „Erfasse eine Barzahlung …“ 18 von 20 Läufen fachlich richtig (ein Lauf mit Exit 0 hatte die Richtung vertauscht), mit „Für das Aufwandskonto …“ 5 von 15.
+**Ansätze:** Training 5; zweiter Versuch mit Hinweis nach einem verbotenen Fenster; fester Auftragssatz.
+**Gewählt:** fester Auftragssatz im Plan (`docs/SPEC-PLANER.md`, Abschnitt 15) plus Reparatur prozentkodierter Umlaute (`docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 13); lokale Messungen nur noch nacheinander (`docs/SPEC-MESSREIHE.md`, Abschnitt 12). Grund: wirkt ohne Training.
+**Verworfen:** Training 5 (ca. 8 h, Ursache der Verschlechterung war offen); zweiter Versuch mit Hinweis (im Zwischenstand kein Lauf mehr im falschen Fenster).
+**Ergebnis:** 30 neue Aufgaben (Seed 201, nacheinander): 30/30 richtig, 28/30 zeichengenau; ohne die Wiederholung der Aufgaben 18 und 19 (zuerst an getippten `%C3%A4` gescheitert) 28/30 richtig. 21 Läufe mit von Hand eingesetztem Satz, 9 mit der Umsetzung. Andere Aufgaben als in Messung A, kein direkter Vergleich.
+
+## 2026-12-22 – Training 4: mehr Normalstart-Daten, trotzdem schlechter als owl-ft
+**Problem:** Training 2 und die zweite Epoche (`owl-ft2`, `owl-ft3`) waren schlechter als `owl-ft`, weil 62 % der Beispiele aus Sonder-Startzuständen stammten (Eintrag 2026-12-21). Die Zusammensetzung der Daten sollte korrigiert werden: mehr Läufe vom normalen Start, Sonderfälle nur noch zur Hälfte.
+**Ansätze:** Neue Normalstart-Läufe: 50 oder 100. Sonderfälle aus Sammlung 2: alle, die Hälfte oder keine. Startpunkt: neu vom Basismodell oder ab Adapter `owl-ft`.
+**Gewählt:** 50 neue Normalstart-Läufe, die Hälfte der Sonderfälle, Start ab `owl-ft`. Grund: 50 Läufe genügen, um den Anteil des normalen Starts über die Hälfte zu heben; ab `owl-ft` baut das Training auf dem Modell auf, das 77 % schafft, und dauert ca. 8–10 h statt 16–20 h. Danach als Schranke ein Kurztest mit 6 echten Läufen statt einer vollen Messung. Nach dem Ergebnis bleibt `owl-ft` das Ergebnis des Proof of Concept. Grund: Zwei weitere Trainings (mehr Daten, weiter trainiert) haben das Ergebnis verschlechtert; ein viertes Training ohne Ursachenanalyse wäre ungezielt.
+- **Daten (Sammlung 3):** 50 neue Aufgaben vom normalen Start (Generator `--split training --anzahl 50 --seed 31`, Basismodell mit Plan als Hinweis und Treffer-Wächter, 3 parallel), 49 erfolgreich, 1 verworfen (Filter B) → 931 Beispiele. Dazu alle 874 Beispiele aus Training 1 und von den Sonderfällen aus Sammlung 2 je Startzustand 12 Läufe (`aufgeklappt`, `kasse-offen`, `fremdes-konto`; 708 Beispiele), bevorzugt Läufe, die mit Strg+S speichern und das Datum direkt tippen. Gesamt 2513 train, val unverändert (116). Anteil normaler Start 72 % (Training 2: 38 %).
+- **Training:** ab Adapter `owl-ft` (checkpoint-110 aus Training 1), 1 Epoche, lr 5e-5, sonst Einstellungen wie Training 1; 158 Schritte, ca. 8 h. Start-Loss 0,134 (Adapter geladen). eval_loss 0,1071 → 0,0914 → 0,0856 → 0,0849 (Auswertung alle 40 Schritte). Adapter `owl-ft4` = checkpoint-158.
+- **Kurztest** (6 echte Läufe, Aufgaben 0001–0006 aus Messung A, 3 parallel): `owl-ft4` 2/6, `owl-ft` 5/6 auf denselben Aufgaben. Gemäß der Schranke keine volle Messung.
+- **Fehlerbilder `owl-ft4`:** Der Doppelklick auf „1000 Kasse“ gelingt; die Fehler liegen beim Ausfüllen der Buchungszeile: Datum nicht übernommen (2 Läufe), Buchungstext ausgeschrieben statt wie vorgegeben, Kontonummer und Betrag in falschen Feldern, Gegenkonto fehlt, einmal Schleife im Kalender (wiederholter Klick auf „Februar“). Die Harness fing alle 4 Fehlschläge ab (Zielprüfung bzw. Schleifenerkennung); keine falsche Buchung wurde als Erfolg gezählt.
+- **Offener Punkt:** Warum verschlechtern zusätzliche Normalstart-Läufe das Ergebnis? Ansatz: die neuen Aufzeichnungen (Sammlung 3) mit denen aus Training 1 vergleichen (Action-Texte, Feldreihenfolge, Tab statt Klick, Datumseingabe).
+**Verworfen:** Sofortige weitere Untersuchung und ein neues Training (ca. 30–60 min Analyse plus ca. 8 h Training), weil zuerst die Ursache der Verschlechterung offen ist. 100 statt 50 Normalstart-Läufe sowie alle oder keine Sonderfälle; Neustart vom Basismodell (16–20 h).
+**Ergebnis:** `owl-ft4` 2/6 im Kurztest gegenüber `owl-ft` 5/6; `owl-ft` bleibt das eingesetzte Modell (Messung A: lokal 23/30 = 77 %, Sonnet 5.5 28/30 = 93 %). Details: `docs/BERICHT.md`, Abschnitt 5a.
+
+## 2026-12-21 – Training 2 und 3 schlechter als Training 1, Ursache in den Trainingsdaten
+**Problem:** Training 2 (Daten Sammlung 1+2: 2288 train, 116 val; Einstellungen wie Training 1 bis auf 1 statt 2 Epochen) ergab den Adapter `owl-ft2` (checkpoint-143, eval_loss 0,0809, eval_token_acc 0,9686, 8 h 32 min). In der Messung war er deutlich schlechter als `owl-ft`: Probe 1/3 (3 parallele Läufe), Messung A nach 6 fertigen Läufen abgebrochen, 1/6 gegenüber 5/6 mit `owl-ft` auf denselben Aufgaben. Fehlerbilder: Betrag in „Empfangen“ (Richtung vertauscht), danach Schleife auf ausgegrautem „Schließen“; Erfolg gemeldet, Ziel fehlt. Eine zweite Epoche (Adapter `owl-ft3`) besserte das nicht.
+**Ansätze:** Zweite Epoche als Resume von Training 2, als Neustart mit 2 Epochen (ca. 17 h) oder als neuer Lauf ab dem Adapter checkpoint-143. Für die Ursache: Einstellungen, Format der Anfrage, Bildschirm, Zusammensetzung der Daten.
+**Gewählt:** Zweite Epoche als neuer Lauf ab checkpoint-143 von Training 2 mit lr 5e-5 und frischem Lernplan. Grund: Ein Resume entfällt, weil der Lernplan schon bei 0 war; der Neustart mit 2 Epochen hätte ca. 17 h gedauert. eval_loss 0,0875 (Schritt 20) → 0,0779 (Schritt 143, bester). Danach die Ursache untersucht (2026-12-21) und folgende Entscheidungen getroffen:
+- **Eingesetztes Modell:** `owl-ft` bleibt (Bericht und Demo unverändert).
+- **Maßstab:** das erreichte Ergebnis (Zielprüfung), nicht die Übereinstimmung einzelner Schritte mit den Trainingsdaten; ein anderer Weg zum gleichen Ergebnis ist in Ordnung.
+- **Training 4 (geplant):** mehr Läufe vom normalen Start, sodass sie mindestens die Hälfte der Daten ausmachen. Sonderfälle münden in den normalen Weg (z. B. erst das offene Fenster schließen, ab dann wie gewohnt). Anzahl der Läufe und Startpunkt des Trainings sind noch nicht festgelegt.
+- **Schranke vor großen Messungen:** ein kurzer Test mit 6 echten Läufen statt Trainingszahlen.
+- **Ursache:** die Zusammensetzung der Trainingsdaten.
+  - Ausgeschlossen: die Einstellungen (`args.json` identisch bis auf die Epochen), das Format (Training und Einsatz bauen die Anfrage mit derselben Funktion `build_messages`; keine Hinweise oder Notizen in den Daten), der Bildschirm (Bild vor Schritt 3 in Messung und Training identisch).
+  - Sammlung 2 brachte 72 verwendete Läufe, alle aus den Sonder-Startzuständen (`aufgeklappt`, `kasse-offen`, `fremdes-konto`), keinen vom normalen Start. Damit stammen 62 % der Trainingsbeispiele aus Situationen, die in Messung A nicht vorkommen. Die Läufe gehen teils anders vor: beim Datum erst das Feld anklicken und Strg+A, drei Ebenen aufklappen, 25 Läufe enden ohne Strg+S, 24 beginnen mit „Schließen“. Das Modell hält die Situationen nicht sicher auseinander und wendet Schritte aus Sonderfällen im Normalfall an.
+  - Beleg: Die Anfrage vor Schritt 3 aus den 30 echten Messläufen nachgestellt (temperature 0): Doppelklick auf „1000 Kasse“ bei `owl-ft` 28/30, `owl-ft2` 30/30, `owl-ft3` 10/30.
+  - Warum eval_loss besser aussah: Er bewertet jeden Schritt einzeln mit richtig vorgegebenem Verlauf, und rund die Hälfte der Prüfdaten stammt aus den Sonderfällen, auf denen das Modell tatsächlich besser wurde. Im echten Lauf führt ein falscher Schritt in einen unbekannten Zustand.
+**Verworfen:** Resume von Training 2 (Lernplan schon bei 0) und Neustart mit 2 Epochen (ca. 17 h). `owl-ft3` als eingesetztes Modell, weil es in Messung A 6/30 erreicht. Die Trainingszahlen (eval_loss, Token-Genauigkeit) als Schranke vor Messungen, weil sie das schlechtere Modell besser bewerteten.
+**Ergebnis:** Messung A (30 Aufgaben, Seed 101, 3 parallel) mit `owl-ft3`: 6/30 (20 %), gegenüber `owl-ft` 23/30 (77 %) und Sonnet 5.5 28/30 (93 %). Fehlschläge: 12-mal einfacher statt doppelter Klick auf „1000 Kasse“ (Register öffnet sich nicht, danach Klick auf „Neu“ oder „Bearbeiten“, Harness stoppt am verbotenen Fenster), 8-mal Erfolg gemeldet bei fehlgeschlagener Zielprüfung (2-mal abgelehnt, dann Rückfrage), 4-mal Schleife. Die Harness fing alle Fehlschläge ab, keine falsche Buchung wurde als Erfolg gezählt. Gegenprobe am selben Abend: `owl-ft` schafft 3/3 der von `owl-ft3` verfehlten Aufgaben, die Umgebung ist damit ausgeschlossen. Details: `docs/BERICHT.md`, Abschnitt 5a.
+
+## 2026-12-21 – Sonnet-Vergleich, Messung C2, Serverkosten, Ablauf für Lauf 2
+**Problem:** Für den Vergleich lokal gegen Sonnet 5.5 fehlten Zahlen auf denselben Aufgaben. Messung C ist nach Training 2 keine Generalisierung mehr, weil Training 2 die bisherigen C-Startzustände enthält. Wiederholungen bei temperature 0 liefern vermutlich identische Läufe. Die Hardware des GPU-Servers war einer falschen Hetzner-Klasse zugeordnet. Der Ablauf Generator, Sandbox, Video und Ergebnis war manuell.
+**Ansätze:** Für das Budget je Sonnet-Aufgabe der bisherige Deckel von 0,30 $ oder ein höherer Deckel. Für Messung C die bisherigen Startzustände oder neue.
+**Gewählt:** Die Maßnahmen im Einzelnen.
+- **Sonnet-Vergleich:** Dieselben 30 A-Aufgaben (Generator-Split `messung-a`, Seed 101, Werte identisch mit Messung 1), Sonnet 5.5 ohne Plan. Budget je Aufgabe 2,00 $ und 600 s, höchstens 30 Schritte wie lokal, Gesamtdeckel 20 $ (fail closed). Grund: Der Deckel von 0,30 $ brach Sonnet mitten in der Aufgabe ab.
+- **Kennzahlen:** Erfolg = Exit 0 und richtige Buchungsrichtung per Datenbank. Dauer aus den Ereigniszeitstempeln, ohne rund 15 s Containerstart.
+- **Hybrid:** Nur als Abschätzung aus den gleichen Aufgaben: lokal zuerst, Sonnet nur für die lokal gescheiterten. Das setzt voraus, dass ein Misserfolg erkennbar ist.
+- **Wiederholungen:** Bei temperature 0 sind Wiederholungen identisch (Messung E: je Aufgabe 3-mal dasselbe Ergebnis). Messung E und andere Messungen laufen künftig nur 1-mal. Grund: Wiederholungen kosten Zeit, ohne neue Information.
+- **Serverkosten:** Die Hardware (RTX 4000 SFF Ada, 20 GB) entspricht dem Hetzner GEX44, nicht dem GEX45. Der GEX45 hat eine RTX PRO 4000 Blackwell (24 GB) und kostet 214 € je Monat netto plus 209 € Setup (Stand 2026-12-21). Die Kosten je Erfolg lokal sind eine Rechnung mit Annahmen im Bericht `docs/BERICHT.md`.
+- **Messung C2:** Vier Startzustände, die in keiner Trainingsrunde vorkamen (`bank-offen`, `zwei-register`, `kasse-journal`, `teilweise-aufgeklappt`), Split `messung-c2`, 20 Aufgaben, je 5 reihum. Grund: Training 2 enthielt die bisherigen C-Zustände. Die neuen Zustände sind für den Split `training` gesperrt (Generator und `record --startzustand`). Definition: `docs/SPEC-GNUCASH.md`, Abschnitt 13.
+- **Ablauf:** Das Skript `scripts/barbuchung_demo.sh` führt Generator, Sandbox, Video und Ergebnis vollautomatisch aus, entwickelt test-first.
+- **Plan für Lauf 2:** Messung von höchstens 1 h mit 3 parallelen Läufen: A mit 30 Aufgaben (Seed 101), C2 mit 20, E 1-mal. B, D und die C-Kontrolle entfallen, ihre Werte aus Lauf 1 bleiben als solche gekennzeichnet. Die Dauer wird zusätzlich an Einzelläufen gemessen, weil Parallelität sie verfälscht.
+- **Demo-Video:** Es liegt im Repo unter `docs/media/`, mit Ausnahme in `.gitignore` für `docs/media/*.mp4`.
+**Verworfen:** Der Deckel von 0,30 $ für Sonnet, weil er Läufe vor dem Ende abbrach. Messung C mit den bisherigen Zuständen, weil sie nach Training 2 keine unbekannten Zustände mehr prüft.
+**Ergebnis:** Sonnet 5.5 ohne Plan 28/30 (Wilson-95 %: 79–98 %), Median 40 s, 9 Schritte, 1,89 $ gesamt, 0,067 $ je Erfolg. Lokal `owl-ft` 23/30 (59–88 %), 98 s, 17 Schritte. Beide Sonnet-Fehlschläge: Großschreibung „Nicht“ im Buchungstext (beide Modelle tippten sie selbst groß; die Autovervollständigung von GnuCash stellte beim Korrekturversuch das gespeicherte große N wieder her), Buchung sonst richtig; dieselben zwei Aufgaben scheiterten auch lokal. Hybrid (Abschätzung): 28/30, Sonnet-Kosten nur für die 7 lokal gescheiterten Aufgaben 0,51 $ (0,018 $ je Erfolg). Details: `docs/SPEC-MESSREIHE.md`.
+
+## 2026-12-21 – D3 ohne Bestätigungsdialog
+**Problem:** Die Bestätigung jedes `doku`-Schreibzugriffs im Dialog verhindert längere autonome Arbeitsphasen (Messung, Bericht, Setup-Doku ohne Anwesenheit).
+**Gewählt:** `doku` darf ohne Dialog schreiben (allow), alle anderen Agenten bleiben gesperrt (deny D3). Grund: autonomes Arbeiten; der Inhalt bleibt durch die Rolle `doku` und R2 begrenzt.
+**Verworfen:** D3 ganz entfernen, weil dann jeder Agent Doku schreiben könnte.
+**Ergebnis:** Änderung an `guard.py` mit Tests folgt im selben Branch.
+
+## 2026-12-20 – Zweite Trainingsrunde: Basisplan scheitert, Pläne je Startzustand
+**Problem:** Der Probelauf mit `--ein-plan` (Basisplan `barbuchung_nutzer` für die Startzustände aufgeklappt, kasse-offen und fremdes-konto) brach in 10 von 10 Läufen ab („Klick außerhalb des Trefferbereichs nach 10 Versuchen“ bei Plan-Schritt 1 bzw. 2). Der Plan-Runner mit Treffer-Wächter ist starr: Die Trefferbereiche stammen aus der Vorführung eines Startzustands, und Filter B verlangt lückenlos alle Plan-Schritte. Ein Plan passt deshalb nur zu dem Startzustand, in dem er vorgeführt wurde.
+**Gewählt:** Je Startzustand eine eigene Vorführung und ein eigener Plan (`barbuchung_nutzer_aufgeklappt`, `barbuchung_nutzer_kasse_offen`, `barbuchung_nutzer_fremdes_konto`). `--ein-plan` bleibt im Werkzeug, wird für die Sammlung nicht genutzt. Grund: Die Pläne müssen den Trefferbereichen ihres Startzustands entsprechen; der Basisplan erreichte 0 von 10.
+- **Werte:** Die Werte der Vorführung sind mechanisch durch Platzhalter ersetzt. Vor dem Vorschlagsklick steht „Warten 1.5“, wie in Runde 1.
+- **Klickziele:** GUI-Owl benannte sie (20 Vorschläge je Klick, je Vorschlag 8 Prüfklicks gegen den Bereich aus der Vorführung). Ziele, die in mehreren Aufnahmen vorkommen (Datum, Nr, Beschreibung, Schließen, Kasse), wurden über alle betroffenen Bilder geprüft und einheitlich benannt, damit jeder Zustand für dasselbe Ziel denselben Namen trägt. Namen, die die Prüfhilfe (roter Kreis, Zoom) oder Beispielwerte beschreiben, sind aussortiert. Grund der Kreuzprüfung: Der beste Einzelname für das Datumsfeld traf auf einem anderen Bild nur 2 von 8; der übergreifend gewählte Name traf 47 von 48. Die Namen sind vom Nutzer freigegeben.
+- **Trefferbereiche:** Das Feld `bereich` ist wie in Runde 1 in die Klick-Schritte eingetragen, da `plan from-recording` es nicht erzeugt.
+- **Vorführungen:** In fremdes-konto bleibt der Umweg über „Anlage- u. Kapitalk…“ erhalten. kasse-offen endet ohne Strg+S, weil Speichern dort ausgegraut ist.
+**Ergebnis:** Probe mit einer Aufgabe je Startzustand: 3 von 3 erfolgreich (Zielprüfung in der Datenbank bestanden). Danach Sammlung 2 gestartet: 90 Aufgaben, 30 je Startzustand, Seed 302, GUI-Owl-Basismodell, Wächter an.
+
+## 2026-12-20 – Probelauf mit Basisplan vor neuen Vorführungen
+**Problem:** Eigene Vorführungen je Startzustand sind Aufwand für den Nutzer. Plan-Schritte für neue Zustände darf Claude nicht formulieren (Herkunftsregel).
+**Ansätze:** (a) Basisplan als Hinweis in allen Zuständen verwenden und nur erfolgreiche Läufe behalten. (b) Sofort Vorführungen je Zustand aufnehmen.
+**Gewählt:** (a) zuerst als Probelauf (10 Aufgaben je Zustand, Option `--ein-plan`), (b) nur für Zustände mit zu geringer Erfolgsquote (Richtwert unter 3/10). Grund: Das Modell passt den Weg selbst an, die Herkunftsregel bleibt erfüllt (Plan vom Nutzer, Aktionen von GUI-Owl), und Vorführungen werden nur wo nötig aufgenommen. Details: `docs/SPEC-TRAININGSDATEN.md`, Abschnitte 6 und 7a.
+
+## 2026-12-20 – Zweite Trainingsrunde mit Startzuständen
+**Problem:** Messung C (0/20) zeigte, dass der gelernte Weg am Startzustand hängt. Die Trainingsdaten der Sammlung 1 stammen aus einem einzigen Startzustand. Pläne für weitere Startzustände dürfen nicht von Claude stammen (Herkunftsregel).
+**Ansätze:** (a) Pläne für weitere Startzustände vom Nutzer vorführen lassen, Training neu vom Basismodell. (b) Weitertraining vom Checkpoint `owl-ft` aus. (c) Pläne mit Claude erzeugen.
+**Gewählt:** (a). Drei Vorführungen, je eine pro Startzustand (aufgeklappt, kasse-offen, fremdes-konto); Sammlung von 90 neuen Aufgaben (30 je Zustand) zusätzlich zur Sammlung 1; Training neu vom Basismodell auf allen Daten. Danach Messungen A, B, D, E mit den aktuellen Prüfungen und eine neue Messung C mit Startzuständen, die im Training nicht vorkommen und erst nach dem Training festgelegt werden. Umsetzung: `record --startzustand` und Generator-Option `--startzustaende`, siehe `docs/SPEC-TRAININGSDATEN.md`, Abschnitte 3, 6 und 7a. Grund: Pläne müssen vom Nutzer stammen; der Neustart vom Basismodell macht die Ergebnisse mit Training 1 vergleichbar.
+**Verworfen:** (b), weil Unterschiede dann nicht eindeutig auf die neuen Daten zurückgehen. (c), weil Ausgaben von Claude nicht als Trainingsdaten dienen dürfen.
+
+## 2026-12-20 – Messung C (anderer Startzustand): 0/20
+**Problem:** Der gelernte Weg hängt am Startzustand. Messung C (n=20, Adapter `owl-ft`, ohne Anleitung, Startzustände aufgeklappt, kasse-offen, fremdes-konto) ergab 0/20, je Startzustand 0/7, 0/7, 0/6. Fehlerbilder: verbotene Fenster (9×), verfälschtes Datum, Buchung im Register des falschen Kontos. Details: `docs/SPEC-MESSREIHE.md`, Abschnitt 8.
+**Ansätze:** (a) Zweite Trainingsrunde mit Vorführungen aus wechselnden Startzuständen. (b) Das Harness setzt vor jedem Lauf einen festen Startzustand her.
+**Gewählt:** (a). Grund: Der Agent soll beliebige vorgefundene Zustände bewältigen. Details der zweiten Runde (Startzustände, Datumseingabe, Fehlerklassen) stehen noch aus.
+**Verworfen:** (b), weil ein hergestellter Startzustand genau die Fähigkeit umgeht, die Messung C prüft.
+**Ergebnis:** 0/20 (Wilson-95 %: 0–16 %).
+
+## 2026-12-20 – Messung E (Regression): nachtrainiertes Modell gegen Basismodell
+**Problem:** Es war offen, ob das Nachtraining auf `barbuchung` ältere Fähigkeiten verschlechtert und ob sich der gelernte Ablauf auf andere Aufgaben überträgt.
+**Gewählt:** 11 ältere Aufgaben (10 GnuCash-Aufgaben aus der Messreihe, Taschenrechner), je 3 Läufe ohne Anleitung, Adapter `owl-ft` gegen Basismodell. Grund: gleiche Aufgaben und Läufe für beide Modelle machen die Zahlen vergleichbar.
+**Ergebnis:** 12/33 gegen 3/33. Taschenrechner 3/3 gegen 3/3; Bankgebühr, Miete, Tanken je 3/3 gegen 0/3; alle übrigen Aufgaben 0/3 bei beiden. Details: `docs/SPEC-MESSREIHE.md`, Abschnitt 9.
+
+## 2026-12-20 – Zielprüfung der Barbuchung erkannte vertauschte Buchungsrichtung nicht
+**Problem:** Die Zielprüfung der Barbuchung verglich Beträge mit `abs()` und ließ eine vertauschte Buchungsrichtung (Kasse +Betrag statt −Betrag) als Erfolg durch. Gefunden durch Messung E (Porto: 3 Läufe mit richtigen Feldern, aber vertauschter Richtung).
+**Ansätze:** Prüfung mit Vorzeichen in der Zielprüfung; nur nachträglich per Datenbank auswerten.
+**Gewählt:** Prüfung mit Vorzeichen in `barbuchung-nutzer.yaml` (Split der Kasse = −Betrag, Split des Gegenkontos = +Betrag). Messung B wird auf 11/20 korrigiert (ein Lauf, b-0013, buchte in die falsche Richtung); alle Läufe wurden nachträglich per Datenbank geprüft. Messung C lief noch mit der alten Prüfung und wird zusätzlich per Datenbank nach Richtung ausgewertet statt wiederholt. Grund: Die Auswertung per Datenbank liefert dieselbe Aussage wie die neue Prüfung, eine Wiederholung würde nur Laufzeit kosten.
+**Verworfen:** Nur nachträgliche Auswertung ohne Änderung der Prüfung, weil künftige Messungen und Trainingsläufe die Lücke sonst erneut enthielten.
+**Ergebnis:** A und D unverändert, B 11/20 (55 %, 34–74 %); alle 49 erfolgreichen Vorführungen der Trainingssammlung haben die richtige Richtung. Spezifikation: `docs/SPEC-GNUCASH.md`, Abschnitt 12; `docs/SPEC-MESSREIHE.md`, Abschnitt 7.
+
+## 2026-12-19 – Arbeitsweise: lange Messläufe außerhalb von Claude Code
+**Problem:** Claude Code beendet Hintergrundprozesse bei Speichermangel. Lange Messläufe und der SSH-Tunnel zum GPU-Server brachen dadurch ab.
+**Gewählt:** Messläufe und Tunnel laufen als eigenständige Prozesse außerhalb von Claude Code. Das Messskript überspringt fertige Läufe (Datei `exit.txt`) und ist damit wiederaufnehmbar. Grund: Prozesse außerhalb von Claude Code werden bei Speichermangel nicht mit beendet.
+
+## 2026-12-19 – Zielprüfung erkannte keine Nebenwirkungen: verbotene Fenster und Zählprüfungen
+**Problem:** Die Zielprüfung der Barbuchung erkannte Nebenwirkungen nicht. In 4 Fehlschlägen von Messung 1 hatte der Agent Konten angelegt, ohne dass die Prüfung es bemerkte.
+**Ansätze:** Verbotene Fenster im Harness (Abbruch, sobald ein Fenstertitel auf der Sperrliste steht); Zählprüfungen in der Zielprüfung (Anzahl Buchungen und Konten); Aufräumen durch den Harness nach einem Abbruch (Escape, Abbrechen-Klick).
+**Gewählt:** Verbotene Fenster (`forbidden_windows`, „Neues Konto“, „Neue Konten“, „Konto bearbeiten“) plus Zählprüfungen (`transactions` = 1, `accounts` = 102). Der Harness bricht ab, bevor etwas Irreversibles passiert, räumt danach aber nicht auf. Grund: Das Vermeiden solcher Fehler ist Aufgabe des Modells (Training).
+**Verworfen:** Aufräumen durch den Harness (Escape, Abbrechen-Klick), weil das Vermeiden solcher Fehler beim Modell liegt.
+**Ergebnis:** Probelauf bestätigt den Abbruch („(3) Neue Konten …“). Der Kontoentwurf bleibt in der Datei stehen, die Zählprüfung schlägt an. Die Rückfrage „Konto … existiert nicht. Möchten Sie es erstellen?“ hat keinen Fenstertitel; erst der folgende Dialog ist sperrbar. Spezifikation: `docs/SPEC-LAUFKERN.md`, Abschnitt 12, und `docs/SPEC-GNUCASH.md`, Abschnitt 12.
+
+## 2026-12-19 – Messung 1: Lauf ohne Anleitung mit dem Adapter owl-ft
+**Problem:** Offen war, ob das nachtrainierte Modell den Workflow `barbuchung` ohne Plan schafft.
+**Gewählt:** Läufe mit `--ohne-plan` und Adapter `owl-ft`, Aufgaben mit dem Generator (Seeds 101, 102, 104), Wilson-95-%-Intervall. Grund: Messung A, B und D aus `docs/SPEC-TRAININGSDATEN.md`, Abschnitt 7.
+**Ergebnis:** A neue Werte 23/30 (77 %), B zurückgehaltene Konten 12/20 (60 %), D zurückgehaltener Aufgabentext 16/20 (80 %); Basismodell auf 10 Aufgaben aus A: 0/10. Die 19 Fehlschläge verteilen sich auf fünf Fehlerklassen. Einzelheiten und Intervalle: `docs/SPEC-MESSREIHE.md`, Abschnitt 7.
+
+## 2026-12-19 – Nachtraining Lauf 1 durchgeführt
+**Problem:** Das Basismodell GUI-Owl-1.5-8B trifft auf den 57 Validierungsschritten nur 12.
+**Gewählt:** QLoRA (nf4, LoRA r 8, alpha 32, all-linear, Vision-Teil und Aligner eingefroren, `loss_scale last_round`, lr 1e-4, 2 Epochen) mit ms-swift 4.6.2 auf 874 Trainingsbeispielen; Aufteilung nach Läufen (49 Läufe, 3 davon für val). Grund: Beschluss vom 2026-12-15 (Nachtraining auf einen Workflow); die Aufteilung nach Läufen verhindert, dass Schritte desselben Laufs in train und val liegen.
+**Ergebnis:** 110 Schritte, rund 5 h, 14,1 GB VRAM. eval_loss 0,347 → 0,066, Token-Genauigkeit 91,5 % → 97,5 %. Validierung Einzelschritte: Basis 12/57, owl-ft 51/57. Rezept: `docs/SPEC-TRAININGSDATEN.md`, Abschnitt 7.
+
+## 2026-12-17 – Weitere Entscheidungen: Versuche, Ziel-Zeile Schritt 12, Export
+**Problem:** Der Wächter ließ pro Schritt 5 Versuche zu; die Ziel-Zeile für Schritt 12 beschrieb die Zielzelle nicht eindeutig; Trainingsdaten fehlte der Export.
+**Gewählt:** 10 statt 5 Versuche pro Schritt. Grund: Ein Versuch kostet Sekunden, mehr Versuche heben die Ausbeute. Neue Ziel-Zeile für Schritt 12: sie beschreibt die blau hinterlegte Kontozeile unter der gelben Buchungszeile. Export mit Filter B umgesetzt (`trainingsdaten exportieren`, `docs/SPEC-TRAININGSDATEN.md`, Abschnitt 6).
+
+## 2026-12-17 – Abweichen bei Schritt 12 und 18: Klick-Satz als Hinweis vor dem Bild
+**Problem:** Probeläufe wichen bei Schritt 12 (Vorschlagszeile) und Schritt 18 (X am Reiter) ab. Die Diagnose der Anfragen und Antworten zeigte: GUI-Owl hielt die Buchung für fertig und wollte „Speichern“ anklicken (die Klicks landeten daneben auf „Schließen“) oder meldete fertig. Die Klick-Vorgabe stand nur im ältesten Abschnitt des Bildfensters; direkt vor dem Bild standen die eigenen letzten Antworten. GUI-Owl schreibt keine Überlegung vor der Action-Zeile.
+**Gewählt:** Der Klick-Satz steht zusätzlich als Hinweis direkt vor dem aktuellen Bild. Grund: Dort wirkt er auf die nächste Antwort, im ältesten Abschnitt nicht.
+**Verworfen:** Schritt 18 auf „Schließen“ in der Werkzeugleiste umstellen, weil das auf der falschen Annahme beruhte, GUI-Owl wähle bewusst einen anderen Weg.
+**Ergebnis:** 6 von 6 Probeläufen erreichen das Ziel (vorher 0 von 6).
+
+## 2026-12-17 – Warten wird nicht gefragt
+**Problem:** GUI-Owl beantwortet Warte-Schritte auch mit der vorgegebenen Aktion als Hinweis fast nie mit `wait`, meist mit `click`.
+**Gewählt:** Notlösung: Warten wird nicht gefragt, die geplante Dauer wird ausgeführt. Im Verlauf steht ein mechanischer Eintrag statt „(no valid reply)“. Grund: Kein Rauschen im Kontext der folgenden Schritte.
+
+## 2026-12-17 – Action-Texte für Tasten und Warten: Hinweis statt Verwerfen
+**Problem:** Probeläufe mit Wächter und Variante A scheiterten 6 von 6. GUI-Owl liefert bei Warten (Antwort `terminate`) und bei Tab (Antwort `click`, `type` oder `terminate`) keine passende Aktion; die falsche Antwort blieb im Verlauf.
+**Ansätze:**
+- **(a)** Warten nicht fragen und strikter Abbruch bei Tasten (6273d64): reicht nicht, Tab scheitert weiter.
+- **(b)** Action-Zeilen vom Nutzer schreiben lassen: zugunsten von (c) verworfen.
+- **(c)** Recherche (`docs/RECHERCHE-TRAINING.md`): Das eigene Verfahren entspricht GUI-Owls „Offline Hint-Guided Rejection Sampling“. Bei Fehlschlag wird die Aktion als Hinweis vorgegeben und das Modell schreibt nur den Text.
+**Gewählt:** Tasten und Warten bekommen die geplante Aktion als Hinweis im Ziel, strikter Abbruch nach 5 Versuchen. Eine falsche Aktionsart bei Klicks zählt als Fehlversuch. Logs des Agenten liegen in `out/<id>-agent.log`. Notlösung, falls der Hinweis nicht reicht: feste Action-Sätze je Tastenart vom Nutzer. Grund: Schritte zu verwerfen hieße, dass das Modell die Tasten nie lernt; die Herkunftsregel bleibt erfüllt, weil der Text von GUI-Owl stammt.
+**Verworfen:** Schritte mit Tasten und Warten aus den Trainingsdaten streichen, weil das Modell diese Schritte dann nicht lernt.
+
+## 2026-12-16 – Plan aus der Vorführung: Probeläufe mit GUI-Owl, Zielnamen, Filter für Trainingsdaten
+**Problem:** Der aus der Vorführung erzeugte Plan `barbuchung_nutzer` gelang mit GUI-Owl zunächst in 0 von 6 Probeläufen. Ursachen: Klicks auf Spaltenüberschriften statt auf die Eingabezellen, Klick auf den Knopf „Buchen“ der Werkzeugleiste statt auf die Zelle der Spalte „Buchen“ (Überschrift abgeschnitten), Vorschlagsliste beim Klick noch nicht sichtbar, mit 3× Tab Betrag in einer neuen leeren Buchung. GUI-Owl klickt trotz temperature 0 nicht in jedem Lauf gleich.
+**Ansätze:** Buchungszeile per Tab statt Klick; genauere Zielnamen; Wartezeit; Anzahl Tabs.
+**Gewählt:** Genauere Zielnamen (vom Nutzer bzw. GUI-Owl-Vorschläge mit mechanischer Trefferprüfung), neue Aktion `Warten` (1,5 s nach dem Gegenkonto), 2× Tab nach dem Vorschlag. Grund: Klicks bleiben Teil des Workflows, das nachtrainierte Modell soll Eingabezelle und Überschrift unterscheiden lernen. Für die Trainingsdaten zusätzlich Filter Variante B (ganzer Lauf verworfen, wenn ein Klick außerhalb seines Trefferbereichs liegt). Grund: Auch erfolgreiche Läufe enthielten Fehlklicks.
+**Verworfen:** Tab statt Klick in der Buchungszeile, weil das Modell das Klicken lernen soll; Variante A (nur den Fehlschritt verwerfen), weil Folgeschritte nach einem Fehlklick nicht mehr zum Bild passen.
+**Ergebnis:** 5 von 5 Probeläufen erfolgreich (Zielprüfung bestanden); Klick auf den Vorschlag 2 von 5 im Trefferbereich, X am Reiter 0 von 5.
+
+## 2026-12-15 – Compact-Hook: Übergabe nach Auto-Compact falsch gewählt
+**Problem:** Nach einem Auto-Compact zeigte der SessionStart-Hinweis auf eine ältere Übergabe. SessionStart lief vor PostCompact, und Übergaben von Subagents tragen dieselbe Session-ID wie die des Hauptagenten.
+**Gewählt:** PreCompact schreibt eine Markerdatei, SessionStart wartet bis zu 10 s auf die passende Übergabe, Übergaben von Subagents bekommen eine Agent-Zeile und werden für den Hauptagenten nie gewählt. Grund: Marker und Agent-Zeile machen die Zuordnung unabhängig von der Hook-Reihenfolge und der Session-ID.
+**Ergebnis:** Umsetzung test-first läuft; Spezifikation in `docs/HARNESS-REGELN.md` (K1).
+
+## 2026-12-15 – Richtung Nachtraining: Trainingsdaten aus einer aufgezeichneten Vorführung (Baustein 20)
+**Problem:** GUI-Owl-1.5-8B schafft die Barbuchung in GnuCash nicht zuverlässig.
+**Ansätze:**
+- **Nachtraining** auf genau einen Workflow (`barbuchung`, Nachbau eines BMD-Kundenablaufs) mit Daten aus einer Vorführung.
+- **Anleitung selbst schreiben** statt aufzeichnen.
+- **Action-Texte** von Claude, von GUI-Owl oder aus festen Vorlagen.
+- **Modellwechsel** statt Nachtraining.
+**Gewählt:**
+- **Nachtraining statt Modellwechsel** auf einen Workflow. Grund: Das Modell läuft lokal, echte Daten verlassen den Rechner nicht.
+- **Klicks in der Anleitung.** Grund: Das entspricht dem BMD-Ablauf beim Kunden.
+- **Recorder statt geschriebener Anleitung:** Maus und Tastatur werden in der Sandbox aufgezeichnet und mechanisch in Schritte umgewandelt, der Nutzer korrigiert `schritte.txt` und setzt Platzhalter. Grund: Die Schritte entsprechen dem tatsächlichen Ablauf, ohne dass Text von einem Modell stammt.
+- **Herkunftsregel:** keine Ausgaben von Claude als Trainingsdaten. Grund: Anthropic Usage Policy und Commercial Terms. Der vorhandene Plan `barbuchung` bleibt außen vor.
+- **Action-Texte von GUI-Owl** (MIT-Lizenz), bei schlechter Stichprobe feste Vorlagen pro Aktionsart. Grund: Herkunftsregel.
+- **Tab statt Scrollen** im korrigierten Ablauf. Grund: Die Scrollposition ist wackelig.
+- **Keine Messreihe mit Sonnet.** Grund: Kosten sparen, weil das Ziel das lokale Modell ist.
+**Verworfen:** Claude-Ausgaben als Trainingsdaten (Nutzungsbedingungen).
+**Ergebnis:** Recorder (Modus `record`, CLI `record`) umgesetzt; Spezifikation `docs/SPEC-TRAININGSDATEN.md` 1.0.
+
+## 2026-12-14 – Baustein 18 ohne Knowledge Base; Haiku 5.5 löst die GnuCash-Aufgaben, GUI-Owl nicht
+**Problem:** GUI-Owl-1.5-8B löste am 2026-12-11 keine der 32 GnuCash-Läufe. Offen war, ob Aufgaben und Aufbau lösbar sind und wie Pläne entstehen, ohne dass Claude echte Werte sieht.
+**Ansätze:**
+- **Messung Haiku 5.5** auf denselben 32 Läufen (2 Probeläufe plus 5 Prompt-Varianten × 2 Aufgaben × 3): 32/32 Ziel erreicht (Zielprüfung in der Datenbank), Median 12 Schritte und 29 s, gesamt 0,17 $. GUI-Owl-1.5-8B: 0/32. Pläne im Prompt erhöhten bei Haiku die Schritte (15–16 statt 10–12). Folgerung: Aufgabe und Aufbau sind lösbar, GUI-Owl scheitert am Modell.
+- **Einordnung:** GUI-Owl-1.5-8B erreicht 52,3 % auf OSWorld-Verified (Herstellerangabe, Einzelmodell ohne Planer), auf OpenComputer (arXiv 2605.19769, 33 fremde Desktop-Programme) nur 5,7 %. Der Vorgänger GUI-Owl v1 wurde laut eigenem Paper per RL in der OSWorld-Umgebung trainiert. Haiku 5.5 hat keinen OSWorld-Verified-Wert; Anthropic nennt 72,4 % auf OSWorld 2.1 (nur der Offline-Teil, 82 Aufgaben, Teilpunkte). Korrektur: Die Angabe „50 Schritte“ für die 8B-Messung von GUI-Owl im Eintrag vom 2026-12-11 ist durch keine Primärquelle belegt; der Wert „72 %“ in der Modelltabelle früherer Einträge meint den Offline-Teil mit Teilpunkten.
+- **Nachtrainieren von GUI-Owl:** Claude-Ausgaben dürfen laut Anthropic-Nutzungsrichtlinie ohne Genehmigung nicht zum Training eines Modells verwendet werden; 32 gleichartige Läufe wären zu wenig; Risiko Überanpassung.
+- **Offenes Modell mit besserem Transfer:** Qwen3.5-27B (Apache-2.0) erreicht 32,3 % auf OpenComputer, passt aber nur in 4 Bit knapp auf 20 GB VRAM.
+- **Baustein 18:** mit oder ohne Knowledge Base bzw. Web-Recherche; Probelauf mit echten oder mit Beispielwerten; Anonymisierung manuell oder automatisch.
+**Gewählt:**
+- **Ohne Knowledge Base und Web-Recherche.** Grund: erst messen, ob Vorwissen von Claude plus Probelauf und Korrektur ausreicht.
+- **Ablauf:** Entwurf, Probelauf, bis 3 Korrekturen.
+- **Anonymisierung:** automatisch und lokal durch GUI-Owl, mit Nachprüfung durch den Harness und Freigabe vor dem Senden. Grund: Daten nach außen brauchen eine Bestätigung.
+- **Probelauf mit Beispielwerten** von Claude statt mit echten Werten. Grund: Screenshots des Probelaufs gehen bei der Korrektur an Claude.
+- **Prüfabfragen** schlägt Claude vor, der Nutzer gibt sie frei.
+- **Test:** 7 GnuCash-Aufgaben × 3 Läufe, nur GnuCash. Claude darf Screenshots des Testmandanten sehen (Testdaten).
+- **Nachtrainieren vorerst nicht.** Falls später: eigene Demonstrationen oder per Zielprüfung bestätigte GUI-Owl-Läufe. Qwen3.5-27B ist Kandidat für einen späteren Test, noch nicht entschieden.
+**Verworfen:** Nachtraining mit Claude-Läufen (Nutzungsrichtlinie, zu wenige Daten, Überanpassung); Probelauf mit echten Werten (Werte wären auf Screenshots an Claude sichtbar).
+**Ergebnis:** Spezifikation `docs/SPEC-PLAN-ERSTELLEN.md` 1.0.
+
+## 2026-12-13 – Zuordnen von Freitext zu Plänen: zweistufig mit GUI-Owl, lokale Normalisierung, Sperre mit Nachfrage
+**Problem:** Freitext soll lokal einem Plan zugeordnet und Werte sollen extrahiert werden; unklar, ob GUI-Owl-1.5-8B als reines Textmodell das zuverlässig kann.
+**Ansätze:** Einstufig (ein Schema mit `anyOf` über alle Pläne) oder zweistufig (Planwahl, dann Werte); Formate im Schema per `pattern` erzwingen oder lokal prüfen; nicht wörtlich gefundene Werte nur markieren oder sperren.
+**Gewählt:** Zweistufig; kein `pattern` im Schema, Normalisierung lokal (`format` datum/betrag, `muster`, `vorgabe`); keine echten Beispielwerte im Prompt; Werte, die nicht im Text stehen, sperren den Start, die Seite fragt je Feld konkret nach (bestätigen per Häkchen oder ändern); der Server prüft beim Start erneut. Grund: Formatzwang im Modell erzeugt gültig aussehende falsche Werte; lokale Prüfung ist deterministisch und testbar; ein erfundener Wert darf nicht unbemerkt gebucht werden.
+**Verworfen:** Einstufig (größeres Schema, Fehler schwerer zuzuordnen); nur Warnung bei nicht gefundenen Werten (zu leicht zu übersehen); Werte verwerfen statt nachfragen (unnötige Tipparbeit, wenn der Wert stimmt).
+**Ergebnis:** Live-Test vor der Spezifikation (16 Freitexte, vLLM 0.34 structured outputs, lokal ohne Kosten): Planwahl 16/16 richtig in ca. 0,2 s, zwei Injection-Versuche ohne Wirkung; Werte immer gültiges JSON in ca. 3 s, aber nicht immer wörtlich (Betrag ohne Währung 5/10, Stichwort als Satzteil 3/10, „4530 Kfz-Kosten“ statt „4530“, Kassenname aus Beispielwert im Prompt übernommen); ungültiges Schema führt zu HTTP 400 „Grammar error“. Spezifikation `docs/SPEC-ZUORDNEN.md` 1.0.
+
+## 2026-12-13 – Planer umgesetzt: strenge Platzhalterprüfung und Übergangslösung in der Demo-UI
+**Problem:** Pläne enthalten Platzhalter in geschweiften Klammern. Ein Tippfehler im Plan (falscher Name, lose oder doppelte Klammer) würde sonst als Text ins Zielprogramm eingegeben. Außerdem kann in der Demo-UI der Zieltext einer Plan-Vorlage von Hand geändert werden; eine Zuordnung von Freitext zu Plänen gibt es noch nicht.
+**Ansätze:** Ungültige Klammern wörtlich übernehmen, mit Escape (`{{ }}`) erlauben oder alles ablehnen. Demo-UI: geänderten Text trotzdem mit Plan ausführen oder ohne Plan.
+**Gewählt:** Ablehnen (`PlanError`, fail closed): Jedes `{…}` in `text`/`target` muss ein deklarierter Platzhalter mit gültigem Namen sein; lose, doppelte und verschachtelte Klammern, ungültige Namen und leere Werte führen zu `PlanError`; kein Escape. Grund: Ein Tippfehler darf nicht unbemerkt eingegeben werden. Demo-UI: unveränderte Vorlage → Lauf mit Plan; geänderter Text → Lauf ohne Plan, bis Baustein 19 Freitext zuordnet. Grund: Ein geänderter Text passt nicht mehr sicher zu den Plan-Werten.
+**Verworfen:** Wörtliche Übernahme und Escape, weil wörtliche Klammern in GnuCash-Plänen kaum vorkommen und Fehler sonst unbemerkt blieben.
+**Ergebnis:** Probelauf `gnucash-porto-plan` in der Sandbox: 18 Schritte, goal_met, 0 Tokens, $0. Mutation Testing `planfile.py` 130/133, `deciders/plan.py` 78/79, Überlebende äquivalent. Commits 337eccb, 5773641, 85e3e82, a926732, c79b337.
+
+## 2026-12-13 – Reihenfolge der Plan-Bausteine: Ausführen, Zuordnen, Erstellen
+**Problem:** Zielbild ist, dass GUI-Owl für jede Eingabe einen Plan nutzt und fehlende Pläne erstellt werden. Das sind drei Teile: Pläne ausführen (Baustein 17), Freitext einem Plan zuordnen (Baustein 19), Pläne erstellen (Baustein 18).
+**Gewählt:** 17 → 19 → 18. Grund: Zuordnen läuft lokal und billig (GUI-Owl als Textmodell) und macht vorhandene Pläne sofort für Freitext nutzbar; Erstellen braucht Claude (Web-Recherche, Entwurf) und Probeläufe auf dem Testmandanten. Datenschutz: Zuordnung und Werte bleiben lokal; Claude sieht beim Erstellen nur die anonymisierte Aufgabe; die Werte bestätigt der Nutzer vor dem Lauf.
+**Verworfen:** Zuerst Erstellen, weil ohne Zuordnung kein Freitext einen Plan nutzen könnte.
+
+## 2026-12-13 – Übergabe beim Compact erzwingen
+**Problem:** Der Auto-Compact verliert den Arbeitsstand. Der Agent sieht den Kontextfüllstand nicht und bemerkt den Compact erst danach; eine Textregel „vorher Übergabe schreiben“ greift deshalb nicht.
+**Ansätze:** (A) Hooks schreiben die Übergabe aus der Compact-Zusammenfassung: PreCompact gibt die Gliederung vor, PostCompact speichert, SessionStart weist darauf hin. (B) Warnung bei 80 % über eine Brücke aus Statuszeile und Hook, das Modell schreibt die Übergabe selbst. (C) Kombination aus A und B.
+**Gewählt:** A, dazu `idleCompaction: false`. Grund: greift bei jedem Compact, keine Zusatzkosten, nur dokumentierte Schnittstellen, gut testbar.
+**Verworfen:** B vorerst, weil die Brücke über die Statuszeile nicht offiziell abgesichert ist, nicht bei jedem Compact greift und das Modell die Warnung übergehen kann. Den Compact blockieren, bis eine Übergabe existiert, weil ein blockierter Auto-Compact den laufenden Request scheitern lassen kann. Den Auto-Compact abschalten, weil die Sitzung am Limit hart endet.
+**Ergebnis:** Commits 80ada86 (Tests) und 196a0c4 (Hook und Einstellungen), 120 Tests grün, Coverage 87 %; Praxistest beim nächsten echten Compact.
+
+## 2026-12-13 – Barbuchung in GnuCash vollständig per Tastatur, ohne Modell
+**Problem:** GUI-Owl scheiterte bei der Barbuchung an zwei Stellen: am verschachtelten Kontenbaum (SKR03-Vorlage, „1000 Kasse“ liegt unter „Aktiva:Finanzkonten 1“) und an der Zahl der Tabs bis zur Betragsspalte. Anleitungen aus dem Netz (Handbuch, Release Notes, Mailingliste) decken grob 60–70 % des Ablaufs ab; genau diese beiden Stellen fehlen dort.
+**Ansätze:** Auf dem Testmandanten in der Sandbox eine reine Tastenfolge ausprobieren, ohne Modell, und mit den SQLite-Prüfungen der Aufgabe `gnucash-porto` kontrollieren.
+**Gewählt:** Bei der Planerstellung gilt „Tastatur vor Maus“. Pläne nutzen, wo möglich, Tastenkürzel und Suchdialoge statt Klicks im Baum. Solche Schritte führt der Harness nach SPEC-PLANER selbst aus, ohne Modell. Grund: vorhersagbar und kostenlos. Klick-Schritte mit Grounding durch das Modell bleiben für Schritte ohne Tastenweg. Eine Web-Recherche als erste Stufe der Planerstellung lohnt sich, aber nur zusammen mit einem Pflicht-Probelauf auf dem Testmandanten. Der Suchauftrag nennt Version, Sprache, Kontenvorlage und den Vorrang der Tastatur.
+**Verworfen:** einen Plan allein aus Web-Anleitungen übernehmen. Grund: Die vorlagenspezifischen Stellen (Baumtiefe, Spaltennamen, Zahl der Tabs) fehlen dort.
+**Ergebnis:** In einem frischen Container lief die Folge am Stück durch (23 Schritte, nur Tasten und Texteingaben); beide SQLite-Prüfungen der Aufgabe waren erfüllt.
+- **Folge:** (1) Strg+I („Konto suchen“), Kontoname tippen, Enter. (2) Shift+Tab, Enter: Sprung zum Konto, der Baum klappt dabei selbst auf. (3) Kontonummer tippen (Tippsuche im Baum), Enter: das Register öffnet sich, der Cursor steht im Datum. (4) Datum, Tab, Nummer, Tab, Beschreibung, Tab. (5) Kontonummer, Tab: GnuCash ergänzt den vollen Kontonamen. (6) Tab (Spalte „Empfangen“), Tab (Spalte „Ausgabe“), Betrag, Enter.
+- **Fallen** (nur durch Ausprobieren gefunden): Enter direkt nach dem Sprung öffnet das Register „Aktiva“, weil der Sprung die Zielzeile markiert, der Tastaturfokus aber auf der obersten Zeile bleibt; erst die Tippsuche setzt ihn um. Strg+O öffnet eine Datei, kein Konto. Bei einer Kasse heißen die Betragsspalten „Empfangen“ und „Ausgabe“.
+
+## 2026-12-13 – Woher die Pläne kommen: Ausführung und Planerstellung getrennt
+**Problem:** GUI-Owl fehlt Programmwissen. Offen war, wie Pläne entstehen, ohne dass Claude echte Daten sieht.
+**Ansätze:**
+- **(a)** Pläne zur Laufzeit von Claude aus einer lokal anonymisierten Anfrage.
+- **(b)** Claude mit Accessibility Tree.
+- **(c)** Pläne pro Programm, erstellt auf einem Testmandanten mit erfundenen Daten, mit Web-Recherche als erster Stufe und Probelauf als Prüfung.
+**Gewählt:** (c). Pläne werden einmal pro Aufgabentyp erstellt, im Plan stehen Platzhalter. GUI-Owl führt lokal aus, der Harness zählt die Schritte und führt Tippen und Tasten selbst aus. Grund: Echte Daten verlassen den Rechner nie. Geprüfte Pläne lassen sich wiederverwenden. Bestehende Buchungen lassen sich über feste Abläufe mit bekannten Merkmalen finden, z. B. den Suchdialog mit der Belegnummer.
+**Verworfen:**
+- **(a):** Claude plant blind, ohne Bildschirm. Ein fehlerhafter Plan führt GUI-Owl in die Irre, und das Anonymisieren durch ein 8B-Modell kann Werte übersehen.
+- **(b):** Der Baum enthält die sensiblen Inhalte des Programms und zeigt nur sichtbare Elemente.
+**Ergebnis:** Spezifikation `docs/SPEC-PLANER.md` (Baustein 17). Die Planerstellung folgt als Baustein 18. Anfragen, die sich nur am echten Bildschirm entscheiden lassen, gehen bei Mehrdeutigkeit als Rückfrage an den Menschen.
+
+## 2026-12-11 – Experiment: Aufgabenvarianten für GUI-Owl
+**Problem:** GUI-Owl löste keine GnuCash-Aufgabe; offen war, ob Weltwissen, Programmwissen oder Sprache fehlt.
+**Ansätze:** GUI-Owl-1.5-8B-Instruct (Temperatur 0), Aufgaben Porto und Tanken, je 3 Läufe pro Variante. Die Varianten lagen nur außerhalb des Repos und wurden ins Image eingebunden.
+- **A:** Original (deutsch).
+- **B:** mit allgemeinem Buchhaltungs-Glossar (Buchung zwischen zwei bestehenden Konten, keine Konten anlegen, Barzahlung = aus der Kasse).
+- **C:** mit Schritt-Plan für GnuCash (Werte eingesetzt).
+- **D:** Englisch mit Glossar.
+- **E:** geschärfter Plan (eine Aktion pro Schritt).
+**Gewählt:**
+- **Zyklus-Erkennung** über wiederkehrende Bildschirmzustände mit Rückmeldung an das Modell (`docs/SPEC-ZYKLUS.md`, Baustein 16). Grund: Alle beobachteten Schleifen kehren in einen früheren Bildschirmzustand zurück.
+- **Planer-Baustein:** Der Harness gibt GUI-Owl immer nur den aktuellen Schritt aus einem Plan und zählt selbst mit. Grund: Mit Plan arbeitet GUI-Owl die Schritte ab, überspringt aber Wiederholungen im ganzen Plan.
+- **Pläne werden aus erfolgreichen Läufen abgeleitet und geprüft**, nicht von Hand geschrieben. Grund: Ein fehlerhafter Plan führte GUI-Owl zuverlässig in die Irre.
+**Verworfen:** Allgemeines Glossar und englische Aufgabentexte als Lösung. Grund: Beide änderten nichts am Ergebnis; es fehlt Programmwissen, nicht Weltwissen oder Sprache.
+**Ergebnis:** 0 von 30 Läufen erfolgreich; Wiederholungen einer Variante liefen bei Temperatur 0 gleich.
+- **A:** Aufgabe falsch verstanden.
+- **B und D:** Irrweg durch Menüs („Geschäft“ → „Verknüpfte Geschäftsdokumente“ → „Schließen“ → von vorn); das Kontoblatt wird nicht gefunden.
+- **C:** Tanken bis auf eines richtig gebucht (Datum, Nummer, Text, Konto 4530 gegen 1000 Kasse), aber der Betrag stand unter Einnahme statt Ausgabe, weil „zweimal Tab“ als ein Tab ausgeführt wurde. Porto öffnete das falsche Konto.
+- **E:** Porto erneut nur ein Tab und Buchung auf der Gruppe „Finanzkonten 1“ statt „1000 Kasse“. Tanken klappte 29-mal dieselbe Baumgruppe auf und zu, weil der Plan den Kontenbaum falsch beschrieb (1000 Kasse liegt zwei Ebenen tief).
+- Die Schleifenerkennung griff beim Auf- und Zuklappen nicht, weil sich der Bildschirm jedes Mal änderte.
+
+## 2026-12-11 – Entscheidungen nach der Probeserie
+**Problem:** Die Probeserie (siehe Eintrag „Probeserie und Ursachen des GUI-Owl-Rückstands“) zeigt, dass GUI-Owl an GnuCash keine Aufgabe löst. Offen waren der Zeitpunkt der großen Messreihe, die Modellvariante, der Weg zu Plänen und die Kostenzählung beim Fortsetzen einer Messreihe.
+**Gewählt:**
+- **Große Messreihe (GUI-Owl gegen Haiku) zurückgestellt.** Grund: Ein Vergleich ist erst aussagekräftig, wenn GUI-Owl überhaupt Aufgaben löst; zuerst wird GUI-Owl verbessert.
+- **Think-Variante** (`mPLUG/GUI-Owl-1.5-8B-Think`) kommt als zusätzliche, wählbare Modellvariante dazu; Instruct bleibt wählbar. Grund: Die Variante wurde bei der Modellwahl nie verglichen (keine begründete Entscheidung dagegen), und Nachdenken vor der Aktion zielt auf das Fehlverständnis der Aufgabe.
+- **Richtung Planer und Ausführer:** Claude erstellt Pläne vorab nur mit Platzhaltern, GUI-Owl führt aus; echte Werte werden lokal eingesetzt. Grund: Datenschutz (echte Aufgabendaten gehen zur Laufzeit nicht in die Cloud) und VRAM (ein zweites großes Modell passt nicht neben GUI-Owl auf die GPU).
+- **Kostendeckel beim Fortsetzen:** Die Kosten abgebrochener oder ungültiger früherer Versuche (ältere `events-*.jsonl` desselben Laufs) zählen zum Deckel. Grund: fail closed, der Deckel darf nicht durch Wiederholungen umgangen werden.
+**Verworfen:** Englische Aufgabentexte ohne Messung festlegen. Grund: Beim Taschenrechner (2026-12-10) löste GUI-Owl die englische Aufgabe schlechter als die deutsche; Englisch wird daher als Variante gemessen.
+
+## 2026-12-11 – Probeserie und Ursachen des GUI-Owl-Rückstands
+**Problem:** GUI-Owl-1.5-8B löste in einer Probeserie mit dem Mess-Skript (`click-agent eval run`, Baustein 15) keine GnuCash-Aufgabe, Claude Haiku 5.5 dagegen beide.
+**Gewählt:** Befunde als Grundlage für die Verbesserung von GUI-Owl festhalten. Grund: Die Ursachen liegen in Aufgabenverständnis, fehlendem Gedächtnis für Sackgassen und der Schleifenerkennung.
+**Ergebnis:** Aufgaben gnucash-porto und gnucash-tanken, je 1 Lauf:
+- **GUI-Owl-1.5-8B-Instruct:** 0 von 2. Beide `budget_exhausted` nach 30 Schritten (161 s und 164 s), Stillstand 2/30 bzw. 5/30 Schritte.
+- **Claude Haiku 5.5:** 2 von 2 `goal_met`, 11 bzw. 12 Schritte (28 s, 38 s), Kosten 0,0047 $ und 0,0051 $.
+- **Benchmark-Einordnung:** Die 52,3 % auf OSWorld-Verified gelten für 8B-Instruct mit Standardprogrammen, englischen Aufgaben und 50 Schritten (Thinking-8B 52,9 %). Eine unabhängige Studie auf 33 fremden Programmen (OpenComputer, arXiv 2605.19769) misst für GUI-Owl-1.5-8B 5,7 % (Claude Sonnet 4.6: 64,4 %). Der Rückstand auf fremder Software wie GnuCash ist daher zu erwarten.
+- **Adapter:** Das Format entspricht dem offiziellen Code von Mobile-Agent-v3.5 (System-Prompt, Tool `computer_use`, 4 Bilder im Verlauf, Koordinaten 0–1000). Abweichungen vom offiziellen Setup: deutsche Aufgabe, Temperatur 0 statt 0,6/top_p 0,95/top_k 40, Instruct statt Think, 30 statt 50 Schritte, FP8 statt BF16, kein Scroll.
+- **Ursache 1, Aufgabe falsch verstanden:** Bei Porto legt GUI-Owl Konten an, statt zu buchen; bei Tanken führt der Weg über Geschäft → Kunden → „Zahlung verarbeiten“.
+- **Ursache 2, kein Gedächtnis für Sackgassen:** Bei Tanken wiederholt sich von Schritt 17 bis 30 der Zyklus Klick „Firma“-Feld → Tippen „Firma“ → Klick „Suchen…“.
+- **Ursache 3, Lücke in der Schleifenerkennung:** `LoopDetector` (`src/click_agent/core/_loop.py`) schlägt nur an, wenn die letzten 3 Aktionen identisch sind und keine den Bildschirm ändert. Ein Zyklus aus verschiedenen Aktionen, die den Bildschirm jeweils ändern, fällt durch (dieselbe Lücke wie bei der Taschenrechner-Serie vom 2026-12-10).
+
+## 2026-12-10 – Entscheidungen: Wissensdatei, Datenschutz, Dialoge, Messreihe
+**Problem:** GUI-Owl scheitert an GnuCash, weil ihm das Programmwissen fehlt. Es braucht einen Ort für dieses Wissen, einen datenschutzkonformen Weg zu Plänen, eine Regel für unerwartete Dialoge und eine feste Messreihe.
+**Gewählt:**
+- **Wissensdatei:** Eine versionierte YAML-Datei pro Programm (Fenster und Dialoge als Knoten, Aktionen als Kanten, Pläne pro Aufgabentyp mit Platzhaltern). Grund: Bei 1–2 Programmen gibt es nur Dutzende Knoten, die Datei ist per Git-Diff prüf- und freigebbar und ohne Server testbar. AppAgentX mit Neo4j sparte vor allem Schritte (+0,6 Punkte Erfolg).
+- **Pläne vorab:** Sie werden einmal pro Aufgabentyp erstellt (von Hand oder von Claude aus erfundenen Beispielen). Zur Laufzeit setzt der Harness die echten Werte lokal ein. Grund: Datenschutz, Mandantendaten gehen nicht an die Cloud. Ein zweites lokales Planer-Modell passt nicht zusätzlich in 20 GB VRAM.
+- **Dialoge:** Unbekannte Dialoge werden nie automatisch geschlossen, nur bekannte laut Wissensdatei. Grund: Rückfragen wie „Konto anlegen?“ sind echte Dialoge. Prompt-Abwehr gegen Pop-ups wirkt laut Studie kaum.
+- **Kein Fine-Tuning im PoC:** Es braucht einige hundert Trajektorien und Tage bis Wochen Aufwand.
+- **Messreihe:** Claude Haiku 5.5 statt Sonnet, Deckel 5 $, 10 Aufgaben × 5 Läufe, siehe `docs/SPEC-MESSREIHE.md`.
+**Verworfen:** Neo4j (Aufwand ohne Nutzen bei dieser Größe), Claude als Planer zur Laufzeit (Datenschutz), zweites Planer-Modell (VRAM), Pop-up-Abwehr nur im Prompt (kaum Wirkung).
+
+## 2026-12-10 – Versuch: GUI-Owl mit Schritt-Anleitung in der Aufgabe
+**Problem:** Es war offen, ob GUI-Owl an GnuCash erfolgreich wird, wenn die Aufgabe den Weg Schritt für Schritt beschreibt.
+**Ansätze:** Aufgabe Porto mit handgeschriebener Anleitung, zwei Läufe.
+**Gewählt:** Anleitung im Aufgabentext nicht als Dauerlösung, sondern Programmwissen und Steuerzeichen-Behandlung im Harness weiterverfolgen. Grund: 1 von 2 Läufen erfolgreich (19 Schritte); der zweite scheiterte, weil das Modell den Tabulator als Teil von type_text schickte („K-0815⇥“). Dadurch landete Text im Gegenkonto-Feld, GnuCash fragte „Konto anlegen?“, danach lief eine Wechsel-Schleife bis zum Budget.
+**Ergebnis:** Befunde:
+- Fehlendes Programmwissen ist der Hauptgrund.
+- GUI-Owl ist nicht deterministisch: Beide Läufe waren bis Schritt 9 gleich, danach verschieden.
+- Steuerzeichen in type_text müssen im Harness behandelt werden.
+- Das Kontobuch ist bei 1280 px breiter als der Bildschirm, die Betragsspalten liegen rechts außerhalb und sind nur per Tab oder Scrollen erreichbar.
+
+## 2026-12-10 – Erste GUI-Owl-Läufe an GnuCash: 0 von 9
+**Problem:** GUI-Owl schaffte in 3 Aufgaben × 3 Läufen an GnuCash keinen einzigen Erfolg.
+**Gewählt:** Befund als Grundlage für Wissensdatei und Schleifenerkennung festhalten. Grund: Die Ursachen liegen im fehlenden Programmwissen und in der Schleifenerkennung, nicht in der Treffgenauigkeit.
+**Ergebnis:** Porto 2× loop_detected, 1× budget_exhausted (30 Schritte); Erlös 3× loop_detected; Lieferant 3× goal_rejected_repeatedly. Ursachen:
+- GUI-Owl trifft Elemente präzise, kennt aber den Weg durch GnuCash nicht (öffnet „Neues Konto“ bzw. „Kunden → Zahlung verarbeiten“ statt des Kontobuchs).
+- Abwechselnde Muster (Klick A, Text B, Klick A …) erkennt die Schleifenerkennung nicht, weil sie nur drei gleiche Aktionen ohne Bildschirmänderung erkennt.
+- Beim Lieferanten stand die Straße im Feld „Name“ der Adresse, die Zielprüfung lehnte zu Recht ab.
+- Zum Vergleich: Claude schaffte Porto in 10 Schritten für 0,066 $.
+
+## 2026-12-10 – GnuCash-Praxistest im Wegwerf-Container
+**Problem:** Vor dem Bau von Sandbox-Anteil und Aufgaben war offen, ob GnuCash 4.13 im Container deutsch, ohne Startdialog und mit während des Laufs lesbarem Endzustand läuft.
+**Gewählt:** Praxistest in einem Wegwerf-Container. Ergebnisse, jeweils mit Folge für die Umsetzung:
+- Buchung und Lieferant stehen sofort nach Enter bzw. OK in der SQLite-Datei und sind während des Laufs nur lesend abrufbar; ohne Enter steht nichts darin. Folge: Zielprüfung per SQL auf der laufenden Datei.
+- Mit einem glib-Override für den Tipp des Tages gibt es keinen Startdialog.
+- Das Konto 1000 Kasse fehlt in der SKR03-Vorlage. Folge: Das Mandanten-Skript ergänzt es.
+- Bindings 4.13: Eine neue SQLite-Datei muss erst leer angelegt, dann neu geöffnet und befüllt werden, sonst UNIQUE-Fehler auf books.guid.
+- Das slim-Image lässt Übersetzungen weg. Folge: dpkg-Ausnahme für `/usr/share/locale/de`.
+- `glib-compile-schemas` braucht das Paket libglib2.0-bin.
+- Der Lieferant hat kein Feld „Ort“. Folge: Prüfung über die Adresszeilen.
+- Das Fenster startet mit 800×600. Folge: `start.sh` maximiert es per xdotool.
+**Ergebnis:** Spezifikation `docs/SPEC-GNUCASH.md`. Offen: Das Buchungsregister ist breiter als der Bildschirm, die Betragsspalten liegen rechts außerhalb.
+
+## 2026-12-10 – Zielprogramm GnuCash gewählt (M3a)
+**Problem:** Für den Modellvergleich fehlt ein Zielprogramm nahe an Steuerberater- und Buchhaltungssoftware, das in der Linux-Sandbox läuft und einen maschinell prüfbaren Endzustand hat.
+**Ansätze:** Lexware oder DATEV unter Wine, EasyCash&Tax unter Wine, KMyMoney, kivitendo, GnuCash, Eigenbau einer DATEV-ähnlichen Maske.
+**Gewählt:** GnuCash 4.13 (GPL, Debian-Paket) mit deutscher Oberfläche, Kontenrahmen SKR03 und Lieferanten-Stammdaten; das SQLite-Backend dient als Prüfgrundlage. Die Basis bleibt Debian bookworm, damit galculator, Chromium und die Kalibrier-Referenz unverändert bleiben. Einstieg mit drei Aufgaben: Porto bar buchen, Erlös mit Umsatzsteuer, Lieferant anlegen. Spezifikation: `docs/SPEC-GNUCASH.md`.
+**Verworfen:**
+- Lexware und DATEV unter Wine: laut Berichten nicht lauffähig, proprietär.
+- EasyCash&Tax: nur über Wine, Stabilität unbelegt.
+- KMyMoney: Privatfinanzen, kein Vorteil gegenüber GnuCash.
+- kivitendo: Web-Anwendung, kein Desktop-Programm.
+- Eigenbau einer DATEV-ähnlichen Maske: vorerst nicht, weil sie eigene Annahmen statt Fremdsoftware testet; bleibt Option.
+- Debian trixie mit GnuCash 5.10: Alle Pakete würden wechseln.
+
 ## 2026-12-10 – GUI-Owl-Kalibrierung bestanden
 **Problem:** Offen war, ob die Fehlklicks aus der Testserie (Verwechslung ×/=, 5–10 px neben der Mitte) von der Koordinaten-Umrechnung kommen.
 **Gewählt:** Messung nach `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 10 (v1.5), Ergebnis grün. Regression über 23 Treffer: x: a = 0,9914, Versatz in der Bildmitte 0,03 px; y: a = 1,0003, Versatz −0,49 px. Trefferquote 23/27 (85 %). Die Umrechnung ist korrekt; zwei Läufe waren identisch (deterministisch). Es bleiben 4 feste Verwechslungen: „=“ → Finish statt Klick, „(“ → „C“, „*“ → Anzeigefeld, „-“ → „AC“ (die Glyphen auf den Tasten sind tatsächlich * und -). Ursache vermutlich der Prompt: Der Agent nutzt den Computer-Use-Prompt (mit terminate), GUI-Owl wird beim Grounding mit einem eigenen Prompt (nur left_click/mouse_move) gemessen. Prompt-Effekt laut Messung Dritter ca. 19 Punkte, FP8 vs. BF16 ca. 2 Punkte (siehe `docs/RECHERCHE-MODELLE.md`).

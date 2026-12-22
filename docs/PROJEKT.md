@@ -1,6 +1,6 @@
 # Projektdetails – Click Agent
 
-**Stand:** 2026-12-09
+**Stand:** 2026-12-22
 
 > Ausgelagert aus `CLAUDE.md`, damit die CLAUDE.md kurz bleibt (Inhaltsverzeichnis statt Enzyklopädie).
 > Ziel, Scope, Architektur, Technik, Sicherheit, Risiken, Meilensteine, Entscheidungen und offene Fragen. Das Protokoll aller Probleme und Entscheidungen steht in [PROTOKOLL.md](PROTOKOLL.md).
@@ -23,7 +23,7 @@
 
 ## 3. Umfang (Scope)
 **Gehört dazu (Aufgaben laut Anforderungen):**
-1. GPU-Server (Hetzner GEX45) aufsetzen und GUI-Owl-1.5-8B per **vLLM** als OpenAI-kompatiblen Endpoint bereitstellen.
+1. GPU-Server (Hetzner, Klasse GEX44) aufsetzen und GUI-Owl-1.5-8B per **vLLM** als OpenAI-kompatiblen Endpoint bereitstellen.
 2. Die Agenten-Schleife bauen: beobachten, entscheiden, ausführen, prüfen.
 3. 1 bis 2 Beispielprogramme mit konkreten Abläufen als **Testfälle** wählen. Sie dienen nur dem Nachweis und der Messung, die Architektur bleibt programmunabhängig.
 4. Die Abläufe end-to-end automatisieren, **deterministisch, wo möglich**, und mit dem Modell nur, wo nötig.
@@ -110,7 +110,7 @@ Wiederverwendet werden Ideen aus der Docker-Umgebung der Anthropic-Computer-Use-
 | Claude-Anbindung | `anthropic`-SDK (feste Version, `max_retries=3`) | Adapter `deciders/claude.py`, echter Client `deciders/claude_client.py` |
 | Demo-Oberfläche | Starlette, uvicorn, websockets, noVNC (Live-Bildschirm) | `ui/`; Stopp, Begründung und Rückfrage in der Web-UI |
 | Konfiguration und Validierung | pydantic, pydantic-settings | Daten von außen werden zur Laufzeit validiert |
-| Hardware | Hetzner-GPU-Server mit NVIDIA RTX 4000 SFF Ada, **20 GB VRAM** | verfügbar seit 2026-12-08, bereitgestellter GPU-Server; Specs geprüft, Preis nicht |
+| Hardware | Hetzner-GPU-Server mit NVIDIA RTX 4000 SFF Ada, **20 GB VRAM** | verfügbar seit 2026-12-08, bereitgestellter GPU-Server; Specs geprüft. Die Hardware entspricht der Klasse GEX44. Listenpreise (Stand 2026-12-21): GEX44 184 €/Monat netto bei Markteinführung; Nachfolger GEX45 (RTX PRO 4000 Blackwell, 24 GB) 214 €/Monat netto plus 209 € Setup. Der tatsächliche Vertragspreis ist nicht geprüft. |
 | Programmiersprache | **Python** | festgelegt, passt zu vLLM, Anthropic-SDK, Playwright und pyautogui |
 | Paketmanager | **uv** 0.13.10 (installiert am 2026-12-01) | schnell, verwaltet venv und Abhängigkeiten über `pyproject.toml` und `uv.lock` |
 | Agent-Umgebung | **Debian-Container (Docker)** mit Xvfb, openbox, x11vnc, Chromium und galculator (`sandbox/`) | isoliert, per Neustart zurücksetzbar, Standard bei Computer-Use; Windows-VM später möglich |
@@ -153,12 +153,21 @@ Keine Deadline. Die Reihenfolge ist empfohlen:
 |---|---|---|
 | 0 | Projektstart, Anforderungen geklärt | ✅ 2026-11-27 |
 | 1 | **Basis mit Claude bauen** in 12 Bausteinen (Spezifikationen in `docs/SPEC-*.md`, Übersicht in der Tabelle der `CLAUDE.md`): Laufkern, Koordinaten, Claude-Adapter, ImageScaler, echter Client, Sandbox/CLI/Demo-Video, Demo-Oberfläche, Robustheit, Taschenrechner galculator, Web-Ziel über den DOM, Website über den Accessibility Tree (`browser_toolset`), Rückfrage in der Web-UI. Zielprogramme: Web-Formular (Chromium) und Taschenrechner galculator | ✅ Bausteine 1–12 fertig (Stand 2026-12-07) |
-| 2 | GUI-Owl-Adapter bauen und in der Web-UI wählbar machen; Test-Abläufe auf den vorhandenen Zielen (Web-Formular, Taschenrechner) festlegen und GUI-Owl mit Sonnet messen | offen, **als Nächstes** |
+| 2 | GUI-Owl-Adapter bauen und in der Web-UI wählbar machen; Test-Abläufe auf den vorhandenen Zielen (Web-Formular, Taschenrechner) festlegen und GUI-Owl mit Sonnet messen | teilweise: Adapter gemergt (2026-12-10); der Vergleich läuft jetzt gegen Sonnet 5.5 auf der Barbuchung (A: Sonnet 28/30), die Haiku-Messreihe ist zurückgestellt, siehe `docs/SPEC-MESSREIHE.md` |
 | 3 | Harness an den gemessenen Schwächen von GUI-Owl verbessern, Rückgriff auf Sonnet, **Quantisierungsvarianten vergleichen** | teilweise: Endpoint läuft seit 2026-12-08 (vLLM 0.34.0, GUI-Owl-1.5-8B-Instruct, Online-FP8 als erster Test) |
-| 3a | Zwischenmeilenstein 1: Ein Beispiel-Zielprogramm auswählen, das typische Kanzlei- und Buchhaltungssoftware für Steuerberater nachempfindet (installieren oder selbst bauen) | offen |
-| 3b | Zwischenmeilenstein 2: Das Beispiel-Zielprogramm in der Sandbox bereitstellen, mit Testdaten und prüfbarem Endzustand | offen |
+| 3a | Zwischenmeilenstein 1: Ein Beispiel-Zielprogramm auswählen, das typische Kanzlei- und Buchhaltungssoftware für Steuerberater nachempfindet (installieren oder selbst bauen) | erledigt (2026-12-10): GnuCash 4.13, siehe `docs/SPEC-GNUCASH.md` |
+| 3b | Zwischenmeilenstein 2: Das Beispiel-Zielprogramm in der Sandbox bereitstellen, mit Testdaten und prüfbarem Endzustand | in Arbeit: 3 Aufgaben bereit (2026-12-10), 7 weitere nach `docs/SPEC-MESSREIHE.md` |
+| 3c | Baustein 16: Zyklus-Erkennung mit Rückmeldung an das Modell, siehe `docs/SPEC-ZYKLUS.md` | erledigt (2026-12-13) |
+| 3d | Baustein 17: Planer. Der Harness gibt GUI-Owl immer nur den aktuellen Schritt aus einem geprüften Plan mit Platzhaltern und zählt selbst mit, siehe `docs/SPEC-PLANER.md` | erledigt (2026-12-13): Probelauf gnucash-porto-plan erfolgreich (18 Schritte, goal_met, ohne Modell, 0 Tokens) |
+| 3d1 | Baustein 19: Freitext lokal einem vorhandenen Plan zuordnen (GUI-Owl als Textmodell), Platzhalterwerte vom Nutzer bestätigen lassen | in Arbeit (Spezifikation `docs/SPEC-ZUORDNEN.md`, 2026-12-13) |
+| 3d2 | Baustein 18: Pläne erstellen: lokal anonymisierte Aufgabe an Claude, Entwurf, Probelauf mit Beispielwerten, bis 3 Korrekturen; ohne Knowledge Base und Web-Recherche, siehe `docs/SPEC-PLAN-ERSTELLEN.md` | Spezifikation (2026-12-14) |
+| 3f | Baustein 20: Trainingsdaten für das Nachtraining von GUI-Owl auf den Workflow `barbuchung` (Vorführung aufzeichnen, `schritte.txt` korrigieren, Plan mit `quelle: nutzer`, Läufe mit Bild und Rohantwort, Export), siehe `docs/SPEC-TRAININGSDATEN.md` | Recorder fertig (2026-12-15), Rest offen |
+| 3g | Baustein 21: Nachtraining (QLoRA mit ms-swift), Bereitstellung in vLLM, Messung A–E mit Wilson-Intervall, siehe `docs/SPEC-TRAININGSDATEN.md` | teilweise (2026-12-20): Nachtraining Lauf 1 und Messung 1 erledigt (A 23/30, B 11/20, D 16/20 ohne Anleitung, Basismodell 0/10, siehe `docs/SPEC-MESSREIHE.md`, Abschnitt 7); Schutz durch verbotene Fenster und Zählprüfungen umgesetzt (`docs/SPEC-LAUFKERN.md`, Abschnitt 12); Messung E (Regression) erledigt (12/33 gegen 3/33 Basismodell, Abschnitt 9); Messung C (anderer Startzustand über `.gcm`) erledigt: 0/20 (Abschnitt 8). Richtungsprüfung in der Zielprüfung der Barbuchung umgesetzt (`docs/SPEC-GNUCASH.md`, Abschnitt 12). Stand 2026-12-21: Lauf 1 und Messung 1 erledigt; Sonnet-Vergleich erledigt (A: Sonnet 28/30, lokal 23/30); Training 2 bis 4 (2026-12-21/22) haben `owl-ft` nicht verbessert (`owl-ft3` 6/30, `owl-ft4` Kurztest 2/6 gegenüber 5/6); `owl-ft` bleibt das eingesetzte Modell. Endmessung 2026-12-22 (`owl-ft`, fester Auftragssatz, Textangleichung, 30 neue Aufgaben): 29/30 richtig, Abnahmeschwelle (mindestens 28/30, keine falsche Buchung als Erfolg gemeldet) erfüllt. Die Adapter aus Training 2 bis 4 werden nicht eingesetzt, weil sie schlechter waren als `owl-ft`; wahrscheinliche Ursache (nicht bewiesen): zwei Wege für dieselbe Buchungszeile in den Trainingsdaten; kein Training 5 (`docs/BERICHT.md`, Abschnitte 3a und 5a) |
+| 3e | Große Messreihe (GUI-Owl gegen Haiku); der Vergleich läuft stattdessen gegen Sonnet 5.5 auf der Barbuchung (3g) | Haiku-Messreihe zurückgestellt, bis GUI-Owl weitere Aufgaben löst |
 | 4 | Deterministische Teile herausziehen, Verifikation und Caching ergänzen | offen |
-| 5 | Auf alle Abläufe ausweiten, messen (10–20 Läufe), Demo-Video, Bericht | offen |
+| 5 | Auf alle Abläufe ausweiten, messen (10–20 Läufe), Demo-Video, Bericht | teilweise (2026-12-21): Bericht `docs/BERICHT.md` (Lauf 1), Setup `docs/SETUP.md`, Demo-Video unter `docs/media/`, vollautomatischer Ablauf `scripts/barbuchung_demo.sh`; Ausweiten auf alle Abläufe offen |
+
+Zielbild der Bausteine 17–19: Für GUI-Owl wird immer ein Plan genutzt; existiert keiner, wird einer erstellt.
 
 Die Anforderungen setzen den Server an Schritt 1. **Entschieden:** zuerst die Basis mit Claude bauen und erst danach den Serverzugang holen. Der Serverzugang besteht seit 2026-12-08.
 
@@ -175,6 +184,9 @@ Die Anforderungen setzen den Server an Schritt 1. **Entschieden:** zuerst die Ba
 | 2026-12-01 | **PR-Workflow mit Claude als Security-Gate**: Claude prüft jeden PR nach main und entscheidet per Status-Check über den Merge. Push auf main bekommt nur gitleaks. | Umsetzung des Enterprise Security Guide (automatisches Security-Review, Secret Scanning, least agency, Pinning, fail closed). Kein doppeltes Review, damit keine doppelten Kosten. Details in `docs/SECURITY-GUIDE-NOTIZEN.md`. |
 | 2026-12-01 | GitHub-Repo `G0mbos/click-agent`, zunächst **privat**; seit 2026-12-07 **öffentlich** | Bei GitHub Free gibt es für private Repos in einem persönlichen Konto keine Lese-Rolle (Collaborators bekommen Schreibrechte); das Repo enthält nichts Vertrauliches, gitleaks lief vorher über alle Refs. |
 | 2026-11-27 | Die Ausführungsschicht (Screenshot, Klick, Tippen) bekommt ein eigenes Interface | Damit lässt sich die Umgebung von Linux auf Windows wechseln, ohne die Schleife zu ändern |
+| 2026-12-21 | Wiederholungen bei temperature 0 nur 1-mal | Sie sind identisch (Messung E: 3-mal dasselbe Ergebnis je Aufgabe) und bringen keine neue Information. |
+| 2026-12-21 | Lauf 2 misst C2 statt C (vier Startzustände, die in keiner Trainingsrunde vorkamen) | Training 2 enthielt die bisherigen C-Zustände; deren Messung wäre keine Generalisierung mehr. Details: `docs/SPEC-MESSREIHE.md`. |
+| 2026-12-21 | Hybrid wird als Abschätzung aus den Aufgaben der Messungen berechnet (28/30, Sonnet-Kosten nur für die 7 lokal gescheiterten) | Eine eigene Hybrid-Messung ist nicht nötig; die Abschätzung setzt einen erkennbaren Misserfolg voraus. |
 
 ## 10. Offene Fragen
 - **Welche Quantisierung nehmen wir für GUI-Owl-1.5-8B?** Infrage kommen BF16 (keine), FP8, AWQ bzw. GPTQ 4-Bit. Kriterien: passt es mit KV-Cache und Screenshot-Tokens in 20 GB VRAM, wie stark sinkt die Klickgenauigkeit (Action Accuracy), unterstützt vLLM das Format, gibt es fertige quantisierte Gewichte? → **Noch nicht entschieden.** Erster Test am 2026-12-08 mit Online-FP8 (vLLM quantisiert beim Laden, auch den Vision-Encoder), weil es keine offiziellen FP8- oder AWQ-Gewichte gibt und BF16 (≈ 16,3 GiB) in 20 GB kaum Platz für den KV-Cache lässt. Ergebnis: Modell 9,7 GiB, KV-Cache 7,1 GiB bei `--max-model-len 16384`, ein Testklick 2/1000 neben dem Ziel, ≈ 1,2 s pro Anfrage. Der Vergleich mit anderen Varianten anhand der Action Accuracy steht aus (Meilenstein 3). Recherche dazu: RECHERCHE-MODELLE.md (2026-12-10); Vergleich zurückgestellt zugunsten des Zielprogramms.

@@ -32,6 +32,16 @@ Ein **Click Agent**: ein KI-Agent, der beliebige Programme (Web und Desktop) üb
 | Spezifikation Website über den Accessibility Tree, `browser_toolset` (M1, Baustein 11) | [docs/SPEC-BROWSER-TOOLSET.md](docs/SPEC-BROWSER-TOOLSET.md) |
 | Spezifikation Rückfrage in der Web-UI beantworten, App-Logs, eine Ereignisdatei pro Lauf (M1, Baustein 12) | [docs/SPEC-RUECKFRAGE.md](docs/SPEC-RUECKFRAGE.md) |
 | Spezifikation GUI-Owl-Adapter und Modellwahl (M2, Baustein 13) | [docs/SPEC-GUI-OWL-ADAPTER.md](docs/SPEC-GUI-OWL-ADAPTER.md) |
+| Spezifikation Zielprogramm GnuCash mit SQLite-Zielprüfung (M3a/3b, Baustein 14) | [docs/SPEC-GNUCASH.md](docs/SPEC-GNUCASH.md) |
+| Spezifikation Messreihe und Metriken: Mess-Skript, Bericht, 7 weitere GnuCash-Aufgaben (M3b, Baustein 15) | [docs/SPEC-MESSREIHE.md](docs/SPEC-MESSREIHE.md) |
+| Spezifikation Zyklus-Erkennung mit Rückmeldung an das Modell (M3b, Baustein 16) | [docs/SPEC-ZYKLUS.md](docs/SPEC-ZYKLUS.md) |
+| Spezifikation Planer: Plan schrittweise ausführen, Platzhalter, Planformat (M3d, Baustein 17) | [docs/SPEC-PLANER.md](docs/SPEC-PLANER.md) |
+| Spezifikation Zuordnen: Freitext lokal mit GUI-Owl einem Plan zuordnen, Werte prüfen und bestätigen (M3d, Baustein 19) | [docs/SPEC-ZUORDNEN.md](docs/SPEC-ZUORDNEN.md) |
+| Spezifikation Plan erstellen: Claude erstellt Pläne aus lokal anonymisierten Aufgaben, Probelauf mit Beispielwerten, ohne Knowledge Base (M3d, Baustein 18) | [docs/SPEC-PLAN-ERSTELLEN.md](docs/SPEC-PLAN-ERSTELLEN.md) |
+| Spezifikation Trainingsdaten: Vorführung aufzeichnen, Herkunftsregel, Trainingsformat, Rezept Nachtraining (M3, Baustein 20/21) | [docs/SPEC-TRAININGSDATEN.md](docs/SPEC-TRAININGSDATEN.md) |
+| Wie GUI-Agent-Modelle trainiert werden (Hint-Guided Rejection Sampling, Action-Text, Datenmenge, Verlernen) | [docs/RECHERCHE-TRAINING.md](docs/RECHERCHE-TRAINING.md) |
+| Ergebnisbericht (Messwerte lokal gegen Sonnet, Kosten je Erfolg, Empfehlungen) | [docs/BERICHT.md](docs/BERICHT.md) |
+| Aufsetzen: Setup, GPU-Server (vLLM), Demo-Ablauf | [docs/SETUP.md](docs/SETUP.md) |
 | Kontextgröße, Subagent-Limits, Übergaben (`.claude/handoffs/`) | [docs/RECHERCHE-KONTEXT.md](docs/RECHERCHE-KONTEXT.md) |
 | Teststrategie (Test-first, Testarten, keine Typfehler) | [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md) |
 | Code-Regeln (laden automatisch bei Code-Dateien) | [.claude/rules/code.md](.claude/rules/code.md) |
@@ -105,7 +115,7 @@ docs/                     ← Projekt, Protokoll, Regeln, Strategie, Recherchen
 - **Fragen vor Annahmen:** Ist nicht eindeutig, was genau gemacht werden soll (Ziel, Umfang, Variante, Werte), zuerst den Nutzer fragen, statt selbst zu entscheiden und loszulegen. Lieber eine Frage zu viel. Fragen gebündelt stellen, jeweils mit Empfehlung. Erst arbeiten, wenn der Auftrag klar ist.
 - **Lernmodus:** Bei nicht-trivialen Änderungen kurz erklären, was und warum (Alternativen in einem Satz); neue Begriffe beim ersten Auftreten erklären; im Zweifel die verständlichere Lösung.
 - **Protokoll-Pflicht:** Probleme, Ansätze und Entscheidungen mit sachlichem Grund gehen sofort über den Subagent `doku` in [docs/PROTOKOLL.md](docs/PROTOKOLL.md) (Format erzwungen: `scripts/check_doku.py`, R2). Nicht eintragen, wenn der Nutzer „tracke das nicht“ sagt.
-- **Freigabe vor Doku-Änderungen:** Vor jedem `doku`-Auftrag zeigt der Hauptagent im Chat den genauen neuen Text (bei Änderungen vorher/nachher) und wartet auf die Freigabe. Jeder Schreibzugriff von `doku` wird zusätzlich im Dialog bestätigt (erzwungen: D3).
+- **Freigabe vor Doku-Änderungen:** Vor jedem `doku`-Auftrag zeigt der Hauptagent im Chat den genauen neuen Text (bei Änderungen vorher/nachher) und wartet auf die Freigabe. Nur `doku` schreibt die Doku (erzwungen: D3).
 - **Versionierte Doku = Arbeitsweise und Entscheidungswege:** keine Lern-Fragen oder Q&A, keine Sitzungsnotizen, nichts Persönliches, keine Herkunftsangaben; geschrieben nur vom Agenten `doku`. Erklärungen für den Nutzer gehören in den Chat.
 - Neue Infos in die passende Datei in `docs/`, Datum aktualisieren, bei Widersprüchen nachfragen, relative Zeitangaben als Datum.
 - In der README festhalten, wie KI eingesetzt wurde.

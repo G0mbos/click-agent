@@ -1,6 +1,6 @@
 # Spezifikation: Laufkern (Meilenstein 1, Baustein 1)
 
-**Stand:** 2026-12-09 · **Status:** Version 3.4, freigegeben am 2026-12-09 (Version 2 nach Gegenlesen durch den `Plan`-Agenten; Version 3 schließt 9 Lücken, die der `test-writer` gemeldet hat, siehe Abschnitt 11; 3.4: wiederholt abgelehntes Ziel, Bestätigung durch den Menschen)
+**Stand:** 2026-12-19 · **Status:** Version 3.5 (Abschnitt 12: verbotene Fenster, 2026-12-19); Version 3.4, freigegeben am 2026-12-09 (Version 2 nach Gegenlesen durch den `Plan`-Agenten; Version 3 schließt 9 Lücken, die der `test-writer` gemeldet hat, siehe Abschnitt 11; 3.4: wiederholt abgelehntes Ziel, Bestätigung durch den Menschen)
 **Grundlage:** [RECHERCHE-HARNESS.md](RECHERCHE-HARNESS.md) (Abschnitt D), Entscheidungen vom 2026-12-04 in [PROTOKOLL.md](PROTOKOLL.md)
 
 ## 1. Ziel
@@ -96,6 +96,8 @@ Fakes (`ScriptedDecider`, `FakeEnvironment`, `FakeHumanGate`, `FakeGoalCheck`, `
 - Kosten und Tokens können ein Limit höchstens um die letzte Entscheidung überschreiten. Die Zeit kann zusätzlich um Ausführen und Prüfen des laufenden Schritts überschritten werden.
 
 **Schleifenerkennung** (`loop_threshold=3`): zählt nur **ausgeführte** Aktionen. Schlägt an, wenn die letzten 3 ausgeführten Aktionen gleich sind (Abschnitt 3) und bei keiner davon `before != after` galt (Fingerprint vor und nach der Aktion, Abschnitt 8). Ein Deny, Entscheidungs- oder Ausführungsfehler dazwischen setzt die Zählung **nicht** zurück; eine andere ausgeführte Aktion oder eine Bildschirmänderung schon. Auch drei `Wait` ohne Änderung sind eine Schleife.
+
+Ergänzung: Die Zyklus-Erkennung mit Rückmeldung (wiederkehrende Bildschirmzustände) steht in [SPEC-ZYKLUS.md](SPEC-ZYKLUS.md); dort wird auch die Reihenfolge in `VERIFY` erweitert.
 
 ## 7. Protocols und Datentypen (`core/protocols.py`)
 - `Usage(input_tokens: int = 0, output_tokens: int = 0, cost_usd: Decimal = Decimal(0))`, alle `>= 0`.
@@ -230,3 +232,10 @@ Fakes (`ScriptedDecider`, `FakeEnvironment`, `FakeHumanGate`, `FakeGoalCheck`, `
   - Budget (Kosten, Tokens oder Zeit) erschöpft und `goal_check=None`: Der Mensch wird trotzdem genau einmal gefragt. Ja → `ERFOLG`/`goal_met`; nein, leere Antwort, `None` oder Ausnahme → `ABGEBROCHEN` mit der passenden Budget-Ursache (z. B. `budget_cost`). Das Schrittbudget wird nach der Entscheidung nicht geprüft (Abschnitt 6) und greift hier nicht.
   - Die `reason` des Endes `goal_rejected` enthält „Ziel“, bei maschineller Prüfung und nach zwei Nein des Menschen.
 - **Typen:** Fakes erfüllen die Protocols unter `mypy --strict`.
+
+## 12. Verbotene Fenster (2026-12-19)
+- **Task-Feld `forbidden_windows`:** Tupel von Textteilen. Jeder Eintrag ist nicht leer, höchstens 100 Zeichen lang und enthält keine Steuerzeichen. Standard: leer.
+- **Observation-Feld `windows`:** Titel der sichtbaren Fenster. In der Sandbox liest sie `xdotool`. Wird kein Fenster gefunden, ist die Liste leer; jeder andere Lesefehler ist ein Fehler wie beim Screenshot. Der Schutz wird nie still übersprungen.
+- **Prüfung:** nach jeder Beobachtung, direkt nach der Prüfung der Bildschirmgröße. Enthält ein Fenstertitel einen Eintrag als Teilstring (Groß-/Kleinschreibung zählt), endet der Lauf sofort mit Event und `EndCause` `forbidden_window`, Endzustand `FEHLGESCHLAGEN`. Die Meldung nennt den Fenstertitel. Es folgen keine weitere Entscheidung und keine Aktion.
+- **Grundsatz:** Der Harness greift ein, bevor etwas Irreversibles passiert, räumt danach aber nicht auf (kein Escape, kein Abbrechen-Klick). Solche Fehler zu vermeiden ist Aufgabe des Modells (Training).
+- **Einsatz:** Beispiel GnuCash in `docs/SPEC-GNUCASH.md`, Abschnitt 12.

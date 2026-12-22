@@ -16,11 +16,15 @@ The agent is meant to be **predictable and bounded**:
 - **Escalation up to a question to the human** when the agent is unsure.
 - **Sandbox only.** The agent runs in a Docker container, never on the host. Everything on the screen is treated as data, never as instructions (protection against prompt injection).
 
-Models: Claude through the Anthropic SDK. Claude Sonnet 5.5 is used for measurements, Claude Haiku 5.5 for debugging. A local model (GUI-Owl-1.5-8B via vLLM) is planned but **not implemented yet**; see [docs/PROJEKT.md](docs/PROJEKT.md), section 8.
+Models: Claude Sonnet 5.5 (Anthropic SDK) is the reference and the fallback, Claude Haiku 5.5 is used for debugging. The local model is GUI-Owl-1.5-8B (FP8, served by vLLM) with the LoRA adapter `owl-ft`, fine-tuned for one workflow (see Results).
 
 ## Status
 
-Milestone 1 (basis with Claude) is done. It consists of twelve building blocks, each with a specification in `docs/`:
+- **Milestone 1** (basis with Claude): done, twelve building blocks.
+- **Milestone 2:** GUI-Owl adapter (local model via vLLM), selectable in the CLI and the web UI.
+- **Milestone 3:** GnuCash as target program (cash booking, goal check against its SQLite file), measurement series, cycle detection, planner, training data and fine-tuning (QLoRA adapter `owl-ft` on GUI-Owl-1.5-8B). Blocks 18 and 19 are not finished (see the table).
+
+Open items and the next steps are in [docs/PROJEKT.md](docs/PROJEKT.md), section 8. Each building block has a specification in `docs/`:
 
 | # | Building block | Specification |
 |---|---|---|
@@ -36,8 +40,29 @@ Milestone 1 (basis with Claude) is done. It consists of twelve building blocks, 
 | 10 | Web target via the DOM (Chromium, Playwright over CDP) | [SPEC-WEB-DOM](docs/SPEC-WEB-DOM.md) |
 | 11 | Website via the accessibility tree (`browser_toolset`) | [SPEC-BROWSER-TOOLSET](docs/SPEC-BROWSER-TOOLSET.md) |
 | 12 | Answering agent questions in the web UI, app logs, one event file per run | [SPEC-RUECKFRAGE](docs/SPEC-RUECKFRAGE.md) |
+| 13 | GUI-Owl adapter and model choice (local, vLLM) | [SPEC-GUI-OWL-ADAPTER](docs/SPEC-GUI-OWL-ADAPTER.md) |
+| 14 | Target program GnuCash with SQLite goal check | [SPEC-GNUCASH](docs/SPEC-GNUCASH.md) |
+| 15 | Measurement series and metrics | [SPEC-MESSREIHE](docs/SPEC-MESSREIHE.md) |
+| 16 | Cycle detection with feedback to the model | [SPEC-ZYKLUS](docs/SPEC-ZYKLUS.md) |
+| 17 | Planner: run a checked plan step by step, placeholders | [SPEC-PLANER](docs/SPEC-PLANER.md) |
+| 18 | Create plans: Claude drafts plans from locally anonymised tasks (status: specification only) | [SPEC-PLAN-ERSTELLEN](docs/SPEC-PLAN-ERSTELLEN.md) |
+| 19 | Assign free text to a plan locally with GUI-Owl, confirm values (status: in progress) | [SPEC-ZUORDNEN](docs/SPEC-ZUORDNEN.md) |
+| 20/21 | Training data (recorded demonstration, provenance rule, export) and fine-tuning | [SPEC-TRAININGSDATEN](docs/SPEC-TRAININGSDATEN.md) |
 
-Next steps (local model on a GPU server, quantisation comparison, caching, measurement series, final report) are listed in [docs/PROJEKT.md](docs/PROJEKT.md), section 8.
+## Results (run 1)
+
+Workflow: cash booking in GnuCash 4.13 (date, receipt, text, counter account, amount), goal check against the SQLite file including the booking direction. 30 identical tasks with random values, no plan; success = exit code 0 and correct booking direction in the database. Wilson 95 % interval. Full report: [docs/BERICHT.md](docs/BERICHT.md). Run 2 (adapter `owl-ft2`) will be added there.
+
+| Measure | local `owl-ft` | Sonnet 5.5 | hybrid (estimate) |
+|---|---|---|---|
+| Success rate | 23/30 = 77 % (59-88 %) | 28/30 = 93 % (79-98 %) | 28/30 = 93 % |
+| Median duration per run | 98 s | 40 s | local + Sonnet for 7/30 |
+| Median steps (successful) | 17 | 9 | - |
+| API cost | 0 $ | 0.063 $ per run, 0.067 $ per success | 0.018 $ per success |
+
+Single-step action accuracy on 57 validation steps: 51/57 (89 %) with the adapter, 12/57 (21 %) with the base model. Limits: one workflow in one program, a different start state failed in run 1 (0/20), the hybrid figure is calculated from the same 30 tasks.
+
+**Demo video:** [docs/media/barbuchung-owl-ft.mp4](docs/media/barbuchung-owl-ft.mp4): the local model `owl-ft` books a cash entry in GnuCash (18 steps, about 110 s, goal reached). All values are invented.
 
 ## Architecture
 
@@ -64,25 +89,34 @@ Package layout in `src/click_agent/`:
 |---|---|
 | `domain/` | Plain data types: actions, task, screen geometry and coordinate conversion |
 | `core/` | The harness: state machine, policy checks, budgets, runner. No model or I/O code; it talks to protocols only |
-| `deciders/` | Model adapters. Claude adapter and client, Pillow image scaler. A local GUI-Owl adapter will live here |
+| `deciders/` | Model adapters: Claude adapter and client, GUI-Owl adapter and client (local, OpenAI-compatible vLLM endpoint), Pillow image scaler, plan decider (runs a plan step by step) |
 | `sandbox/` | The environment inside the container: X11 commands via xdotool, Chromium control over CDP, DOM and accessibility-tree access, goal checks, human gate |
 | `ui/` | Demo UI: web app, live screen, event stream, session handling |
 | `record/` | Event recording (JSONL, in-memory for tests) |
-| `cli.py` | Entry point: `python -m click_agent run <task.json>` and `ui` |
+| `eval/` | Measurement series: metrics per run, aggregation, report (`runs.csv`, `summary.csv`, `bericht.html`), series over `docker run` |
+| `cli.py` | Entry point: `python -m click_agent run <task.json>`, `ui`, and the `trainingsdaten` subcommands |
+| root modules | `taskfile` (task file), `model_choice` (model selection), `planfile` (plan format, placeholders), `values` (placeholder normalisation), `assign` (free text to plan), `plancreate` (create plans), `trace` (per-step image and decision), `recording` and `fromrecording` (record a demonstration, build a plan from it), `generator` (training and measurement tasks), `export` (ms-swift training format) |
 
-Budgets and policy live in `core/` (`budget.py`, `policy.py`), so they apply to every model the same way. Tasks are JSON files in `sandbox/tasks/` (`web.json`, `rechner.json`), validated with Pydantic.
+Budgets and policy live in `core/` (`budget.py`, `policy.py`), so they apply to every model the same way. Tasks are JSON files in `sandbox/tasks/`, validated with Pydantic.
 
 ## Quick start
 
-Prerequisites: Python 3.12, [uv](https://docs.astral.sh/uv/), Docker, and an Anthropic API key.
+Prerequisites: Python 3.12, [uv](https://docs.astral.sh/uv/), Docker, an Anthropic API key for Sonnet, and for the local model a GPU server running vLLM. Full setup (environment variables, GPU server, SSH tunnel): [docs/SETUP.md](docs/SETUP.md).
 
 ```bash
 uv sync                                   # install the environment from uv.lock
-cp .env.example .env                      # then set ANTHROPIC_API_KEY in .env
+cp .env.example .env                      # then set the keys in .env
 docker build -f sandbox/Dockerfile -t click-agent-sandbox .
 ```
 
 `.env` is git-ignored. Never commit it.
+
+**One command, whole demo** (generates a cash-booking task with random values, runs it in the sandbox, stores video and events; the exit code is the result of the run). Call it from the repository root in Git Bash:
+
+```bash
+scripts/barbuchung_demo.sh --modell owl-ft    # local fine-tuned model
+scripts/barbuchung_demo.sh --modell sonnet    # Claude Sonnet 5.5
+```
 
 **Demo UI** (live screen, stop button, the agent's reasoning, answering its questions):
 
@@ -137,6 +171,7 @@ The order for each feature or bugfix: specification, tests (own commit), impleme
 The rules are **enforced technically, not just written down**: the Claude Code hook `.claude/hooks/guard.py` blocks commits and pushes to `main`, force-push, `--no-verify`, and edits of tests by the `developer`, and it enforces the role split; `scripts/check_tests_unchanged.py` verifies that the tests are unchanged; pre-commit and CI repeat the checks. The rule list is in [docs/HARNESS-REGELN.md](docs/HARNESS-REGELN.md); a diagram is in [docs/ARBEITSWEISE.html](docs/ARBEITSWEISE.html) (open it in a browser). The agent definitions are in `.claude/agents/`.
 
 Every problem, the options considered and the decision with its reason are logged in [docs/PROTOKOLL.md](docs/PROTOKOLL.md).
+
 ## Documentation
 
 The documentation is written in German.
@@ -148,7 +183,8 @@ The documentation is written in German.
 | Working method with diagram | [docs/ARBEITSWEISE.html](docs/ARBEITSWEISE.html) |
 | Enforced rules and maintenance | [docs/HARNESS-REGELN.md](docs/HARNESS-REGELN.md), [docs/HARNESS-PFLEGE.md](docs/HARNESS-PFLEGE.md) |
 | Test strategy | [docs/TEST-STRATEGIE.md](docs/TEST-STRATEGIE.md) |
-| Specifications, building blocks 1-12 | [Laufkern](docs/SPEC-LAUFKERN.md), [Geometrie](docs/SPEC-GEOMETRIE.md), [Claude-Adapter](docs/SPEC-CLAUDE-ADAPTER.md), [Image-Scaler](docs/SPEC-IMAGE-SCALER.md), [Claude-Client](docs/SPEC-CLAUDE-CLIENT.md), [Sandbox](docs/SPEC-SANDBOX.md), [Demo-UI](docs/SPEC-DEMO-UI.md), [Robustheit](docs/SPEC-ROBUSTHEIT.md), [Rechner](docs/SPEC-RECHNER.md), [Web-DOM](docs/SPEC-WEB-DOM.md), [Browser-Toolset](docs/SPEC-BROWSER-TOOLSET.md), [Rückfrage](docs/SPEC-RUECKFRAGE.md) |
+| Results report (run 1) and setup guide | [docs/BERICHT.md](docs/BERICHT.md), [docs/SETUP.md](docs/SETUP.md) |
+| Specifications, building blocks 1-21 | [GUI-Owl-Adapter](docs/SPEC-GUI-OWL-ADAPTER.md), [GnuCash](docs/SPEC-GNUCASH.md), [Messreihe](docs/SPEC-MESSREIHE.md), [Zyklus](docs/SPEC-ZYKLUS.md), [Planer](docs/SPEC-PLANER.md), [Plan erstellen](docs/SPEC-PLAN-ERSTELLEN.md), [Zuordnen](docs/SPEC-ZUORDNEN.md), [Trainingsdaten](docs/SPEC-TRAININGSDATEN.md), [Laufkern](docs/SPEC-LAUFKERN.md), [Geometrie](docs/SPEC-GEOMETRIE.md), [Claude-Adapter](docs/SPEC-CLAUDE-ADAPTER.md), [Image-Scaler](docs/SPEC-IMAGE-SCALER.md), [Claude-Client](docs/SPEC-CLAUDE-CLIENT.md), [Sandbox](docs/SPEC-SANDBOX.md), [Demo-UI](docs/SPEC-DEMO-UI.md), [Robustheit](docs/SPEC-ROBUSTHEIT.md), [Rechner](docs/SPEC-RECHNER.md), [Web-DOM](docs/SPEC-WEB-DOM.md), [Browser-Toolset](docs/SPEC-BROWSER-TOOLSET.md), [Rückfrage](docs/SPEC-RUECKFRAGE.md) |
 | Research | [Computer Use](docs/RECHERCHE-COMPUTER-USE.md), [Uncertainty detection](docs/RECHERCHE-UNSICHERHEIT.md), [Harness](docs/RECHERCHE-HARNESS.md), [Claude adapter](docs/RECHERCHE-CLAUDE-ADAPTER.md), [Anthropic quickstart](docs/RECHERCHE-ANTHROPIC-QUICKSTART.md), [Browser toolset](docs/RECHERCHE-BROWSER-TOOLSET.md), [Context size and handoffs](docs/RECHERCHE-KONTEXT.md) |
 | Security notes | [docs/SECURITY-GUIDE-NOTIZEN.md](docs/SECURITY-GUIDE-NOTIZEN.md) |
 | Instructions for Claude Code sessions | [CLAUDE.md](CLAUDE.md) |

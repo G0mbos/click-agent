@@ -12,9 +12,11 @@ import json
 import queue
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from pathlib import Path
+from typing import Annotated
 
 import anyio
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+import openai
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 from starlette.applications import Starlette
 from starlette.datastructures import Headers
 from starlette.middleware import Middleware
@@ -25,9 +27,10 @@ from starlette.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
+from click_agent.assign import Assignment, CatalogEntry, check_start, clean_text
 from click_agent.cli import TaskFile
 from click_agent.model_choice import KEY_VARIABLES, MODEL_TITLES, ModelChoice
-from click_agent.ui.plan import StartRequest, build_run_plan
+from click_agent.ui.plan import StartRequest, assigned_run_plan, build_run_plan
 from click_agent.ui.session import RunSession, SessionBusy, Subscription
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -48,6 +51,29 @@ class _AnswerRequest(BaseModel):
 
     request_id: int
     text: str = Field(min_length=1, max_length=2000)
+
+
+class _AssignRequest(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid", strict=True)
+
+    goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+_ASSIGN_UNREACHABLE: dict[str, object] = {
+    "status": "nicht_erreichbar",
+    "plan": None,
+    "template": None,
+    "title": None,
+    "fields": [],
+}
+_ASSIGN_FAILED: dict[str, object] = {
+    "status": "fehler",
+    "plan": None,
+    "template": None,
+    "title": None,
+    "fields": [],
+}
+_UNREACHABLE = (openai.APIConnectionError, openai.APITimeoutError, openai.AuthenticationError)
 
 
 def _error(status: int, message: str, **extra: object) -> JSONResponse:
@@ -112,6 +138,8 @@ def create_app(
     novnc_dir: Path,
     vnc_address: str,
     models: Sequence[ModelChoice] = ("claude-haiku-5-5",),
+    catalog: Sequence[CatalogEntry] = (),
+    assigner: Callable[[str], Assignment] | None = None,
 ) -> Starlette:
     origins = frozenset(allowed_origins)
     vnc_host, _, vnc_port = vnc_address.rpartition(":")
@@ -169,11 +197,61 @@ def create_app(
                 400,
                 f"Modell nicht verfügbar: {KEY_VARIABLES[parsed.model]} fehlt oder ist ungültig.",
             )
+        run_plan = build_run_plan(template, parsed.template, parsed)
+        if parsed.plan is not None:
+            entry = next((e for e in catalog if e.name == parsed.plan.name), None)
+            if entry is None or entry.template_name != parsed.template:
+                return _error(422, "Ungültige Anfrage.", fields=["plan"])
+            try:  # der Seite wird nicht vertraut: alles erneut prüfen (SPEC-ZUORDNEN, 6)
+                values = check_start(entry, parsed.goal, parsed.plan.values, parsed.plan.confirmed)
+                run_plan = assigned_run_plan(run_plan, entry, template, values)
+            except ValueError:
+                return _error(422, "Ungültige Anfrage.", fields=["plan"])
         try:
-            session.start(build_run_plan(template, parsed.template, parsed))
+            session.start(run_plan)
         except SessionBusy:
             return _error(409, "Es läuft bereits ein Lauf.")
         return JSONResponse({"ok": True}, status_code=202)
+
+    @post
+    async def assign(request: Request) -> Response:
+        parsed = await read_model(request, _AssignRequest)
+        if isinstance(parsed, Response):
+            return parsed
+        try:
+            clean_text(parsed.goal)
+        except ValueError:
+            return _error(422, "Ungültige Anfrage.", fields=["goal"])
+        # Nie 500 und nie Text oder Werte in Antwort oder Log (SPEC-ZUORDNEN, 2).
+        if assigner is None:
+            return JSONResponse(_ASSIGN_UNREACHABLE)
+        try:
+            result = await anyio.to_thread.run_sync(assigner, parsed.goal)
+        except _UNREACHABLE:
+            return JSONResponse(_ASSIGN_UNREACHABLE)
+        except Exception:
+            return JSONResponse(_ASSIGN_FAILED)
+        template = templates.get(result.template) if result.template is not None else None
+        if result.status == "ok" and template is None:
+            return JSONResponse(_ASSIGN_FAILED)
+        return JSONResponse(
+            {
+                "status": result.status,
+                "plan": result.plan,
+                "template": result.template,
+                "title": None if template is None else template.title or template.task.id,
+                "fields": [
+                    {
+                        "name": f.name,
+                        "beschreibung": f.beschreibung,
+                        "value": f.value,
+                        "raw": f.raw,
+                        "issue": f.issue,
+                    }
+                    for f in result.fields
+                ],
+            }
+        )
 
     @post
     async def stop(request: Request) -> Response:
@@ -261,6 +339,7 @@ def create_app(
             Route("/api/templates", list_templates),
             Route("/api/models", list_models),
             Route("/api/start", start, methods=["POST"]),
+            Route("/api/assign", assign, methods=["POST"]),
             Route("/api/stop", stop, methods=["POST"]),
             Route("/api/confirm", confirm, methods=["POST"]),
             Route("/api/answer", answer, methods=["POST"]),

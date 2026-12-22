@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Startet Xvfb, openbox, Demo-Server und Aufnahme, dann den Lauf (oder den Smoke-Test).
 # Aufruf: entrypoint.sh <aufgabe>   (web | rechner | smoke | ui)
+#         entrypoint.sh record <aufgaben-id> [<startzustand>]   (Vorfuehrung aufzeichnen, Baustein 20)
 set -euo pipefail
 
 TASK="${1:?Aufgabe fehlt (web, rechner, smoke oder ui)}"
@@ -52,9 +53,17 @@ smoke() {
     import -window root "png:$OUT/smoke-web.png"
     xdotool mousemove 100 100 click 1
     galculator >/dev/null 2>&1 &
-    pids+=("$!")
+    galculator_pid=$!
+    pids+=("$galculator_pid")
     sleep 4
     import -window root "png:$OUT/smoke-galculator.png"
+    kill "$galculator_pid" 2>/dev/null || true
+    /app/sandbox/gnucash/start.sh smoke >/dev/null 2>&1 &
+    gnucash_pid=$!
+    pids+=("$gnucash_pid")
+    sleep 20
+    import -window root "png:$OUT/smoke-gnucash.png"
+    kill "$gnucash_pid" 2>/dev/null || true
     sleep 1
 }
 
@@ -66,15 +75,75 @@ vnc_watchdog() {
     done
 }
 
+# Aufnahmemodus (Baustein 20): ein Mensch bedient die Aufgabe ueber noVNC im Browser, der
+# Recorder schreibt seine Eingaben nach /out/record. Kein Agent, keine Keys. Nur dieser Modus
+# laesst Eingaben ueber x11vnc zu.
+record_mode() {
+    local id="${1:?Aufgaben-ID fehlt}"
+    printf '%s' "$id" | grep -Eq '^[a-z0-9-]+$' || { echo "Ungueltige Aufgaben-ID" >&2; return 2; }
+    local zustand="${2:-}"
+    case "$zustand" in
+        ""|aufgeklappt|kasse-offen|fremdes-konto) ;;
+        *) echo "Ungueltiger Startzustand" >&2; return 2 ;;
+    esac
+    local taskfile="/app/sandbox/tasks/$id.json"
+    [ -f "$taskfile" ] || { echo "Aufgabe unbekannt: $id" >&2; return 2; }
+    mkdir -p "$OUT/record"
+    (
+        while true; do
+            x11vnc -display :99 -rfbport 5900 -localhost -shared -forever -nopw -quiet \
+                -nocursorshape -nocursorpos -cursor most >/dev/null 2>&1 || true
+            sleep 1
+        done
+    ) &
+    pids+=("$!")
+    python /app/sandbox/tools/record_server.py --port 6080 >"$OUT/record_server.log" 2>&1 &
+    local server_pid=$!
+    pids+=("$server_pid")
+    /usr/bin/python3 /app/sandbox/tools/record_input.py --out "$OUT/record" --display :99 \
+        >"$OUT/record_input.log" 2>&1 &
+    pids+=("$!")
+    # Startzustand wie bei normalen Laeufen: launch-Befehl der Aufgabe (z. B. GnuCash mit Mandant).
+    mapfile -t launch < <(python -c "import json,sys; print(*json.load(open(sys.argv[1]))['launch'], sep=chr(10))" "$taskfile")
+    if [ -n "$zustand" ]; then
+        launch+=("$zustand")
+    fi
+    "${launch[@]}" >"$OUT/record_app.log" 2>&1 &
+    pids+=("$!")
+    # Der Container lebt, bis der Host ihn entfernt (docker rm -f); der Recorder darf vorher enden.
+    wait "$server_pid"
+}
+
 rc=0
-if [ "$TASK" = "smoke" ]; then
+if [ "$TASK" = "record" ]; then
+    record_mode "${2:-}" "${3:-}" || rc=$?
+elif [ "$TASK" = "smoke" ]; then
     smoke || rc=$?
 elif [ "$TASK" = "ui" ]; then
     vnc_watchdog &
     pids+=("$!")
     python -m click_agent ui --out "$OUT" || rc=$?
 else
-    python -m click_agent run "/app/sandbox/tasks/$TASK.json" --out "$OUT" || rc=$?
+    model_args=()
+    if [ -n "${CLICK_AGENT_MODEL:-}" ]; then
+        model_args=(--model "$CLICK_AGENT_MODEL")
+    fi
+    trace_args=()
+    if [ "${CLICK_AGENT_TRACE:-}" = "1" ]; then
+        trace_args=(--trace "$OUT/trace")
+    fi
+    waechter_args=()
+    if [ "${CLICK_AGENT_WAECHTER:-}" = "1" ]; then
+        waechter_args=(--waechter)
+    fi
+    ohne_plan_args=()
+    if [ "${CLICK_AGENT_OHNE_PLAN:-}" = "1" ]; then
+        ohne_plan_args=(--ohne-plan)
+    fi
+    python -m click_agent run "/app/sandbox/tasks/$TASK.json" --out "$OUT" \
+        ${model_args[@]+"${model_args[@]}"} ${trace_args[@]+"${trace_args[@]}"} \
+        ${waechter_args[@]+"${waechter_args[@]}"} \
+        ${ohne_plan_args[@]+"${ohne_plan_args[@]}"} || rc=$?
 fi
 
 stop_ffmpeg

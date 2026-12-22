@@ -33,11 +33,21 @@
                value="0.10" required>
 
         <div class="buttons">
+          <button id="assign" type="button">Zuordnen</button>
           <button id="start" type="submit" class="primary">Start</button>
           <button id="stop" type="button" class="danger" disabled>Stopp</button>
         </div>
         <p id="form-message" class="message" role="status"></p>
       </form>
+
+      <section id="assign-box" class="card" hidden aria-live="polite">
+        <h2 id="assign-title">Zuordnung</h2>
+        <p id="assign-message" class="message"></p>
+        <div id="assign-fields"></div>
+        <div class="buttons">
+          <button id="start-without-plan" type="button">ohne Plan starten</button>
+        </div>
+      </section>
 
       <section class="card" aria-label="Status">
         <div class="status-row">
