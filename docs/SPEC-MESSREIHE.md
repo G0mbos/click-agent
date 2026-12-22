@@ -202,6 +202,6 @@ Messung des nachtrainierten Adapters `owl-ft` (Training: `docs/SPEC-TRAININGSDAT
 | Kosten gesamt | 1,89 $ | – |
 | Kosten je Erfolg | 0,067 $ | Rechnung mit Annahmen in `docs/BERICHT.md` |
 
-- **Fehlerursache Sonnet:** Beide Fehlschläge hatten die Großschreibung „Nicht“ durch die Autovervollständigung von GnuCash; die Buchung war sonst richtig. Dieselben zwei Aufgaben scheiterten auch lokal.
+- **Fehlerursache Sonnet:** Beide Fehlschläge hatten die Großschreibung „Nicht“ im Buchungstext (beide Modelle tippten sie selbst groß; die Autovervollständigung von GnuCash stellte beim Korrekturversuch das gespeicherte große N wieder her); die Buchung war sonst richtig. Dieselben zwei Aufgaben scheiterten auch lokal.
 - **Hybrid (Abschätzung aus denselben Aufgaben):** 28/30. Sonnet-Kosten nur für die 7 lokal gescheiterten Aufgaben: 0,51 $ (0,018 $ je Erfolg). Das setzt voraus, dass der Misserfolg erkennbar ist.
 - **Bericht:** `docs/BERICHT.md`.

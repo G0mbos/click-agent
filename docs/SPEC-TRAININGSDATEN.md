@@ -152,13 +152,21 @@ Version 1.5 · Stand 2026-12-20
 - **Ergebnis:** 110 Schritte, rund 5 h auf RTX 4000 SFF Ada (20 GB), 14,1 GB VRAM. eval_loss 0,347 → 0,066, Token-Genauigkeit 91,5 % → 97,5 %. Checkpoint 110 wird als Adapter `owl-ft` verwendet (Bereitstellung: `docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 12). Messung: `docs/SPEC-MESSREIHE.md`, Abschnitt 7.
 
 ## 7a. Zweite Runde (geplant, 2026-12-20)
-- **Status:** Training 2 läuft seit 2026-12-21 (1 Epoche, ca. 143 Schritte, Daten Sammlung 1+2: 2288 train, 116 val); Ergebnis folgt.
+- **Status (2026-12-21):** Training 2 abgeschlossen (1 Epoche, 143 Schritte, Daten Sammlung 1+2: 2288 train, 116 val; Adapter `owl-ft2`, eval_loss 0,0809, 8 h 32 min). Messung schlecht (1/6 gegenüber 5/6 mit `owl-ft`). Zweite Epoche als neuer Lauf ab checkpoint-143 (lr 5e-5, Adapter `owl-ft3`, eval_loss 0,0779): Messung A 6/30 gegenüber 23/30 mit `owl-ft`. Ursache: Sammlung 2 enthält nur Läufe aus Sonder-Startzuständen (62 % der Trainingsbeispiele). `owl-ft` bleibt das eingesetzte Modell. Details: `docs/BERICHT.md`, Abschnitt 5a; Begründung: `docs/PROTOKOLL.md`, Eintrag 2026-12-21.
 - **Probelauf vor neuen Vorführungen:** 10 Aufgaben je Startzustand (30) mit dem Basisplan als Hinweis sammeln (`--ein-plan`, Wächter, Filter nach Erfolg wie Sammlung 1). Wo genug gelingt (Richtwert ≥ 3/10), wird mit dem Basisplan weiter gesammelt; nur für Zustände mit zu wenig Erfolgen nimmt der Nutzer eine Vorführung auf. Grund: Das Modell passt den Weg selbst an, die Herkunftsregel bleibt erfüllt (Plan vom Nutzer, Aktionen von GUI-Owl), und Vorführungen werden nur wo nötig aufgenommen.
 - **Vorführungen:** höchstens 3, je eine pro Startzustand mit zu geringer Erfolgsquote im Probelauf (Abschnitt 3).
 - **Sammlung:** 90 neue Aufgaben (30 je Startzustand) zusätzlich zur Sammlung 1.
 - **Training:** neu vom Basismodell auf allen Daten, nicht vom Checkpoint aus weiter. Grund: saubere Vergleichbarkeit mit Training 1.
 - **Messung:** A, B, D, E mit den aktuellen Prüfungen; Messung C neu mit Startzuständen, die im Training nicht vorkommen. Diese werden erst nach dem Training festgelegt, damit sie nicht ins Training gelangen.
 - Begründung: `docs/PROTOKOLL.md`, Eintrag 2026-12-20 (zweite Runde).
+
+## 7b. Dritte Runde (durchgeführt, Ergebnis 2026-12-22)
+- **Ergebnis:** Training 4 (Adapter `owl-ft4`) war schlechter als `owl-ft`: Kurztest 2/6 gegenüber 5/6 auf denselben Aufgaben, keine volle Messung. `owl-ft` bleibt das Ergebnis des Proof of Concept. Die Ursache der Verschlechterung ist offen. Details: `docs/PROTOKOLL.md`, Eintrag 2026-12-22; `docs/BERICHT.md`, Abschnitt 5a.
+- **Datenmischung (umgesetzt):** 50 neue Läufe vom normalen Start (49 erfolgreich), alle Beispiele aus Training 1, von den Sonderfällen je Startzustand 12 Läufe; Anteil normaler Start 72 %. Start ab `owl-ft`, 1 Epoche, lr 5e-5.
+- **Sonderfälle:** Sie münden in den normalen Weg (z. B. erst das offene Fenster schließen, ab dann wie gewohnt), damit das Modell die Situationen nicht vermischt.
+- **Maßstab:** das erreichte Ergebnis (Zielprüfung), nicht die Übereinstimmung einzelner Schritte mit den Trainingsdaten; ein anderer Weg zum gleichen Ergebnis ist zulässig.
+- **Schranke:** Vor jeder großen Messung ein kurzer Test mit 6 echten Läufen; eval_loss und Token-Genauigkeit gelten nicht als Schranke.
+- Begründung: `docs/PROTOKOLL.md`, Einträge 2026-12-21 (Training 2 und 3) und 2026-12-22 (Training 4).
 
 ## 8. Entscheidungen
 - Keine Messreihe mit Sonnet. Für den Vergleich lief Sonnet 5.5 einmal auf den 30 A-Aufgaben (`docs/SPEC-MESSREIHE.md`, Abschnitt 11). Die Herkunftsregel bleibt: Sonnet-Läufe sind nie Trainingsdaten.
