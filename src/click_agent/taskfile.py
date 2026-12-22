@@ -113,6 +113,11 @@ def plan_for(taskfile: TaskFile, task_path: Path) -> ResolvedPlan | None:
     return load_plan(task_path.parent.parent / "plans" / plan.file, plan.name, plan.values)
 
 
+def task_for_run(taskfile: TaskFile, task_path: Path, *, ohne_plan: bool) -> Task:
+    """Aufgabe für den Lauf, ggf. mit festem Auftragssatz (SPEC-PLANER, Abschnitt 15)."""
+    raise NotImplementedError
+
+
 def load_task_file(path: Path) -> TaskFile:
     try:
         raw = path.read_text(encoding="utf-8")

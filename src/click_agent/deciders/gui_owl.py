@@ -340,6 +340,11 @@ def _wait_seconds(arguments: Mapping[str, object]) -> float:
     return _number(arguments["time"])
 
 
+def decode_percent_utf8(text: str, goal: str) -> str:
+    """Prozentkodierte Umlaute zurückwandeln (SPEC-GUI-OWL-ADAPTER, Abschnitt 13)."""
+    raise NotImplementedError
+
+
 def _map_action(
     parsed: ParsedReply, screen: ScreenSize, mouse: Point | None
 ) -> tuple[Action, Point | None]:

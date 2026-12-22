@@ -140,6 +140,8 @@ class Plan(_Model):
     steps: tuple[PlanStep, ...] = Field(min_length=1)
     checks: tuple[PlanCheck, ...] = ()
     quelle: Literal["nutzer"] | None = None
+    # SPEC-PLANER, 15; nicht gesetzt nicht ausgegeben, damit geschriebene Pläne gleich bleiben.
+    auftrag: str | None = Field(default=None, exclude_if=lambda auftrag: auftrag is None)
 
     @field_validator("placeholders", mode="before")
     @classmethod
@@ -180,6 +182,7 @@ class GroundStep(_Model):
 class ResolvedPlan(_Model):
     name: str
     steps: tuple[TypeText | Key | Wait | GroundStep, ...]
+    auftrag: str | None = None
 
 
 class PlanError(ValueError):

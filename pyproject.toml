@@ -106,6 +106,8 @@ pytest_add_cli_args_test_selection = [
     "tests/deciders",
     "tests/test_planfile.py",
     "tests/test_taskfile_plan.py",
+    "tests/test_plan_auftrag.py",
+    "tests/test_taskfile_auftrag.py",
     "tests/ui/test_ui_plan_decider.py",
     "tests/ui/test_plan.py",
     "tests/sandbox/test_plan_files.py",
