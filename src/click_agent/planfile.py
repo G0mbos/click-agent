@@ -164,7 +164,22 @@ class Plan(_Model):
                 template_names(check.equals, declared, f"{where}.equals")
             except PlanError as error:
                 raise ValueError(str(error)) from None
+        if self.auftrag is not None:
+            _valid_auftrag(self.auftrag, declared)
         return self
+
+
+def _valid_auftrag(auftrag: str, declared: set[str]) -> None:
+    """Fester Auftragssatz (SPEC-PLANER, 15): nicht leer, alle und nur deklarierte Platzhalter."""
+    if not auftrag.strip():
+        raise ValueError("auftrag darf nicht leer sein")
+    try:
+        template_names(auftrag, declared, "auftrag")
+    except PlanError as error:
+        raise ValueError(str(error)) from None
+    missing = sorted(declared - set(BRACES.findall(auftrag)))
+    if missing:
+        raise ValueError(f"auftrag: Platzhalter fehlt: {', '.join(missing)}")
 
 
 class PlanFile(_Model):
@@ -260,4 +275,5 @@ def load_plan(path: Path, name: str, values: Mapping[str, str]) -> ResolvedPlan:
                 steps.append(
                     GroundStep(target=fill(step.target, values), count=count, bereich=step.bereich)
                 )
-    return ResolvedPlan(name=name, steps=tuple(steps))
+    auftrag = None if plan.auftrag is None else fill(plan.auftrag, values)
+    return ResolvedPlan(name=name, steps=tuple(steps), auftrag=auftrag)

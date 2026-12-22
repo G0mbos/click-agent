@@ -340,9 +340,26 @@ def _wait_seconds(arguments: Mapping[str, object]) -> float:
     return _number(arguments["time"])
 
 
+_HIGH_BYTE_RUN: Final = re.compile(r"(?:%[89A-Fa-f][0-9A-Fa-f])+")
+
+
 def decode_percent_utf8(text: str, goal: str) -> str:
-    """Prozentkodierte Umlaute zurückwandeln (SPEC-GUI-OWL-ADAPTER, Abschnitt 13)."""
-    raise NotImplementedError
+    """Prozentkodierte Umlaute zurückwandeln (SPEC-GUI-OWL-ADAPTER, Abschnitt 13).
+
+    Ersetzt jede längste Folge von `%XX` mit Bytes ab 0x80, wenn sie gültiges UTF-8 ergibt und
+    nicht wörtlich im Aufgabentext steht; sonst bleibt die ganze Folge unverändert.
+    """
+
+    def decode(match: re.Match[str]) -> str:
+        run = match.group(0)
+        if run in goal:
+            return run
+        try:
+            return bytes.fromhex(run.replace("%", "")).decode("utf-8")
+        except UnicodeDecodeError:
+            return run
+
+    return _HIGH_BYTE_RUN.sub(decode, text)
 
 
 def _map_action(
@@ -605,6 +622,8 @@ class GuiOwlDecider:
             except ValueError as error:
                 msg = f"Aktion nicht umsetzbar: {error}"
                 raise DecisionError(msg, usage) from None
+            if isinstance(action, TypeText):  # nur die ausgeführte Aktion, nicht die Rohantwort
+                action = TypeText(text=decode_percent_utf8(action.text, ctx.task.goal))
             rationale = parsed.action_text
             if parsed.extra_calls:
                 rationale = f"{rationale} {_EXTRA_CALLS_NOTE}".strip()

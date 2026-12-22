@@ -114,8 +114,15 @@ def plan_for(taskfile: TaskFile, task_path: Path) -> ResolvedPlan | None:
 
 
 def task_for_run(taskfile: TaskFile, task_path: Path, *, ohne_plan: bool) -> Task:
-    """Aufgabe für den Lauf, ggf. mit festem Auftragssatz (SPEC-PLANER, Abschnitt 15)."""
-    raise NotImplementedError
+    """Aufgabe für den Lauf (SPEC-PLANER, Abschnitt 15).
+
+    Nur mit `ohne_plan` und Auftragssatz ersetzt dieser das Ziel; sonst bleibt die Aufgabe gleich.
+    Ein nicht lesbarer Plan führt zu `PlanError`, nie zum stillen Rückfall auf das alte Ziel.
+    """
+    plan = plan_for(taskfile, task_path) if ohne_plan else None
+    if plan is None or plan.auftrag is None:
+        return taskfile.task
+    return taskfile.task.model_copy(update={"goal": plan.auftrag})
 
 
 def load_task_file(path: Path) -> TaskFile:

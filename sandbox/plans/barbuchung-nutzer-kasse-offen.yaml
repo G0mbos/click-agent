@@ -1,6 +1,7 @@
 plans:
   barbuchung_nutzer_kasse_offen:
     description: Barbuchung im Kassenbuch 1000 Kasse (vom Nutzer vorgeführt)
+    auftrag: "Erfasse eine Barzahlung aus der Kasse (1000) über {betrag} € mit dem Belegdatum {datum} und der Belegnummer {beleg}. Verwende {text} als Buchungstext und buche auf das Aufwandskonto {gegenkonto}."
     placeholders:
       datum:
         beschreibung: Belegdatum

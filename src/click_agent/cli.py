@@ -105,7 +105,7 @@ from click_agent.taskfile import (
 from click_agent.taskfile import (
     load_task_file as load_task_file,
 )
-from click_agent.taskfile import plan_for
+from click_agent.taskfile import plan_for, task_for_run
 from click_agent.trace import TraceDecider
 
 _MAX_TEXT = 60
@@ -719,6 +719,7 @@ def _run_task_logged(  # pragma: no cover
         recorder=_LiveRecorder(JsonlRecorder(events_path(out, taskfile.task.id, datetime.now()))),
         clock=_MonotonicClock(),
     )
+    task = task_for_run(taskfile, task_path, ohne_plan=ohne_plan)
     try:
         app_log = (out / f"{taskfile.task.id}-app.log").open("wb")
     except OSError as error:
@@ -732,7 +733,7 @@ def _run_task_logged(  # pragma: no cover
             return 2
         try:
             time.sleep(taskfile.startup_seconds)
-            result = run(taskfile.task, deps, RunConfig(budget=taskfile.budget))
+            result = run(task, deps, RunConfig(budget=taskfile.budget))
         finally:
             _save_final_screenshot(out / f"{taskfile.task.id}-ende.png")
             _stop(process)
