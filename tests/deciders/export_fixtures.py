@@ -28,6 +28,7 @@ from click_agent.domain.actions import (
 )
 from click_agent.domain.task import ScreenSize
 from click_agent.export import ExportReport, export_runs
+from click_agent.trace import one_line
 
 PLAN_FILE = "bb-plan.yaml"
 PLAN_NAME = "bb"
@@ -190,7 +191,7 @@ def trace_line(step: TraceStep, goal: str) -> str:
         "action": step.action.model_dump(mode="json"),
         "rationale": step.rationale,
     }
-    return json.dumps(line, ensure_ascii=False)
+    return one_line(json.dumps(line, ensure_ascii=False))
 
 
 def event_line(seq: int, event: str, from_state: str, to_state: str, step: int) -> str:
@@ -379,7 +380,9 @@ def assert_reply_matches(
     assert reply.endswith(tail), reply
     body = reply[len(head) : -len(tail)]
     call = json.loads(body)
-    assert body == json.dumps(call), "tool_call muss mit json.dumps (Standard) gebaut sein"
+    assert body == json.dumps(call, ensure_ascii=False), (
+        "tool_call: json.dumps-Form, Nicht-ASCII als echte Zeichen"
+    )
     assert call["name"] == "computer_use"
     assert isinstance(call["arguments"], dict)
     parsed = parse_reply(reply)
