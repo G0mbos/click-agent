@@ -112,6 +112,12 @@ class Placeholder(_Model):
             raise ValueError("vorgabe darf nicht leer sein")
         return vorgabe
 
+    @model_validator(mode="after")
+    def _angleichen_only_free_text(self) -> Placeholder:
+        if self.angleichen and self.format is not None:
+            raise ValueError("angleichen ist nur ohne format erlaubt")
+        return self
+
 
 class PlanCheck(_Model):
     """Prüfabfrage eines Plans; Werte nur als gebundene Parameter `:name` (SPEC-ZUORDNEN, 5)."""
@@ -279,4 +285,5 @@ def load_plan(path: Path, name: str, values: Mapping[str, str]) -> ResolvedPlan:
                     GroundStep(target=fill(step.target, values), count=count, bereich=step.bereich)
                 )
     auftrag = None if plan.auftrag is None else fill(plan.auftrag, values)
-    return ResolvedPlan(name=name, steps=tuple(steps), auftrag=auftrag)
+    angleichen = tuple(values[key] for key, item in plan.placeholders.items() if item.angleichen)
+    return ResolvedPlan(name=name, steps=tuple(steps), auftrag=auftrag, angleichen=angleichen)

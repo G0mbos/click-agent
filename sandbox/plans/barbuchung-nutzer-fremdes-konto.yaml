@@ -10,6 +10,7 @@ plans:
         beschreibung: Belegnummer
       text:
         beschreibung: Buchungstext
+        angleichen: true
       gegenkonto:
         beschreibung: Kontonummer des Gegenkontos
       betrag:

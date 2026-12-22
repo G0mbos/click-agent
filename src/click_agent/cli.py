@@ -23,6 +23,7 @@ from pydantic import (
 from click_agent.core.protocols import Decider, Environment, RecordedEvent
 from click_agent.core.runner import RunConfig, RunnerDeps, RunResult, run
 from click_agent.core.state_machine import RunState
+from click_agent.deciders.align import AlignDecider
 from click_agent.deciders.claude import ClaudeConfig, ClaudeDecider, ClaudeModel
 from click_agent.deciders.claude_client import (
     AnthropicMessagesClient,
@@ -531,10 +532,14 @@ def decider_for_task(
 ) -> Decider:
     """Decider für den CLI-Lauf einer Aufgabendatei, mit ihrem Plan (docs/SPEC-PLANER.md, 9).
 
-    Mit `ohne_plan` wird der Plan ignoriert: reiner Executor mit dem Aufgabenziel.
+    Mit `ohne_plan` werden die Plan-Schritte ignoriert: reiner Executor mit dem Aufgabenziel.
+    Nur die Werte zum Angleichen des getippten Texts gelten dann noch (SPEC-PLANER, 16).
     """
-    plan = None if ohne_plan else plan_for(taskfile, task_path)
+    resolved = plan_for(taskfile, task_path)
+    plan = None if ohne_plan else resolved
     decider = build_decider(model, taskfile.toolset, claude, gui_owl, plan=plan, waechter=waechter)
+    if ohne_plan and resolved is not None and resolved.angleichen:
+        decider = AlignDecider(decider, resolved.angleichen)
     return decider if trace is None else TraceDecider(decider, trace)
 
 
