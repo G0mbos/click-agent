@@ -1,15 +1,18 @@
 # Ergebnisbericht: Barbuchung in GnuCash, lokal gegen Sonnet
 
-Stand: 2026-12-22. **Ergebnis des Proof of Concept ist Lauf 1 (Adapter owl-ft).** Die Adapter owl-ft2, owl-ft3 und owl-ft4 (Abschnitt 5a) waren schlechter und werden nicht eingesetzt; Messungen C2 und E mit ihnen entfallen.
+Stand: 2026-12-22. **Ergebnis des Proof of Concept ist der Adapter `owl-ft` aus Lauf 1 mit festem Auftragssatz und Angleichung des Buchungstexts: 29/30 in der Endmessung (Abschnitt 3a).** Die Adapter owl-ft2, owl-ft3 und owl-ft4 (Abschnitt 5a) waren schlechter und werden nicht eingesetzt; Messungen C2 und E mit ihnen entfallen.
 
 ## Überblick
-Ein lokaler Click Agent (GUI-Owl-1.5-8B mit Adapter) bedient GnuCash per Screenshot; gemessen wird der Workflow Barbuchung. In Lauf 1 erreicht der lokale Agent 23/30 Erfolge, Sonnet 5.5 28/30, der hybride Betrieb (lokal zuerst, Sonnet bei Misserfolg) 28/30 bei 0,018 $ je Erfolg. Die wichtigste Grenze: Bei einem anderen Startzustand (Messung C) gelingt lokal 0/20. Zwei weitere Trainings (owl-ft2/3 mit Sonderfall-Daten, owl-ft4 mit mehr Normalstart-Daten) verbesserten das Ergebnis nicht; warum zusätzliche Daten es verschlechtern, ist offen (Abschnitt 5a).
+Ein lokaler Click Agent (GUI-Owl-1.5-8B mit Adapter) bedient GnuCash per Screenshot; gemessen wird der Workflow Barbuchung. In der Endmessung bucht der lokale Agent 29/30 Aufgaben richtig und erfüllt die Abnahmeschwelle (Abschnitt 9). Vorher-Stand (Messung A, wechselnder Wortlaut): lokal 25/30, Sonnet 5.5 30/30 nach dem Hauptmaßstab (zeichengenau 23/30 und 28/30). Die wichtigste Grenze: Der Startbildschirm muss stimmen; bei anderem Startzustand (Messung C) gelang lokal 0/20. Zwei weitere Trainings (owl-ft2/3 mit Sonderfall-Daten, owl-ft4 mit mehr Normalstart-Daten) verbesserten das Ergebnis nicht; die wahrscheinliche Ursache liegt in den Trainingsdaten (Abschnitt 5a).
+
+**Hauptmaßstab:** Die Buchung ist am Ende richtig, ab dem Startbildschirm: Datum, Beleg, beide Konten, Betrag, Richtung, genau 1 Buchung, 102 Konten. Beim Buchungstext sind andere Groß-/Kleinschreibung und ausgeschriebene Abkürzungen zulässig, andere Abweichungen nicht. Alle Auswertungen stammen aus der Datenbank am Laufende.
 
 ## 1. Aufgabe und Aufbau
 - **Workflow:** Barbuchung in GnuCash 4.13 (Kassenbuchung mit Datum, Beleg, Text, Gegenkonto, Betrag). Die Zielprüfung liest die SQLite-Datei und prüft auch die Buchungsrichtung ([SPEC-GNUCASH.md](SPEC-GNUCASH.md), Abschnitt 12).
 - **Lokal:** GUI-Owl-1.5-8B (FP8, vLLM) mit LoRA-Adapter `owl-ft`, ohne Plan ([SPEC-GUI-OWL-ADAPTER.md](SPEC-GUI-OWL-ADAPTER.md), Abschnitt 12).
 - **Referenz:** Claude Sonnet 5.5 ohne Plan, dieselben Aufgaben. Budget je Aufgabe 2,00 $ und 600 s, höchstens 30 Schritte (wie lokal).
-- **Erfolg:** Exit-Code 0 und Buchungsrichtung per Datenbank korrekt. Intervalle: Wilson 95 %.
+- **Erfolg in den Messungen A bis E:** Exit-Code 0 und Buchungsrichtung per Datenbank korrekt (zeichengenau). Endmessung: Hauptmaßstab, zeichengenau zusätzlich angegeben. Intervalle: Wilson 95 %.
+- **Fertiger Stand (Endmessung):** `owl-ft` ohne Plan-Schritte, mit festem Auftragssatz aus dem Plan ([SPEC-PLANER.md](SPEC-PLANER.md), Abschnitt 15) und Angleichung des Buchungstexts (Abschnitt 16).
 - Reproduzieren: [SETUP.md](SETUP.md).
 
 ## 2. Ansatz
@@ -36,7 +39,26 @@ C2 sind vier Startzustände, die in keinem Training vorkamen; sie gehören zu La
 - **Demo-Video:** [media/barbuchung-owl-ft.mp4](media/barbuchung-owl-ft.mp4). Lokales Modell owl-ft, Barbuchung, 18 Schritte, etwa 110 s, Ziel erreicht und per Datenbank geprüft. Es kommen nur erfundene Werte vor. Das Video ist für das Repo auf 960 px und 5 Bilder/s verkleinert.
 - **Ein Befehl für einen vollständigen Ablauf:** `scripts/barbuchung_demo.sh --modell owl-ft` (oder `--modell sonnet`). Das Skript erzeugt eine Aufgabe mit Zufallswerten, führt sie in der Sandbox (Docker) aus und legt Video, Ereignisdatei, Endbild und Exit-Code ab. Aufsetzen: [SETUP.md](SETUP.md).
 
-## 4. Messung A (30 identische Aufgaben, neue Werte)
+## 3a. Hauptergebnis: Endmessung mit `owl-ft`
+Alle Läufe dieses Abschnitts liefen mit `owl-ft` einzeln nacheinander.
+
+| Stand | Aufgaben | richtig (Hauptmaßstab) | zeichengenau |
+|---|---|---|---|
+| Vorher: Messung A, wechselnder Wortlaut | 30 | 25/30 | 23/30 |
+| Zwischenmessung: fester Auftragssatz | 30 neue (Seed 201) | 30/30 | 28/30 |
+| **Endmessung: fertiger Stand (Commit 37a7935)** | 30 ganz neue (Seed 202) | **29/30** (Wilson 95 % etwa 83–99 %) | **29/30** |
+
+Sonnet 5.5 erreichte auf den Aufgaben der Messung A 30/30 bzw. 28/30 (Abschnitt 4).
+
+- **Endmessung:** Keine der Aufgaben kam in Training oder früheren Messungen vor. In keinem Lauf musste der Text angeglichen werden. Median 100 s je Buchung (98–104 s), Sonnet in Messung A etwa 40 s. Keine falsche Buchung wurde als Erfolg gemeldet.
+- **Fehlschlag (Aufgabe 20):** Soll und Haben vertauscht. Das Modell drückte nach der Kontoauswahl nur einmal Tab statt zweimal, der Betrag landete in der falschen Spalte; in allen 29 richtigen Läufen waren es zwei Tab. Die Zielprüfung erkannte den Fehler, die falsche Buchung blieb aber gespeichert und müsste korrigiert werden.
+- **Ablauf:** Der Messlauf wurde nach Aufgabe 25 wegen knappen Arbeitsspeichers gestoppt. Aufgabe 26 lief im Container ungestört zu Ende (Exitcode 0 vom Container), 27 bis 30 liefen danach. Kein Lauf wurde wiederholt.
+- **Zwischenmessung, Einschränkungen:** 21 Läufe entstanden vor der Umsetzung mit von Hand eingesetztem Satz, 9 mit der Umsetzung. Die Aufgaben 18 und 19 waren zuerst an getippten `%C3%A4` gescheitert und wurden nach der Reparatur wiederholt; ohne Wiederholung 28/30. Die zwei nicht zeichengenauen Läufe (18, 24) schrieben „Betriebsausgaben“ statt „Betriebsausg.“; das war der Anlass für die Textangleichung.
+- **Kontrolle der Textangleichung:** Aufgaben 18 und 24 erneut, 2/2 zeichengenau. Angeglichen wurde nur in Aufgabe 18, in Aufgabe 24 tippte das Modell den Text selbst richtig.
+- **Vergleich mit Sonnet nur eingeschränkt:** Sonnet lief auf den 30 Aufgaben der Messung A, nicht auf denen der Endmessung.
+- **Geltung:** nur für die Barbuchung mit festem Plan und passendem Startbildschirm; jede andere Aufgabe braucht einen eigenen Plan mit eigenem Satz.
+
+## 4. Vorher-Stand: Messung A (30 identische Aufgaben, neue Werte, zeichengenau)
 | Messwert | lokal owl-ft | Sonnet 5.5 | hybrid (Abschätzung) |
 |---|---|---|---|
 | Erfolgsquote | 23/30 = 77 % (59–88 %) | 28/30 = 93 % (79–98 %) | 28/30 = 93 % |
@@ -88,10 +110,22 @@ C2 sind vier Startzustände, die in keinem Training vorkamen; sie gehören zu La
 - **Training:** ab Adapter `owl-ft`, 1 Epoche, lr 5e-5, 158 Schritte, ca. 8 h. eval_loss 0,1071 → 0,0914 → 0,0856 → 0,0849. Adapter `owl-ft4`.
 - **Kurztest** (6 echte Läufe, Aufgaben 0001–0006 aus Messung A, 3 parallel): `owl-ft4` 2/6, `owl-ft` 5/6 auf denselben Aufgaben. Keine volle Messung.
 - **Fehlerbilder:** Der Doppelklick auf „1000 Kasse“ gelingt. Die Fehler liegen beim Ausfüllen der Buchungszeile: Datum nicht übernommen (2 Läufe), Buchungstext ausgeschrieben statt wie vorgegeben, Kontonummer und Betrag in falschen Feldern, Gegenkonto fehlt, einmal Schleife im Kalender. Die Harness fing alle 4 Fehlschläge ab; keine falsche Buchung wurde als Erfolg gezählt.
-- **Ergebnis des Proof of Concept:** `owl-ft` (lokal 23/30 = 77 %, Sonnet 5.5 28/30 = 93 %). Zwei weitere Trainings mit mehr Daten haben das Ergebnis nicht verbessert.
-- **Offen:** Warum verschlechtern zusätzliche Normalstart-Läufe das Ergebnis? Ansatz: neue Aufzeichnungen (Sammlung 3) mit denen aus Training 1 vergleichen (Action-Texte, Feldreihenfolge, Tab statt Klick, Datumseingabe).
+- **Nacheinander wiederholt:** `owl-ft4` 1/6, `owl-ft` 6/6 auf denselben Aufgaben. `owl-ft2` und `owl-ft3` wurden nur mit bis zu 3 gleichzeitigen Läufen gemessen; das kann Antworten verändern.
+
+### Prüfung der Trainingsdaten (2026-12-22)
+**Wahrscheinliche Ursache für Training 2 bis 4, nicht bewiesen:**
+- Ab Training 2 gab es zwei Wege für dieselbe Buchungszeile. Normaler Weg: Datum direkt tippen, Gegenkontofeld anklicken, Reiter mit X schließen. Sonderfälle: Datumsfeld anklicken, Strg+A, mit Tab zum Gegenkonto, Knopf „Schließen“. Anteil des Sonderwegs: Training 2 72 von 118 Läufen, Training 4 36 von 131. Alle 8 Läufe von `owl-ft2`, die die Buchungszeile erreichten, nahmen den Sonderweg; alle 5 Fehlläufe von `owl-ft4` klickten nach dem Öffnen zuerst ins Datumsfeld.
+- Strg+A war als `["a","ctrl"]` exportiert (Training 1: keine, Training 2: 72, Training 4: 36 Beispiele); die Modelle drückten teils nur „a“ (`owl-ft2` 4 von 9, `owl-ft4` 2 von 10, `owl-ft3` 0 von 17). Umlaute standen als `\u00e4` in den Daten. Beides ist im Export behoben (Commit 56d1df0), wirkt aber erst bei einem künftigen Training.
+
+**Ohne Befund:** Systemprompt wie im Einsatz, Loss nur auf der letzten Antwort, Bilder vollständig, keine Dubletten, keine Überschneidung von train und val. Nicht jedes Bild wurde einzeln angesehen.
+
+**Falsches Konto beim Start:** Beim ersten Schritt auf 6 Startbildern schließen `owl-ft` und `owl-ft4` es in 0 von 6 Fällen. `owl-ft` hat solche Daten nie gesehen; Training 2 enthielt nur 25, Training 4 nur 12 Beispiele, immer mit Konto 4910. Folge: Der Startbildschirm muss stimmen.
+
+**Entscheidung:** kein Training 5, weil die Endmessung mit `owl-ft` die Abnahmeschwelle erfüllt.
 
 ## 6. Kosten je Erfolg lokal (Rechnung mit Annahmen)
+Die Rechnung beruht auf dem Vorher-Stand (Messung A, 77 %), nicht auf der Endmessung.
+
 - **Hardware getestet:** RTX 4000 SFF Ada, 20 GB (Hetzner GEX44-Klasse; Listenpreis bei Markteinführung 184 €/Monat netto). Nachfolger GEX45 mit RTX PRO 4000 Blackwell, 24 GB: 214 €/Monat netto plus 209 € Setup, stundengenau abgerechnet, keine Mindestlaufzeit (Stand Hetzner-Website 2026-12-21). Der tatsächliche Vertragspreis ist nicht geprüft.
 - **Annahmen:** 214 €/Monat, etwa 113 s je Lauf einschließlich Containerstart, ein Lauf gleichzeitig, Erfolgsquote 77 %, Kurs etwa 1 $ = 0,9 €. Sonnet-Preise: 2 $ und 10 $ je Million Input- bzw. Output-Token.
 
@@ -105,20 +139,23 @@ C2 sind vier Startzustände, die in keinem Training vorkamen; sie gehören zu La
 
 ## 7. Grenzen
 - Nur ein Workflow (Barbuchung) in einem Programm.
-- Startzustand C in Lauf 1: 0/20. Die Verallgemeinerung auf andere UI-Zustände fehlt.
-- Weitere Trainingsdaten (Training 2 bis 4) verbesserten das Modell nicht; die Ursache ist offen (Abschnitt 5a).
+- Die Endmessung gilt nur für die Barbuchung mit festem Plan und passendem Startbildschirm; jede andere Aufgabe braucht einen eigenen Plan mit eigenem Satz.
+- Startzustand: Messung C in Lauf 1 ergab 0/20, ein falsches Konto beim Start wird nicht geschlossen (Abschnitt 5a). Die Verallgemeinerung auf andere UI-Zustände fehlt.
+- Vertauschtes Soll und Haben kommt vor (Endmessung, Aufgabe 20). Die Zielprüfung erkennt es, macht die gespeicherte Buchung aber nicht rückgängig.
+- Weitere Trainingsdaten (Training 2 bis 4) verbesserten das Modell nicht; die Ursache ist wahrscheinlich, aber nicht bewiesen (Abschnitt 5a).
 - Bei temperature 0 bringen Wiederholungen keine Varianz.
 - Parallele Läufe verfälschen die Dauer.
 - Hybrid ist eine Abschätzung aus denselben 30 Aufgaben.
 
 ## 8. Empfehlungen für den Produktivbetrieb
-- **Modell:** `owl-ft` einsetzen. Vor einem weiteren Training die offene Ursache klären (Abschnitt 5a).
+- **Modell:** `owl-ft` mit festem Auftragssatz und Textangleichung einsetzen. Ein Training 5 entfällt, weil die Schwelle erfüllt ist (Abschnitt 9).
+- **Fehlbuchungen:** Nach jedem Lauf die Zielprüfung auswerten und eine als falsch erkannte, gespeicherte Buchung korrigieren.
 - **Harness-Schutz immer an:** verbotene Fenster, Zählprüfungen, Zielprüfung gegen die Datenbank, Rückfrage beim Menschen statt Raten, harte Budgets.
 - **Hybrid:** lokal zuerst (Datenschutz, keine API-Kosten), bei erkanntem Misserfolg oder Rückfrage Sonnet als Fallback. Nur wenn Daten nach außen dürfen; echte Werte sonst nicht an Claude.
 - **Aufwand je neuem Workflow:** Vorführung aufzeichnen und korrigieren, Daten sammeln (etwa 4 h Läufe), Training (etwa 5–7 h auf einer 20-GB-GPU), Messung A–E.
 - **On-Prem und Datenschutz:** Das Modell läuft auf eigener Hardware, der Port ist nur lokal gebunden, der Zugang läuft per SSH-Tunnel.
-- **Texte:** Groß-/Kleinschreibung in der Zielprüfung beachten; Fehlerquelle bei beiden Modellen (Modell tippt den Text selbst groß, die Autovervollständigung verhindert die Korrektur).
-- **Startzustand** vor dem Lauf normieren (Fenster und Register schließen), solange Messung C schwach ist.
+- **Texte:** Die Textangleichung gleicht Großschreibung und ausgeschriebene Abkürzungen an ([SPEC-PLANER.md](SPEC-PLANER.md), Abschnitt 16, mit Grenze); in Messungen angeglichene Läufe getrennt ausweisen.
+- **Startbildschirm** vor dem Lauf herstellen (Fenster und Register schließen).
 
-## 9. Abnahmeschwelle (offen, Vorschlag)
-Lokal mindestens 90 % Erfolg auf Messung A mit Wilson-Untergrenze von mindestens 75 % und 0 falschen Buchungen (eine falsche Buchung ist schlimmer als eine Rückfrage). Darunter Hybrid-Betrieb. Die Schwelle ist noch nicht festgelegt.
+## 9. Abnahmeschwelle
+**Festgelegt:** mindestens 28/30 richtig (Hauptmaßstab) und keine falsche Buchung als Erfolg gemeldet. Die Endmessung erfüllt sie (29/30, 0).

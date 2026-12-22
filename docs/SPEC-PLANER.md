@@ -230,4 +230,6 @@ Ein Plan gilt erst nach einem erfolgreichen Prüflauf als geprüft. Geprüfte Pl
 
 **Grenze:**
 - Die Zielprüfung bleibt zeichengenau.
-- Die Angleichung verbessert nur, was vom bestätigten Wert höchstens in der Schreibweise abweicht; inhaltliche Fehler bleiben sichtbar.
+- An abgekürzten Stellen genügt derselbe Wortanfang, deshalb wird auch „Betriebsausgleich“ zu „Betriebsausg.“ angeglichen. Gebucht wird immer der bestätigte Vorgabetext; der Modellfehler ist dann nur am Hinweis „(Text an Vorgabe angeglichen)“ erkennbar.
+- In Messungen werden angeglichene Läufe getrennt ausgewiesen.
+- Außerhalb der abgekürzten Stellen wird nur Groß-/Kleinschreibung und „u.“/„und“ angeglichen; andere inhaltliche Fehler bleiben sichtbar.

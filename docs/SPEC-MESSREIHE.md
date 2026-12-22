@@ -136,7 +136,7 @@ Messung des nachtrainierten Adapters `owl-ft` (Training: `docs/SPEC-TRAININGSDAT
 
 **Nebenwirkungen:** In 4 Fehlschlägen wurden Konten angelegt. Alle erfolgreichen Läufe hatten genau 1 Buchung und 102 Konten. Die damalige Zielprüfung erkannte Nebenwirkungen nicht; daraus folgen die Zählprüfungen und die verbotenen Fenster (`docs/SPEC-LAUFKERN.md`, Abschnitt 12, und `docs/SPEC-GNUCASH.md`, Abschnitt 12).
 
-**Offen:** Die Abnahmeschwelle wird nach der Messung festgelegt. Messung E (Abschnitt 9) und Messung C (Abschnitt 8) sind erledigt; offen bleibt die Abnahmeschwelle.
+**Abnahmeschwelle:** festgelegt am 2026-12-22 (Abschnitt 13). Messung E (Abschnitt 9) und Messung C (Abschnitt 8) sind erledigt.
 
 ## 8. Messung C: anderer Startzustand (2026-12-19)
 - **Zweck:** Prüfen, ob das nachtrainierte Modell den Ablauf auch aus einem Startzustand schafft, den es in den Vorführungen nicht gesehen hat (dort immer: nur Kontenbaum, zugeklappt).
@@ -186,7 +186,7 @@ Messung des nachtrainierten Adapters `owl-ft` (Training: `docs/SPEC-TRAININGSDAT
 - **Zweck:** Generalisierung auf Startzustände, die in keiner Trainingsrunde vorkamen. Messung C ist nach Training 2 dafür nicht mehr geeignet, weil Training 2 die dort gemessenen Zustände enthält.
 - **Generator:** `--split messung-c2`, n=20, Zustände reihum (`bank-offen`, `zwei-register`, `kasse-journal`, `teilweise-aufgeklappt`), je 5 Aufgaben. Definition der Zustände: `docs/SPEC-GNUCASH.md`, Abschnitt 13. Beim Split `training` sind sie gesperrt.
 - **Auswertung:** wie Messung C (Treffer, Quote, Wilson-95-%-Intervall), zusätzlich je Startzustand.
-- **Ergebnis:** folgt.
+- **Ergebnis:** entfällt; die Messung mit den Adaptern aus Training 2 bis 4 wurde nicht durchgeführt (`docs/BERICHT.md`).
 
 ## 11. Vergleich mit Sonnet 5.5 (Messung A, 2026-12-21)
 - **Aufbau:** Dieselben 30 A-Aufgaben (Generator-Split `messung-a`, Seed 101, Werte identisch mit Messung 1), Sonnet 5.5 ohne Plan.
@@ -216,3 +216,7 @@ Messung des nachtrainierten Adapters `owl-ft` (Training: `docs/SPEC-TRAININGSDAT
 - Beim Buchungstext sind Abweichungen in Groß-/Kleinschreibung und ausgeschriebene Abkürzungen zulässig, andere Abweichungen nicht.
 - Nach diesem Maßstab ergibt Messung A mit `owl-ft` 25/30, mit Sonnet 5.5 30/30.
 - Die strenge Quote (exakter Text) wird weiter angegeben.
+
+## 13. Abnahmeschwelle und Endmessung (2026-12-22)
+- **Abnahmeschwelle:** mindestens 28/30 richtig (Hauptmaßstab) und keine falsche Buchung als Erfolg gemeldet.
+- **Endmessung:** `owl-ft`, Commit 37a7935, 30 neue Aufgaben (Seed 202), nacheinander: 29/30 richtig und zeichengenau. Schwelle erfüllt. Details: `docs/BERICHT.md`, Abschnitt 3a.

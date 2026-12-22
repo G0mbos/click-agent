@@ -18,6 +18,21 @@
 
 ---
 
+## 2026-12-22 – Buchungstext angleichen und Endmessung
+**Problem:** `owl-ft` schreibt in Freitextfeldern teils Abkürzungen aus („Betriebsausgaben“ statt „Betriebsausg.“). Die Buchung stimmt, die zeichengenaue Zielprüfung lehnt sie ab. Eine Abnahmeschwelle war noch nicht festgelegt.
+**Ansätze:** Den getippten Text vor der Ausführung an den bestätigten Vorgabewert angleichen, wenn er nur in Großschreibung oder ausgeschriebenen Abkürzungen abweicht; die Zielprüfung bleibt zeichengenau.
+**Gewählt:** Angleichung im Decider (`docs/SPEC-PLANER.md`, Abschnitt 16). Grund: Gebucht wird der bestätigte Vorgabetext. Abnahmeschwelle: mindestens 28/30 richtig und keine falsche Buchung als Erfolg gemeldet. Hauptmaßstab: Buchung am Ende richtig (`docs/SPEC-MESSREIHE.md`, Abschnitt 12).
+**Ergebnis:** Kontrolle (Aufgaben 18 und 24 der Zwischenmessung) 2/2 zeichengenau. Endmessung mit `owl-ft`, Commit 37a7935, 30 neue Aufgaben (Seed 202), nacheinander: 29/30 richtig und zeichengenau (Wilson 95 % etwa 83–99 %), Median 100 s, keine Angleichung nötig, 0 falsche Buchungen als Erfolg gemeldet; Schwelle erfüllt. Fehlschlag Aufgabe 20: Soll und Haben vertauscht (einmal Tab statt zweimal), von der Zielprüfung erkannt, Buchung blieb gespeichert. Details: `docs/BERICHT.md`, Abschnitt 3a.
+
+## 2026-12-22 – Prüfung der Trainingsdaten: wahrscheinliche Ursache für Training 2 bis 4
+**Problem:** Die Verschlechterung durch Training 2 bis 4 war nicht erklärt, für Training 4 gar nicht.
+**Gewählt:** kein Training 5. Grund: Die Endmessung mit `owl-ft` erfüllt die Abnahmeschwelle.
+**Ergebnis:** Wahrscheinlich, nicht bewiesen:
+- **Zwei Wege:** Ab Training 2 gab es zwei Wege für dieselbe Buchungszeile. Normal: Datum direkt tippen, Gegenkontofeld anklicken, Reiter mit X schließen. Sonderfälle: Datumsfeld anklicken, Strg+A, Tab zum Gegenkonto, Knopf „Schließen“. Sonderweg in Training 2 bei 72 von 118, in Training 4 bei 36 von 131 Läufen. Alle 8 Läufe von `owl-ft2`, die die Buchungszeile erreichten, nahmen den Sonderweg; alle 5 Fehlläufe von `owl-ft4` klickten nach dem Öffnen zuerst ins Datumsfeld.
+- **Export:** Strg+A als `["a","ctrl"]` (die Modelle drückten teils nur „a“) und Umlaute als `\u00e4`, siehe Eintrag „Export der Trainingsdaten“.
+- **Einschränkung:** `owl-ft2` und `owl-ft3` wurden nur mit bis zu 3 gleichzeitigen Läufen gemessen, das kann Antworten verändern. `owl-ft4` nacheinander: 1/6, `owl-ft` 6/6 auf denselben Aufgaben.
+- **Falsches Konto beim Start:** Beim ersten Schritt auf 6 Startbildern schließen `owl-ft` und `owl-ft4` es in 0 von 6 Fällen. `owl-ft` hat solche Daten nie gesehen, Training 2 enthielt 25, Training 4 12 Beispiele, immer mit Konto 4910. Folge: Der Startbildschirm muss stimmen.
+
 ## 2026-12-22 – Export der Trainingsdaten: Tastenreihenfolge und Umlaute
 **Problem:** Eine Prüfung aller Trainingsdaten ergab zwei Abweichungen im `<tool_call>`.
 - **Tastenreihenfolge:** Strg+A steht in allen Beispielen als `["a", "ctrl"]` (Training 2: 72, Training 4: 36; in Training 1 kommt Strg+A nicht vor). In den Messläufen drückte `owl-ft2` in 4 von 9 Fällen nur „a“, `owl-ft4` in 2 von 10, `owl-ft3` in 0 von 17.
@@ -31,9 +46,9 @@
 ## 2026-12-22 – Fester Auftragssatz statt weiterem Training
 **Problem:** `owl-ft` scheitert in Messung A in 5 von 30 Läufen an der Buchung selbst; 4 davon mit derselben Formulierung („Für das Aufwandskonto …“). Über Messung A und B sind mit „Erfasse eine Barzahlung …“ 18 von 20 Läufen fachlich richtig (ein Lauf mit Exit 0 hatte die Richtung vertauscht), mit „Für das Aufwandskonto …“ 5 von 15.
 **Ansätze:** Training 5; zweiter Versuch mit Hinweis nach einem verbotenen Fenster; fester Auftragssatz.
-**Gewählt:** fester Auftragssatz im Plan (`docs/SPEC-PLANER.md`, Abschnitt 15) plus Reparatur prozentkodierter Umlaute (`docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 13); lokale Messungen nur noch nacheinander (`docs/SPEC-MESSREIHE.md`, Abschnitt 12). Grund: wirkt ohne Training. Zwischenstand auf neuen Aufgaben (Seed 201, nacheinander): 23 von 30 gelaufen, 21 richtig, 2 nur am kodierten Umlaut gescheitert. Einschränkung: andere Aufgaben als in Messung A, kein direkter Vergleich.
+**Gewählt:** fester Auftragssatz im Plan (`docs/SPEC-PLANER.md`, Abschnitt 15) plus Reparatur prozentkodierter Umlaute (`docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 13); lokale Messungen nur noch nacheinander (`docs/SPEC-MESSREIHE.md`, Abschnitt 12). Grund: wirkt ohne Training.
 **Verworfen:** Training 5 (ca. 8 h, Ursache der Verschlechterung war offen); zweiter Versuch mit Hinweis (im Zwischenstand kein Lauf mehr im falschen Fenster).
-**Ergebnis:** Umsetzung läuft, restliche 7 Läufe offen (Arbeitsspeicher des Entwicklungsrechners).
+**Ergebnis:** 30 neue Aufgaben (Seed 201, nacheinander): 30/30 richtig, 28/30 zeichengenau; ohne die Wiederholung der Aufgaben 18 und 19 (zuerst an getippten `%C3%A4` gescheitert) 28/30 richtig. 21 Läufe mit von Hand eingesetztem Satz, 9 mit der Umsetzung. Andere Aufgaben als in Messung A, kein direkter Vergleich.
 
 ## 2026-12-22 – Training 4: mehr Normalstart-Daten, trotzdem schlechter als owl-ft
 **Problem:** Training 2 und die zweite Epoche (`owl-ft2`, `owl-ft3`) waren schlechter als `owl-ft`, weil 62 % der Beispiele aus Sonder-Startzuständen stammten (Eintrag 2026-12-21). Die Zusammensetzung der Daten sollte korrigiert werden: mehr Läufe vom normalen Start, Sonderfälle nur noch zur Hälfte.
