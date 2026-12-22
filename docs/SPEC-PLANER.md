@@ -1,5 +1,5 @@
 # Spezifikation: Planer, Plan schrittweise ausführen (M3d, Baustein 17)
-Version 1.4 · Stand 2026-12-22
+Version 1.5 · Stand 2026-12-22
 
 **Grundlagen:**
 - Laufkern, `Decider`-Protokoll, Budgets, Policy: `docs/SPEC-LAUFKERN.md`.
@@ -199,3 +199,35 @@ Ein Plan gilt erst nach einem erfolgreichen Prüflauf als geprüft. Geprüfte Pl
 **Grenze:**
 - Die Werte müssen vorher bekannt und bestätigt sein (Zuordnen, `docs/SPEC-ZUORDNEN.md`).
 - Messung D (andere Formulierung) prüft mit Auftragssatz nicht mehr das Modell. Für diesen Zweck wird ein Plan ohne `auftrag` verwendet.
+
+## 16. Buchungstext angleichen (2026-12-22)
+**Anlass:**
+- `owl-ft` schreibt in Freitextfeldern Abkürzungen aus („Betriebsausgaben“ statt „Betriebsausg.“), beide Modelle tippen Wörter teils groß („Nicht“).
+- Die Buchung stimmt, die zeichengenaue Zielprüfung lehnt sie ab.
+
+**Feld und Prüfung:**
+- `Placeholder.angleichen: bool = False`.
+- `angleichen` ist nur bei Platzhaltern ohne `format` erlaubt, sonst Validierungsfehler.
+- Geschriebene Plandateien enthalten das Feld nur, wenn es `true` ist.
+- In den vier Plänen `sandbox/plans/barbuchung-nutzer*.yaml` ist es beim Platzhalter `text` gesetzt, sonst nirgends.
+- `load_plan` legt die Werte dieser Platzhalter in `ResolvedPlan.angleichen: tuple[str, ...] = ()` ab (Reihenfolge der Platzhalter).
+
+**Angleichung:**
+- Reine Funktion `align_text(typed: str, expected: Sequence[str]) -> str` im neuen Modul `deciders/align.py`.
+- Sie liefert den ersten Wert aus `expected`, zu dem `typed` als Ganzes passt, sonst `typed` unverändert.
+- `typed` passt, wenn es sich vom Wert nur so unterscheidet:
+  1. Groß-/Kleinschreibung.
+  2. Abkürzungen (mindestens 3 Buchstaben direkt gefolgt von einem Punkt) sind ausgeschrieben: gleicher Wortanfang, danach mindestens ein weiterer Buchstabe, kein Punkt. Gilt auch vor einem Bindestrich („Repräs.-“ → „Repräsentations-“).
+  3. „u.“ als eigenes Wort ist als „und“ geschrieben.
+- Alles andere passt nicht: fehlende, zusätzliche oder andere Wörter, andere Satzzeichen, Ziffern oder Leerzeichen, umgekehrte Richtung (Modell kürzt ab), verstümmelte Wörter („Buchenkosten“ statt „Buchführungskosten“).
+
+**Decider und Einbau:**
+- `AlignDecider` (gleiches Modul) umhüllt einen `Decider`. Er ersetzt nur bei `TypeText` den Text; die usage bleibt gleich.
+- Hat sich der Text geändert, endet die Begründung (`rationale`) mit dem Hinweis „(Text an Vorgabe angeglichen)“, damit die Korrektur in den Ereignissen sichtbar ist.
+- Fehler des inneren Deciders gehen unverändert durch.
+- `decider_for_task` umhüllt mit `ohne_plan=True` den Decider, wenn der Plan Werte zum Angleichen hat, innerhalb des `TraceDecider`. Das gilt für alle Modelle.
+- Mit Plan (Datensammlung) oder ohne solche Werte ändert sich nichts. Training und Export sind nicht betroffen.
+
+**Grenze:**
+- Die Zielprüfung bleibt zeichengenau.
+- Die Angleichung verbessert nur, was vom bestätigten Wert höchstens in der Schreibweise abweicht; inhaltliche Fehler bleiben sichtbar.
