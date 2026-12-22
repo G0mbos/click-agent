@@ -25,6 +25,9 @@ class ActionKind(StrEnum):
 
 type MouseButton = Literal["left", "right", "middle"]
 
+# Reihenfolge, in der Modifier eines Akkords gedrückt und geschrieben werden.
+MODIFIERS: tuple[str, ...] = ("ctrl", "alt", "shift", "super")
+
 KNOWN_KEYS: frozenset[str] = frozenset(
     [
         *string.ascii_lowercase,

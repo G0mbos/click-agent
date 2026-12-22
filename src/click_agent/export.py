@@ -29,7 +29,15 @@ from click_agent.deciders.gui_owl import (
     wait_text,
 )
 from click_agent.deciders.image_scaler import ImageScaleError, PillowImageScaler
-from click_agent.domain.actions import Action, Click, Finish, Key, TypeText, Wait
+from click_agent.domain.actions import (
+    MODIFIERS,
+    Action,
+    Click,
+    Finish,
+    Key,
+    TypeText,
+    Wait,
+)
 from click_agent.domain.geometry import ScreenGeometry
 from click_agent.domain.task import ScreenSize
 from click_agent.planfile import (
@@ -187,11 +195,14 @@ def _reply(action: Action, text: str, screen: ScreenSize) -> str:
     elif isinstance(action, TypeText):
         arguments = {"action": "type", "text": action.text}
     elif isinstance(action, Key):
-        arguments = {"action": "key", "keys": list(action.keys)}
+        # Modifier zuerst wie beim Drücken; `Key` selbst sortiert alphabetisch.
+        keys = [m for m in MODIFIERS if m in action.keys]
+        keys += [k for k in action.keys if k not in MODIFIERS]
+        arguments = {"action": "key", "keys": keys}
     else:
         arguments = {"action": "terminate", "status": "success"}
     call = {"name": "computer_use", "arguments": arguments}
-    return f"Action: {text}\n<tool_call>\n{json.dumps(call)}\n</tool_call>"
+    return f"Action: {text}\n<tool_call>\n{json.dumps(call, ensure_ascii=False)}\n</tool_call>"
 
 
 def _check_roundtrip(reply: str, text: str, action: Action, screen: ScreenSize) -> None:

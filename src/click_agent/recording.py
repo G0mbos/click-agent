@@ -19,6 +19,7 @@ from typing import Literal, Protocol, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from click_agent.domain.actions import MODIFIERS
 from click_agent.generator import STARTZUSTAENDE
 from click_agent.taskfile import load_task_file
 
@@ -27,7 +28,6 @@ CONTAINER_PORT = 6080  # noVNC-Server im Container (sandbox/tools/record_server.
 
 _TASK_ID = re.compile(r"[a-z0-9-]+")
 _IMAGE_NAME = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]*\.png")
-_MODIFIERS = ("ctrl", "alt", "shift", "super")  # Reihenfolge im Text, z. B. ctrl+alt+shift+x
 _DOUBLE_CLICK_SECONDS = 0.5
 _DOUBLE_CLICK_PIXELS = 4
 _SCROLL_PIXELS = 20
@@ -56,7 +56,7 @@ class RawEvent(BaseModel):
     @field_validator("modifiers")
     @classmethod
     def _known_modifiers(cls, value: frozenset[str] | None) -> frozenset[str] | None:
-        if value is not None and not value <= set(_MODIFIERS):
+        if value is not None and not value <= set(MODIFIERS):
             msg = "unbekannter Modifier"
             raise ValueError(msg)
         return value
@@ -189,7 +189,7 @@ def _key_name(keysym: str, modifiers: frozenset[str]) -> str:
         mods.add("shift")
     if len(keysym) == 1 and keysym.isalpha():
         keysym = keysym.lower()
-    return "+".join([*(m for m in _MODIFIERS if m in mods), keysym])
+    return "+".join([*(m for m in MODIFIERS if m in mods), keysym])
 
 
 # --- Schritte -------------------------------------------------------------------------------------

@@ -12,6 +12,7 @@ from PIL import Image
 
 from click_agent.core.protocols import ExecutionError, Observation
 from click_agent.domain.actions import (
+    MODIFIERS,
     Click,
     Drag,
     ExecutableAction,
@@ -73,7 +74,6 @@ XDOTOOL_KEYS: dict[str, str] = {
 
 
 _BUTTONS = {"left": "1", "middle": "2", "right": "3"}
-_MODIFIERS = ("ctrl", "alt", "shift", "super")
 _XDOTOOL = "xdotool"
 
 
@@ -81,8 +81,8 @@ def _chord(keys: tuple[str, ...]) -> str:
     unknown = [k for k in keys if k not in XDOTOOL_KEYS]
     if unknown:
         raise ValueError(f"Unbekannte Taste: {unknown[0]!r}")
-    modifiers = [m for m in _MODIFIERS if m in keys]
-    others = [k for k in keys if k not in _MODIFIERS]
+    modifiers = [m for m in MODIFIERS if m in keys]
+    others = [k for k in keys if k not in MODIFIERS]
     return "+".join(XDOTOOL_KEYS[k] for k in (*modifiers, *others))
 
 
