@@ -18,6 +18,13 @@
 
 ---
 
+## 2026-12-22 – Fester Auftragssatz statt weiterem Training
+**Problem:** `owl-ft` scheitert in Messung A in 5 von 30 Läufen an der Buchung selbst; 4 davon mit derselben Formulierung („Für das Aufwandskonto …“). Über Messung A und B sind mit „Erfasse eine Barzahlung …“ 18 von 20 Läufen fachlich richtig (ein Lauf mit Exit 0 hatte die Richtung vertauscht), mit „Für das Aufwandskonto …“ 5 von 15.
+**Ansätze:** Training 5; zweiter Versuch mit Hinweis nach einem verbotenen Fenster; fester Auftragssatz.
+**Gewählt:** fester Auftragssatz im Plan (`docs/SPEC-PLANER.md`, Abschnitt 15) plus Reparatur prozentkodierter Umlaute (`docs/SPEC-GUI-OWL-ADAPTER.md`, Abschnitt 13); lokale Messungen nur noch nacheinander (`docs/SPEC-MESSREIHE.md`, Abschnitt 12). Grund: wirkt ohne Training. Zwischenstand auf neuen Aufgaben (Seed 201, nacheinander): 23 von 30 gelaufen, 21 richtig, 2 nur am kodierten Umlaut gescheitert. Einschränkung: andere Aufgaben als in Messung A, kein direkter Vergleich.
+**Verworfen:** Training 5 (ca. 8 h, Ursache der Verschlechterung war offen); zweiter Versuch mit Hinweis (im Zwischenstand kein Lauf mehr im falschen Fenster).
+**Ergebnis:** Umsetzung läuft, restliche 7 Läufe offen (Arbeitsspeicher des Entwicklungsrechners).
+
 ## 2026-12-22 – Training 4: mehr Normalstart-Daten, trotzdem schlechter als owl-ft
 **Problem:** Training 2 und die zweite Epoche (`owl-ft2`, `owl-ft3`) waren schlechter als `owl-ft`, weil 62 % der Beispiele aus Sonder-Startzuständen stammten (Eintrag 2026-12-21). Die Zusammensetzung der Daten sollte korrigiert werden: mehr Läufe vom normalen Start, Sonderfälle nur noch zur Hälfte.
 **Ansätze:** Neue Normalstart-Läufe: 50 oder 100. Sonderfälle aus Sammlung 2: alle, die Hälfte oder keine. Startpunkt: neu vom Basismodell oder ab Adapter `owl-ft`.

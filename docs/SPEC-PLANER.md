@@ -1,5 +1,5 @@
 # Spezifikation: Planer, Plan schrittweise ausführen (M3d, Baustein 17)
-Version 1.3 · Stand 2026-12-13
+Version 1.4 · Stand 2026-12-22
 
 **Grundlagen:**
 - Laufkern, `Decider`-Protokoll, Budgets, Policy: `docs/SPEC-LAUFKERN.md`.
@@ -175,3 +175,27 @@ Zielbild: Für GUI-Owl wird immer ein Plan genutzt; existiert keiner, wird einer
 4. Korrektur.
 
 Ein Plan gilt erst nach einem erfolgreichen Prüflauf als geprüft. Geprüfte Pläne werden wiederverwendet.
+
+## 15. Fester Auftragssatz (2026-12-22)
+**Feld und Prüfung:**
+- Der Plan (`planfile.Plan`) bekommt das optionale Feld `auftrag: str | None = None`: ein Satz mit Platzhaltern `{name}`. Leerer oder nur aus Leerraum bestehender Text ist ungültig.
+- Beim Validieren des Plans gelten dieselben Platzhalterregeln wie bei `checks.equals` (`template_names`): nur deklarierte Platzhalter, keine losen geschweiften Klammern.
+- Zusätzlich müssen alle deklarierten Platzhalter im Satz vorkommen, sonst Fehler (kein Wert geht still verloren).
+- Fehlermeldungen nennen Namen, nie Werte.
+
+**Laden und Lauf:**
+- `load_plan` füllt den Satz mit `fill` (genau eine Ersetzung, Werte wörtlich) und legt ihn in `ResolvedPlan.auftrag: str | None = None` ab.
+- `taskfile.task_for_run(taskfile: TaskFile, task_path: Path, *, ohne_plan: bool) -> Task` liefert mit `ohne_plan=True` und vorhandenem Auftragssatz eine Kopie von `taskfile.task`, bei der nur `goal` durch den gefüllten Satz ersetzt ist. In allen anderen Fällen (`ohne_plan=False`, kein Plan, kein Auftragssatz) liefert sie `taskfile.task` unverändert.
+- Der CLI-Lauf (`_run_task_logged`) übergibt diese Aufgabe an den Runner. Das gilt für alle Modelle.
+- Mit Plan (Datensammlung) bleibt der ursprüngliche Aufgabentext, weil Export und Filter B den gleichen Text verlangen und die Formulierungen im Training wechseln sollen.
+
+**Kompatibilität:**
+- Pläne ohne `auftrag` verhalten sich wie bisher.
+- Geschriebene Plandateien enthalten kein `auftrag: null` (bisherige Ausgaben bleiben byte-gleich).
+
+**Pläne mit Auftragssatz:**
+- `sandbox/plans/barbuchung-nutzer.yaml` und die drei Startzustands-Pläne bekommen als `auftrag` wörtlich den ersten Trainingssatz aus `sandbox/plans/vorlagen/barbuchung-auftraege.yaml` („Erfasse eine Barzahlung aus der Kasse (1000) über {betrag} € …“).
+
+**Grenze:**
+- Die Werte müssen vorher bekannt und bestätigt sein (Zuordnen, `docs/SPEC-ZUORDNEN.md`).
+- Messung D (andere Formulierung) prüft mit Auftragssatz nicht mehr das Modell. Für diesen Zweck wird ein Plan ohne `auftrag` verwendet.

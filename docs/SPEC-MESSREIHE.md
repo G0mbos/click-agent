@@ -1,5 +1,5 @@
 # Spezifikation: Messreihe und Metriken (M3b, Baustein 15)
-Version 1.5 · Stand 2026-12-21
+Version 1.6 · Stand 2026-12-22
 
 **Grundlagen:**
 - Zielprogramm und Zielprüfung: `docs/SPEC-GNUCASH.md` (Baustein 14).
@@ -205,3 +205,14 @@ Messung des nachtrainierten Adapters `owl-ft` (Training: `docs/SPEC-TRAININGSDAT
 - **Fehlerursache Sonnet:** Beide Fehlschläge hatten die Großschreibung „Nicht“ im Buchungstext (beide Modelle tippten sie selbst groß; die Autovervollständigung von GnuCash stellte beim Korrekturversuch das gespeicherte große N wieder her); die Buchung war sonst richtig. Dieselben zwei Aufgaben scheiterten auch lokal.
 - **Hybrid (Abschätzung aus denselben Aufgaben):** 28/30. Sonnet-Kosten nur für die 7 lokal gescheiterten Aufgaben: 0,51 $ (0,018 $ je Erfolg). Das setzt voraus, dass der Misserfolg erkennbar ist.
 - **Bericht:** `docs/BERICHT.md`.
+
+## 12. Messregeln (2026-12-22)
+**Lokale Messungen laufen nacheinander** (1 Lauf gleichzeitig).
+- **Beleg:** 5 Aufgaben mit gleichem Aufgabentext: parallel (3 gleichzeitig) 0/5, nacheinander 4/5. In allen 5 Paaren wich die Aktion bei identischem Bildschirm und temperature 0 ab. Die 5 waren gezielt aus den gescheiterten Läufen ausgewählt, der Unterschied ist deshalb überzeichnet.
+- **Bisherige Messungen:** Messung A, B und D mit `owl-ft` und der Sonnet-Vergleich liefen nacheinander, Messung A mit `owl-ft2` und `owl-ft3` sowie der Kurztest `owl-ft4` mit bis zu 3 gleichzeitig. Der nacheinander wiederholte Kurztest `owl-ft4` ergab 1/6.
+
+**Hauptmaßstab: Die Buchung ist am Ende richtig (Datenbank).**
+- Geprüft werden Datum, Beleg, beide Konten, Betrag, Richtung, genau 1 Buchung und 102 Konten.
+- Beim Buchungstext sind Abweichungen in Groß-/Kleinschreibung und ausgeschriebene Abkürzungen zulässig, andere Abweichungen nicht.
+- Nach diesem Maßstab ergibt Messung A mit `owl-ft` 25/30, mit Sonnet 5.5 30/30.
+- Die strenge Quote (exakter Text) wird weiter angegeben.

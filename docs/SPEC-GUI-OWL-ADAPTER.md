@@ -1,6 +1,6 @@
 # Spezifikation: GUI-Owl-Adapter und Modellwahl (M2, Baustein 13)
 
-**Stand:** 2026-12-19 · **Version:** 1.6
+**Stand:** 2026-12-22 · **Version:** 1.7
 
 ## 1. Ziel und Umfang
 - GUI-Owl-1.5-8B (lokal über vLLM) entscheidet als zweiter `Decider` neben Claude.
@@ -112,3 +112,11 @@ Erlaubte Aktionsarten, Bestätigungen und Budgets prüft danach die Policy wie b
   - Standard `gui-owl-1.5-8b`.
   - Gilt für Executor und Wächter. `plan erstellen` bleibt bewusst beim Basismodell.
 - **`run --ohne-plan`** bzw. in der Sandbox `CLICK_AGENT_OHNE_PLAN=1`: Der Plan der Aufgabe wird ignoriert, es läuft nur der Executor. Zweck: Messung ohne Anleitung. Zusammen mit `--waechter` gibt es eine Fehlermeldung und Exit 2.
+
+## 13. Prozentkodierte Umlaute (2026-12-22)
+- **Anlass:** `owl-ft` tippte in einzelnen Läufen „abzugsf%C3%A4hige“ statt „abzugsfähige“, obwohl der Action-Text das Wort richtig enthielt.
+- **Regel (nur für die Aktion `type`):** Jede längstmögliche zusammenhängende Folge von `%XX` (Hex, Groß-/Kleinschreibung egal), deren Bytes alle ≥ 0x80 sind und die zusammen gültiges UTF-8 ergeben, wird durch die Zeichen ersetzt.
+- **Unverändert:** alles andere, z. B. `%20`, `%41`, `100%` sowie ungültiges oder abgeschnittenes UTF-8. Bei gemischten Folgen wie `%C3%A4%20` wird nur der Teil mit Bytes ≥ 0x80 ersetzt.
+- **Ausnahme:** Steht genau diese kodierte Folge wörtlich im Aufgabentext (`task.goal`), bleibt sie unverändert.
+- **Schnittstelle:** reine Funktion `decode_percent_utf8(text: str, goal: str) -> str` in `deciders/gui_owl.py`.
+- Die Schritt-Erinnerung (`StepMemory`, Rohantwort) bleibt unverändert; repariert wird nur die ausgeführte Aktion.
