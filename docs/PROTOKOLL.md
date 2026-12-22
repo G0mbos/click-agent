@@ -18,6 +18,16 @@
 
 ---
 
+## 2026-12-22 – Export der Trainingsdaten: Tastenreihenfolge und Umlaute
+**Problem:** Eine Prüfung aller Trainingsdaten ergab zwei Abweichungen im `<tool_call>`.
+- **Tastenreihenfolge:** Strg+A steht in allen Beispielen als `["a", "ctrl"]` (Training 2: 72, Training 4: 36; in Training 1 kommt Strg+A nicht vor). In den Messläufen drückte `owl-ft2` in 4 von 9 Fällen nur „a“, `owl-ft4` in 2 von 10, `owl-ft3` in 0 von 17.
+- **Umlaute:** Sie stehen in allen Trainings als `\u00xx` (Training 1: 10, Training 2: 37, Training 4: 38 Beispiele), das Basismodell antwortet mit echten Zeichen. Ein Zusammenhang mit den getippten `%C3%A4` ist möglich, aber nicht belegt.
+
+**Ansätze:** Reihenfolge schon in `Key` ändern; nur im Export ordnen; Daten unverändert lassen.
+**Gewählt:** nur im Export ordnen und Umlaute als echte Zeichen schreiben (`docs/SPEC-TRAININGSDATEN.md`, Abschnitt 6). Grund: `Key` wird auch für Bestätigungsregeln und Vergleiche genutzt, dort ist die sortierte Form richtig; die Ausführung setzt Modifier ohnehin zuerst.
+**Verworfen:** `Key` ändern (betrifft Policy und Vergleiche); Daten so lassen (der Fehler käme in jedes weitere Training).
+**Ergebnis:** Ohne Befund: Der Systemprompt ist gleich wie im Einsatz, der Loss liegt nur auf der letzten Antwort, alle Bilder sind vorhanden, getippte Werte stehen im Auftrag, es gibt keine doppelten Beispiele und keinen Lauf in train und val. Vorhandene Adapter bleiben unverändert, die Reparatur wirkt erst bei neu exportierten Daten.
+
 ## 2026-12-22 – Fester Auftragssatz statt weiterem Training
 **Problem:** `owl-ft` scheitert in Messung A in 5 von 30 Läufen an der Buchung selbst; 4 davon mit derselben Formulierung („Für das Aufwandskonto …“). Über Messung A und B sind mit „Erfasse eine Barzahlung …“ 18 von 20 Läufen fachlich richtig (ein Lauf mit Exit 0 hatte die Richtung vertauscht), mit „Für das Aufwandskonto …“ 5 von 15.
 **Ansätze:** Training 5; zweiter Versuch mit Hinweis nach einem verbotenen Fenster; fester Auftragssatz.

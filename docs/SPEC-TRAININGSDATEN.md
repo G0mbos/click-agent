@@ -1,5 +1,5 @@
 # Spezifikation: Trainingsdaten für das Nachtraining (M3, Baustein 20)
-Version 1.5 · Stand 2026-12-20
+Version 1.6 · Stand 2026-12-22
 
 **Grundlagen:**
 - Planer, Planformat, Platzhalter: `docs/SPEC-PLANER.md`.
@@ -122,6 +122,12 @@ Version 1.5 · Stand 2026-12-20
 - Antworten mechanisch `Action: {Text von GUI-Owl}` plus `<tool_call>`. Ein Roundtrip-Test stellt sicher, dass sie exakt die aufgezeichnete Aktion ergeben.
 - Herkunft: keine Hinweissätze und keine Plan-Ziele in den Trainingsdaten.
 - Offen: Token-Gleichheit mit dem Chat-Template von vLLM (Pflichttest) vor dem Training.
+
+**Tasten und Umlaute im tool_call (2026-12-22):**
+- **Tastenreihenfolge:** Modifier zuerst, in der Reihenfolge `ctrl`, `alt`, `shift`, `super`, danach die übrigen Tasten in der Reihenfolge der aufgezeichneten Aktion. Beispiel: `["ctrl", "a"]`, nie `["a", "ctrl"]`. Grund: `Key` sortiert Tasten alphabetisch, der Prompt des Modells verlangt aber die Reihenfolge des Drückens. Die Normalisierung in `Key` bleibt unverändert, geändert wird nur die Ausgabe im Export.
+- **Umlaute:** Umlaute und andere Nicht-ASCII-Zeichen stehen im `<tool_call>` als echte Zeichen (UTF-8), nicht als `\u00e4`, so wie das Basismodell antwortet.
+- Der Roundtrip-Test gilt weiter: Die Antwort ergibt exakt die aufgezeichnete Aktion.
+- Beides gilt für Zielantworten und Verlaufsantworten. Mit dem neuen Export erzeugte Daten sind deshalb nicht byte-gleich mit denen aus Training 1 bis 4.
 
 ## 7. Rezept Baustein 21 (Kurzfassung)
 - **Werkzeug:** ms-swift 4.6.x im offiziellen Image (CUDA 13).
